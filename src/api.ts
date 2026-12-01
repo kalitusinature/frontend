@@ -19,6 +19,9 @@ import type {
   Reservation,
   ReservationInput,
   ReservationSource,
+  SalesDocument,
+  SalesDocumentCategory,
+  SalesDocumentInput,
   StaffAccount,
   StaffCreateInput,
   StaffUser,
@@ -53,7 +56,12 @@ export class ApiError extends Error {
 }
 
 function formatError(data: unknown): string {
-  if (typeof data === 'string' && data) return data
+  if (typeof data === 'string' && data) {
+    if (/^\s*(?:<!doctype\s+html|<html\b)/i.test(data)) {
+      return 'The server returned an HTML error page instead of an API response.'
+    }
+    return data
+  }
   if (typeof data !== 'object' || data === null) {
     return 'The request could not be completed.'
   }
@@ -297,6 +305,31 @@ export const api = {
       token,
     )
   },
+  salesDocuments(
+    token: string,
+    category: SalesDocumentCategory,
+    filters: { query?: string; documentType?: 'invoice' | 'receipt'; page?: number } = {},
+  ) {
+    const params = new URLSearchParams()
+    if (filters.query) params.set('q', filters.query)
+    if (filters.documentType) params.set('document_type', filters.documentType)
+    if (filters.page) params.set('page', String(filters.page))
+    const suffix = params.size ? `?${params.toString()}` : ''
+    return request<Paginated<SalesDocument>>(
+      `/staff/invoices/${category}/${suffix}`,
+      token,
+    )
+  },
+  createSalesDocument(
+    token: string,
+    category: SalesDocumentCategory,
+    input: SalesDocumentInput,
+  ) {
+    return request<SalesDocument>(`/staff/invoices/${category}/`, token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
   async downloadPaymentReceipt(token: string, paymentId: number) {
     const headers = new Headers({ Accept: 'application/pdf' })
     headers.set('Authorization', `Token ${token}`)
@@ -392,6 +425,7 @@ export const api = {
       startDate?: string
       endDate?: string
       page?: number
+      pageSize?: number
       ordering?: 'check_in' | '-check_in' | 'created_at' | '-created_at'
     } = {},
   ) {
@@ -403,6 +437,7 @@ export const api = {
     if (filters.startDate) params.set('start_date', filters.startDate)
     if (filters.endDate) params.set('end_date', filters.endDate)
     if (filters.page) params.set('page', String(filters.page))
+    if (filters.pageSize) params.set('page_size', String(filters.pageSize))
     if (filters.ordering) params.set('ordering', filters.ordering)
     const suffix = params.size ? `?${params.toString()}` : ''
     return request<Paginated<Reservation>>(`/staff/reservations/${suffix}`, token)

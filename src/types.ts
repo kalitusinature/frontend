@@ -23,6 +23,9 @@ export type PaymentMethod =
   | 'bank_transfer'
   | 'other'
 
+export type SalesDocumentCategory = 'menu' | 'cottage'
+export type SalesDocumentType = 'invoice' | 'receipt'
+
 export interface Category {
   id: number
   name: string
@@ -200,6 +203,64 @@ export interface PaymentRecordResponse extends PaymentReceipt {
   email_available: boolean
   email_sent: boolean
   review_email_sent: boolean | null
+}
+
+export interface SalesDocumentItem {
+  id: number
+  product_id: number | null
+  description: string
+  quantity: number
+  unit_cost_ugx: number
+  line_total_ugx: number
+}
+
+export interface SalesDocument {
+  id: number
+  number: string
+  category: SalesDocumentCategory
+  document_type: SalesDocumentType
+  customer_name: string
+  customer_email: string
+  customer_phone: string
+  service: string
+  location: string
+  document_date: string
+  start_date: string | null
+  end_date: string | null
+  note: string
+  payment_method: PaymentMethod
+  amount_paid_ugx: number
+  total_ugx: number
+  balance_ugx: number
+  lodge: number | null
+  lodge_name: string
+  reservation: number | null
+  reservation_reference: string
+  created_at: string
+  items: SalesDocumentItem[]
+}
+
+export interface SalesDocumentInput {
+  document_type: SalesDocumentType
+  customer_name: string
+  customer_email: string
+  customer_phone: string
+  service: string
+  location: string
+  document_date: string
+  start_date?: string | null
+  end_date?: string | null
+  note: string
+  payment_method: PaymentMethod
+  amount_paid_ugx: number
+  lodge_id?: number
+  reservation_id?: number
+  items: {
+    product_id?: number
+    description: string
+    quantity: number
+    unit_cost_ugx: number
+  }[]
 }
 
 export interface LodgeBlockout {
