@@ -80,7 +80,7 @@ const documentStyles = `
   .invoice-document-meta{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;min-height:144px;margin-bottom:8px}
   .invoice-document-meta-left,.invoice-document-meta-right{display:grid;align-content:start;gap:10px}
   .invoice-document-meta-line{display:flex;align-items:end;gap:4px;min-width:0;min-height:27px}
-  .invoice-document-meta-label{font-size:15px;font-weight:700;white-space:nowrap}
+  .invoice-document-meta-label{font-size:15px;font-weight:700;white-space:nowrap;text-transform:uppercase}
   .invoice-document-meta-value{display:flex;flex:1;align-items:flex-end;min-width:0;min-height:27px;border-bottom:2px dotted #111;padding:0 0 1px;font-size:17px;font-weight:700;line-height:1.05;overflow-wrap:anywhere}
   .invoice-document-meta-right .invoice-document-meta-label{font-size:15px}
   .invoice-document-meta-right .invoice-document-meta-value{font-size:16px}
@@ -214,19 +214,19 @@ function InvoiceDocument({ invoice, logoUrl }: { invoice: Invoice; logoUrl: stri
       <section className="invoice-document-meta">
         <div className="invoice-document-meta-left">
           <div className="invoice-document-meta-line">
-            <span className="invoice-document-meta-label">Name:</span>
+            <span className="invoice-document-meta-label">NAME:</span>
             <strong className="invoice-document-meta-value">
               {invoice.customerName.trim() || 'Walk-in customer'}
             </strong>
           </div>
           <div className="invoice-document-meta-line">
-            <span className="invoice-document-meta-label">Location:</span>
+            <span className="invoice-document-meta-label">LOCATION:</span>
             <strong className="invoice-document-meta-value">
               {invoice.location.trim() || '—'}
             </strong>
           </div>
           <div className="invoice-document-meta-line">
-            <span className="invoice-document-meta-label">Phone number:</span>
+            <span className="invoice-document-meta-label">PHONE NUMBER:</span>
             <strong className="invoice-document-meta-value">{contact}</strong>
           </div>
           {invoice.customerEmail && (
