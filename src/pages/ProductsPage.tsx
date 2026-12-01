@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { ImagePlus, Pencil, Plus, Search, UtensilsCrossed } from 'lucide-react'
+import { ImagePlus, Pencil, Plus, Search, Trash2, UtensilsCrossed } from 'lucide-react'
 import { ApiError, api } from '../api'
 import type { Category, Product, ProductInput } from '../types'
 import {
@@ -42,7 +42,9 @@ export function ProductsPage({
   const [editing, setEditing] = useState<Product | null>(null)
   const [draft, setDraft] = useState<ProductDraft>(blankProduct())
   const [saving, setSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
   const [formError, setFormError] = useState('')
+  const [deleteError, setDeleteError] = useState('')
   const [imageError, setImageError] = useState('')
   const [imageProcessing, setImageProcessing] = useState(false)
   const [imageDropActive, setImageDropActive] = useState(false)
@@ -212,6 +214,25 @@ export function ProductsPage({
     }
   }
 
+  const deleteProduct = async (product: Product) => {
+    if (!window.confirm(
+      `Permanently delete "${product.name}"? This is only allowed when it has no cart, order, review, or invoice references.`,
+    )) return
+    setDeletingId(product.id)
+    setDeleteError('')
+    try {
+      await api.deleteProduct(token, product.id)
+      setRefreshKey((value) => value + 1)
+      notify(`Menu item "${product.name}" deleted.`)
+    } catch (requestError) {
+      setDeleteError(
+        requestError instanceof Error ? requestError.message : 'Could not delete this menu item.',
+      )
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   const visibleProducts = products.filter((product) =>
     `${product.name} ${product.category_name}`.toLowerCase().includes(search.toLowerCase()),
   )
@@ -242,6 +263,7 @@ export function ProductsPage({
         </form>
         <span className="toolbar-count">{visibleProducts.length} menu items</span>
       </div>
+      {deleteError && <div className="form-error" role="alert">{deleteError}</div>}
       {categories.length === 0 && !loading && (
         <div className="info-banner">
           Add a category first, then you can create products in that menu section.
@@ -286,6 +308,15 @@ export function ProductsPage({
                   >
                     <Pencil size={14} />
                     Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-outline button-small button-danger menu-edit-button"
+                    aria-label={`Delete ${product.name}`}
+                    disabled={deletingId === product.id}
+                    onClick={() => void deleteProduct(product)}
+                  >
+                    <Trash2 size={14} />
                   </button>
                 </div>
               </div>

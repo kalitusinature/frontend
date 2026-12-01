@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Pencil, Plus, Tags } from 'lucide-react'
+import { Pencil, Plus, Tags, Trash2 } from 'lucide-react'
 import { ApiError, api } from '../api'
 import type { Category, CategoryInput } from '../types'
 import {
@@ -31,7 +31,9 @@ export function CategoriesPage({
   const [editing, setEditing] = useState<Category | null>(null)
   const [draft, setDraft] = useState<CategoryInput>(blankCategory())
   const [saving, setSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
   const [formError, setFormError] = useState('')
+  const [deleteError, setDeleteError] = useState('')
   const [result, setResult] = useState<{
     key: string
     categories?: Category[]
@@ -100,6 +102,25 @@ export function CategoriesPage({
     }
   }
 
+  const deleteCategory = async (category: Category) => {
+    if (!window.confirm(
+      `Permanently delete "${category.name}"? Categories can only be deleted when they contain no menu items.`,
+    )) return
+    setDeletingId(category.id)
+    setDeleteError('')
+    try {
+      await api.deleteCategory(token, category.id)
+      setRefreshKey((value) => value + 1)
+      notify(`Category "${category.name}" deleted.`)
+    } catch (requestError) {
+      setDeleteError(
+        requestError instanceof Error ? requestError.message : 'Could not delete this category.',
+      )
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   return (
     <>
       <div className="compact-action-heading">
@@ -114,6 +135,7 @@ export function CategoriesPage({
           }
         />
       </div>
+      {deleteError && <div className="form-error" role="alert">{deleteError}</div>}
       {error && <ErrorState message={error} retry={() => setRefreshKey((value) => value + 1)} />}
       {loading ? (
         <>
@@ -125,9 +147,20 @@ export function CategoriesPage({
             <article className={`category-card ${!category.is_active ? 'is-muted' : ''}`} key={category.id}>
               <div className="category-card-top">
                 <span className="category-icon"><Tags size={18} /></span>
-                <button className="icon-button" aria-label={`Edit ${category.name}`} onClick={() => openEdit(category)}>
-                  <Pencil size={16} />
-                </button>
+                <div className="category-card-actions">
+                  <button className="icon-button" aria-label={`Edit ${category.name}`} onClick={() => openEdit(category)}>
+                    <Pencil size={16} />
+                  </button>
+                  <button
+                    className="icon-button button-danger"
+                    aria-label={`Delete ${category.name}`}
+                    title="Delete category"
+                    disabled={deletingId === category.id}
+                    onClick={() => void deleteCategory(category)}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
               </div>
               <h2>{category.name}</h2>
               <p>{category.description || 'No description added.'}</p>

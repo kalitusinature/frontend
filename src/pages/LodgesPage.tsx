@@ -51,7 +51,9 @@ export function LodgesPage({
   const [showAdvancedFields, setShowAdvancedFields] = useState(false)
   const [draft, setDraft] = useState<LodgeDraft>(blankLodge())
   const [saving, setSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
   const [formError, setFormError] = useState('')
+  const [deleteError, setDeleteError] = useState('')
   const [imageError, setImageError] = useState('')
   const [imageProcessing, setImageProcessing] = useState(false)
   const [imageDropActive, setImageDropActive] = useState(false)
@@ -326,6 +328,30 @@ export function LodgesPage({
     }
   }
 
+  const deleteLodge = async (lodge: Lodge) => {
+    if (!window.confirm(
+      `Permanently delete "${lodge.name}"? Its photos and unavailable periods will also be removed. Deletion is only allowed when it has no reservations, reviews, or invoices.`,
+    )) return
+    setDeletingId(lodge.id)
+    setDeleteError('')
+    try {
+      await api.deleteLodge(token, lodge.id)
+      const remainingLodges = lodges.filter((item) => item.id !== lodge.id)
+      setBlockoutDraft((current) => ({
+        ...current,
+        lodge: current.lodge === lodge.id ? (remainingLodges[0]?.id ?? 0) : current.lodge,
+      }))
+      setRefreshKey((value) => value + 1)
+      notify(`Cottage "${lodge.name}" deleted.`)
+    } catch (requestError) {
+      setDeleteError(
+        requestError instanceof Error ? requestError.message : 'Could not delete this cottage.',
+      )
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   const visibleImageCount = existingImages.length + selectedImages.length
 
   return (
@@ -342,6 +368,7 @@ export function LodgesPage({
           }
         />
       </div>
+      {deleteError && <div className="form-error" role="alert">{deleteError}</div>}
       {error && <ErrorState message={error} retry={() => setRefreshKey((value) => value + 1)} />}
       {loading ? (
         <LoadingState label="Loading lodge inventory…" />
@@ -354,6 +381,15 @@ export function LodgesPage({
               <article className={`lodge-card ${!lodge.is_active ? 'is-muted' : ''}`} key={lodge.id}>
                 <div className="lodge-image">
                   {cover ? <img src={cover} alt="" /> : <span><BedDouble size={30} /></span>}
+                  <button
+                    className="icon-button lodge-delete button-danger"
+                    aria-label={`Delete ${lodge.name}`}
+                    title="Delete cottage"
+                    disabled={deletingId === lodge.id}
+                    onClick={() => void deleteLodge(lodge)}
+                  >
+                    <Trash2 size={16} />
+                  </button>
                   <button className="icon-button lodge-edit" aria-label={`Edit ${lodge.name}`} onClick={() => openEdit(lodge)}>
                     <Pencil size={16} />
                   </button>

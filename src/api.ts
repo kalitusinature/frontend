@@ -381,6 +381,9 @@ export const api = {
       body,
     })
   },
+  deleteProduct(token: string, id: number) {
+    return request<void>(`/staff/products/${id}/`, token, { method: 'DELETE' })
+  },
   categories(token: string) {
     return request<Category[]>('/staff/categories/', token)
   },
@@ -390,6 +393,9 @@ export const api = {
       method: id ? 'PATCH' : 'POST',
       body: jsonBody(input),
     })
+  },
+  deleteCategory(token: string, id: number) {
+    return request<void>(`/staff/categories/${id}/`, token, { method: 'DELETE' })
   },
   lodges(token: string) {
     return request<Lodge[]>('/staff/lodges/', token)
@@ -414,6 +420,9 @@ export const api = {
       method: id ? 'PATCH' : 'POST',
       body,
     })
+  },
+  deleteLodge(token: string, id: number) {
+    return request<void>(`/staff/lodges/${id}/`, token, { method: 'DELETE' })
   },
   reservations(
     token: string,

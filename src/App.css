@@ -1551,6 +1551,12 @@
   gap: 8px;
 }
 
+.category-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .category-icon {
   display: grid;
   width: 36px;
@@ -1622,7 +1628,21 @@
   backdrop-filter: blur(5px);
 }
 
+.lodge-delete {
+  position: absolute;
+  top: 10px;
+  right: 52px;
+  color: #ffe0dc;
+  background: rgba(27, 52, 43, 0.58);
+  backdrop-filter: blur(5px);
+}
+
 .lodge-edit:hover {
+  color: #fff;
+  background: rgba(27, 52, 43, 0.8);
+}
+
+.lodge-delete:hover:not(:disabled) {
   color: #fff;
   background: rgba(27, 52, 43, 0.8);
 }
