@@ -89,11 +89,19 @@ export class ApiError extends Error {
   }
 }
 
-function formatError(data: unknown): string {
+function isHtmlResponse(data: unknown, response: Response): boolean {
+  const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
+  return contentType.includes('text/html')
+    || (typeof data === 'string' && /^\s*(?:<!doctype\s+html|<html\b)/i.test(data))
+}
+
+function formatError(data: unknown, response: Response, path: string): string {
+  if (isHtmlResponse(data, response)) {
+    const endpoint = new URL(`${API_BASE_URL}${path}`).pathname
+    return `The API endpoint ${endpoint} returned an HTML page (HTTP ${response.status}). Check the API URL and backend logs.`
+  }
+
   if (typeof data === 'string' && data) {
-    if (/^\s*(?:<!doctype\s+html|<html\b)/i.test(data)) {
-      return 'The server returned an HTML error page instead of an API response.'
-    }
     return data
   }
   if (typeof data !== 'object' || data === null) {
@@ -144,8 +152,12 @@ async function request<T>(
     }
   }
 
+  if (isHtmlResponse(data, response)) {
+    throw new ApiError(formatError(data, response, path), response.status)
+  }
+
   if (!response.ok) {
-    throw new ApiError(formatError(data), response.status)
+    throw new ApiError(formatError(data, response, path), response.status)
   }
 
   return data as T
@@ -523,7 +535,10 @@ export const api = {
           data = text
         }
       }
-      throw new ApiError(formatError(data), response.status)
+      throw new ApiError(
+        formatError(data, response, `/staff/payment-receipts/${paymentId}/download/`),
+        response.status,
+      )
     }
     return response.blob()
   },
@@ -697,7 +712,10 @@ export const api = {
           data = text
         }
       }
-      throw new ApiError(formatError(data), response.status)
+      throw new ApiError(
+        formatError(data, response, '/staff/purchasing/inventory/movements/'),
+        response.status,
+      )
     }
     return response.blob()
   },
@@ -810,7 +828,10 @@ export const api = {
           data = text
         }
       }
-      throw new ApiError(formatError(data), response.status)
+      throw new ApiError(
+        formatError(data, response, '/staff/purchasing/inventory/recipes/reports/'),
+        response.status,
+      )
     }
     return response.blob()
   },
@@ -877,7 +898,10 @@ export const api = {
           data = text
         }
       }
-      throw new ApiError(formatError(data), response.status)
+      throw new ApiError(
+        formatError(data, response, '/staff/purchasing/inventory/reports/'),
+        response.status,
+      )
     }
     return response.blob()
   },
@@ -1157,7 +1181,10 @@ export const api = {
           data = text
         }
       }
-      throw new ApiError(formatError(data), response.status)
+      throw new ApiError(
+        formatError(data, response, `/staff/purchasing/invoices/${id}/attachment/`),
+        response.status,
+      )
     }
     return response.blob()
   },
@@ -1409,7 +1436,7 @@ export const api = {
           data = text
         }
       }
-      throw new ApiError(formatError(data), response.status)
+      throw new ApiError(formatError(data, response, '/staff/purchasing/reports/'), response.status)
     }
     return response.blob()
   },

@@ -6,7 +6,6 @@ import {
   FilePlus2,
   Plus,
   Printer,
-  Save,
   Share2,
   Trash2,
 } from 'lucide-react'
@@ -1227,7 +1226,7 @@ export function InvoicesPage({
               onClick={() => void saveToLedger()}
               disabled={saving || Boolean(invoice.id)}
             >
-              <Save size={16} /> {saving ? 'Saving…' : invoice.id ? 'Saved to ledger' : 'Save to ledger'}
+              {saving ? 'Saving…' : invoice.id ? 'Saved to ledger' : 'Save to ledger'}
             </button>
             <button type="button" className="button button-outline" onClick={() => setPreviewOpen(true)}>
               <Eye size={16} /> Preview
