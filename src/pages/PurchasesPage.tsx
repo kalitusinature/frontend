@@ -1375,7 +1375,7 @@ export function PurchasesPage({
       {dialog === 'order' && (
         <Modal className="purchases-form-modal" title={editingOrder ? `Edit ${editingOrder.number}` : 'Create purchase order'} subtitle="Draft orders do not change stock or post accounting entries." onClose={closeDialog}>
           <form className="editor-form purchases-form" onSubmit={(event) => void saveOrder(event)}>
-            <div className="form-grid">
+            <div className="form-grid purchases-order-details">
               <FormField label="Supplier"><select required value={orderDraft.supplier} onChange={(event) => setOrderDraft({ ...orderDraft, supplier: event.target.value })}><option value="">Select supplier</option>{suppliers.filter((supplier) => supplier.is_active).map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></FormField>
               <FormField label="Order date"><input type="date" required value={orderDraft.order_date} onChange={(event) => setOrderDraft({ ...orderDraft, order_date: event.target.value })} /></FormField>
               <FormField label="Expected delivery"><input type="date" value={orderDraft.expected_delivery_date} onChange={(event) => setOrderDraft({ ...orderDraft, expected_delivery_date: event.target.value })} /></FormField>

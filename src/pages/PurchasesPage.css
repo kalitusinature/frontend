@@ -583,4 +583,9 @@
     width: 100%;
     justify-content: center;
   }
+
+  .purchases-order-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 8px;
+  }
 }
