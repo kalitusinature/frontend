@@ -963,8 +963,8 @@ export function ProductsInventoryPage({
             </button>
           </div>
           {loading ? <LoadingState label="Loading stock…" /> : visibleStock.length ? (
-            <div className="table-shell">
-              <table>
+            <div className="table-shell inventory-stock-table-shell">
+              <table className="inventory-stock-table">
                 <thead><tr><th>Item</th><th>SKU</th><th>Category</th><th>Quantity</th><th>Minimum</th><th>Avg. cost</th><th>Value</th><th>Status</th></tr></thead>
                 <tbody>
                   {visibleStock.map((row) => (
@@ -980,19 +980,19 @@ export function ProductsInventoryPage({
                         }
                       }}
                     >
-                      <td>
+                      <td data-label="Item">
                         <span className="inventory-stock-item-name">
                           {row.image_url && <img src={row.image_url} alt="" loading="lazy" />}
                           <strong>{row.name}</strong>
                         </span>
                       </td>
-                      <td>{row.sku || '—'}</td>
-                      <td>{row.category || '—'}</td>
-                      <td>{row.quantity} {row.unit}</td>
-                      <td>{row.minimum}</td>
-                      <td>{formatUGX(Number(row.average_cost || 0))}</td>
-                      <td>{formatUGX(Number(row.stock_value || 0))}</td>
-                      <td><span className={`availability ${row.status === 'in' ? 'available' : 'unavailable'}`}>{row.status === 'in' ? 'In stock' : row.status === 'low' ? 'Low stock' : 'Out of stock'}</span></td>
+                      <td data-label="SKU">{row.sku || '—'}</td>
+                      <td data-label="Category">{row.category || '—'}</td>
+                      <td data-label="Quantity">{row.quantity} {row.unit}</td>
+                      <td data-label="Minimum">{row.minimum}</td>
+                      <td data-label="Avg. cost">{formatUGX(Number(row.average_cost || 0))}</td>
+                      <td data-label="Value">{formatUGX(Number(row.stock_value || 0))}</td>
+                      <td data-label="Status"><span className={`availability ${row.status === 'in' ? 'available' : 'unavailable'}`}>{row.status === 'in' ? 'In stock' : row.status === 'low' ? 'Low stock' : 'Out of stock'}</span></td>
                     </tr>
                   ))}
                 </tbody>
