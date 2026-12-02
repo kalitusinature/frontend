@@ -817,34 +817,32 @@ export function ProductsInventoryPage({
 
   return (
     <div className="inventory-page">
-      <div className="compact-action-heading">
+      <div className="inventory-header-stack">
         <PageHeading
           eyebrow="INVENTORY WORKSPACE"
           title="Products & Inventory"
           description="Manage products, ingredients, stock levels and inventory movements."
-          action={
-            <div className="inventory-actions">
-              <button className="button button-primary" onClick={() => openMovement('in')}>
-                <ArrowDownToLine size={16} /> Stock In
-              </button>
-              <button className="button" onClick={() => openMovement('out')}>
-                <ArrowUpFromLine size={16} /> Stock Out
-              </button>
-              <button className="button" onClick={() => openMovement('adjustment')}>
-                <Scale size={16} /> Adjustment
-              </button>
-              <button className="button" onClick={openLoss}>
-                <PackageMinus size={16} /> Stock Loss
-              </button>
-              <button className="button" onClick={openTransfer}>
-                <ArrowRightLeft size={16} /> Transfer
-              </button>
-              <button className="button" onClick={openCustomerReturn}>
-                <RotateCcw size={16} /> Customer Return
-              </button>
-            </div>
-          }
         />
+        <div className="inventory-actions">
+          <button className="button button-primary" onClick={() => openMovement('in')}>
+            <ArrowDownToLine size={16} /> Stock In
+          </button>
+          <button className="button" onClick={() => openMovement('out')}>
+            <ArrowUpFromLine size={16} /> Stock Out
+          </button>
+          <button className="button" onClick={() => openMovement('adjustment')}>
+            <Scale size={16} /> Adjustment
+          </button>
+          <button className="button" onClick={openLoss}>
+            <PackageMinus size={16} /> Stock Loss
+          </button>
+          <button className="button" onClick={openTransfer}>
+            <ArrowRightLeft size={16} /> Transfer
+          </button>
+          <button className="button" onClick={openCustomerReturn}>
+            <RotateCcw size={16} /> Customer Return
+          </button>
+        </div>
       </div>
 
       <div className="inventory-tabs" role="tablist">

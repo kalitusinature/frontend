@@ -1,5 +1,7 @@
 .inventory-page { display: grid; gap: 18px; }
-.inventory-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.inventory-header-stack { display: grid; gap: 12px; }
+.inventory-header-stack .page-heading { margin-bottom: 0; }
+.inventory-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
 .inventory-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid #e3e8e5; }
 .inventory-tabs button { border: 0; border-bottom: 2px solid transparent; padding: 11px 12px; color: #66736d; background: transparent; white-space: nowrap; font-size: 13px; }
 .inventory-tabs button.active { border-bottom-color: #285447; color: #1d493b; font-weight: 700; }
