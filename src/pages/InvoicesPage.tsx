@@ -606,12 +606,70 @@ export function InvoicesPage({
     }
   }
 
-  const getDocumentFile = async (): Promise<File> => {
+  const getDocumentPdfFile = async (): Promise<File> => {
     const markup = renderToStaticMarkup(
       <InvoiceDocument invoice={invoice} logoUrl={await loadInvoiceLogo()} />,
     )
-    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${invoice.kind} ${invoice.number}</title></head><body>${markup}</body></html>`
-    return new File([html], `${invoice.number.toLowerCase()}.html`, { type: 'text/html' })
+    const renderRoot = document.createElement('div')
+    renderRoot.style.cssText = 'position:fixed;top:0;left:0;width:794px;visibility:hidden;pointer-events:none'
+    renderRoot.innerHTML = markup
+    document.body.appendChild(renderRoot)
+
+    const documentElement = renderRoot.querySelector<HTMLElement>('.invoice-document')
+    if (!documentElement) {
+      renderRoot.remove()
+      throw new Error('Could not prepare this document for PDF export.')
+    }
+
+    Object.assign(documentElement.style, {
+      width: '794px',
+      maxWidth: 'none',
+      minHeight: '0',
+      margin: '0',
+    })
+
+    try {
+      await Promise.all(
+        Array.from(documentElement.querySelectorAll('img')).map((image) => image.decode()),
+      )
+      const { default: html2pdf } = await import('html2pdf.js')
+      const pdf = await html2pdf()
+        .set({
+          margin: 0,
+          image: { type: 'jpeg', quality: 0.96 },
+          html2canvas: {
+            backgroundColor: '#ffffff',
+            scale: 2,
+            windowWidth: 794,
+            onclone: (clonedDocument: Document) => {
+              const clonedRoot = clonedDocument.querySelector('.invoice-document')?.parentElement
+              if (clonedRoot instanceof HTMLElement) clonedRoot.style.visibility = 'visible'
+            },
+          },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        })
+        .from(documentElement)
+        .outputPdf('blob')
+
+      if (!(pdf instanceof Blob) || pdf.type !== 'application/pdf') {
+        throw new Error('Could not generate a PDF for this document.')
+      }
+
+      return new File([pdf], `${invoice.number.toLowerCase()}.pdf`, { type: 'application/pdf' })
+    } finally {
+      renderRoot.remove()
+    }
+  }
+
+  const downloadFile = (file: File) => {
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = file.name
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
 
   const download = async () => {
@@ -622,15 +680,8 @@ export function InvoicesPage({
     }
     setError('')
     try {
-      const url = URL.createObjectURL(await getDocumentFile())
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `${invoice.number.toLowerCase()}.html`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-      notify('Invoice document downloaded. Open it in a browser to print or save as PDF.')
+      downloadFile(await getDocumentPdfFile())
+      notify('Invoice PDF downloaded.')
     } catch (downloadError) {
       setError(downloadError instanceof Error ? downloadError.message : 'Could not download this document.')
     }
@@ -681,15 +732,17 @@ export function InvoicesPage({
       text: `Kalitusi Nature Resort ${invoice.kind} ${invoice.number} · Total ${formatUGX(total)} · Balance ${formatUGX(total - paid)}`,
     }
     try {
-      const file = await getDocumentFile()
+      const file = await getDocumentPdfFile()
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ ...shareData, files: [file] })
-      } else if (navigator.share) {
-        await navigator.share({ title: shareData.title, text: shareData.text })
-        notify('Invoice details shared. Download the document to share it as an attachment.')
       } else {
-        window.location.href = `mailto:?subject=${encodeURIComponent(shareData.title)}&body=${encodeURIComponent(shareData.text)}`
-        notify('Opened your email app to share the invoice details.')
+        downloadFile(file)
+        if (navigator.share) {
+          await navigator.share({ title: shareData.title, text: shareData.text })
+        } else {
+          window.location.href = `mailto:?subject=${encodeURIComponent(shareData.title)}&body=${encodeURIComponent(shareData.text)}`
+        }
+        notify('PDF downloaded. Attach it to your message to share the invoice.')
       }
     } catch (shareError) {
       if (shareError instanceof Error && shareError.name === 'AbortError') return
@@ -1180,7 +1233,7 @@ export function InvoicesPage({
               <Eye size={16} /> Preview
             </button>
             <button type="button" className="button button-outline" onClick={download}>
-              <Download size={16} /> Download
+              <Download size={16} /> Download PDF
             </button>
             <button type="button" className="button button-outline" onClick={() => void share()}>
               <Share2 size={16} /> Share
@@ -1202,7 +1255,7 @@ export function InvoicesPage({
             </button>
           </div>
           <p className="invoice-save-note">
-            Save records this document in the {category} ledger. Download creates a printable HTML copy. Saving an invoice or receipt does not post or verify a payment in the Payment Receipts ledger.
+            Save records this document in the {category} ledger. Download saves a PDF copy, and Share attaches the PDF when supported. Saving an invoice or receipt does not post or verify a payment in the Payment Receipts ledger.
           </p>
         </section>
       </div>
