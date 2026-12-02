@@ -7008,8 +7008,8 @@
   .topbar {
     display: grid;
     height: auto;
-    min-height: 106px;
-    grid-template-columns: minmax(0, 1fr) 44px;
+    min-height: 78px;
+    grid-template-columns: minmax(0, 1fr) 44px 40px;
     grid-template-rows: auto auto;
     align-content: center;
     gap: 10px 12px;
@@ -7062,30 +7062,30 @@
   }
 
   .topbar-right {
-    min-width: 0;
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-content: flex-end;
-    gap: 9px;
-    order: 0;
-    margin: 0;
-    padding-top: 8px;
-    border-top: 1px solid #e7ede7;
+    display: contents;
   }
 
   .today-label {
     display: none;
   }
 
+  .topbar-right .install-app {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: end;
+  }
+
   .topbar-right .install-app .button,
-  .topbar-right .browser-notifications-button,
-  .topbar-right .user-chip {
+  .topbar-right .browser-notifications-button {
     min-height: 40px;
     border-radius: 12px;
   }
 
   .topbar-right .browser-notifications-button {
     width: 40px;
+    height: 40px;
+    grid-column: 3;
+    grid-row: 1;
     justify-content: center;
     padding: 0;
   }
