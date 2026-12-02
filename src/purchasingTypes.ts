@@ -437,6 +437,124 @@ export interface PurchasingSettings {
   cogs_account: number | null
 }
 
+export interface FinanceAccountRow {
+  id: number
+  code: string
+  name: string
+  account_type: 'asset' | 'liability' | 'equity' | 'income' | 'expense'
+  is_active: boolean
+  is_system: boolean
+}
+
+export interface FinanceJournalEntry {
+  id: number
+  reference: string
+  source_type: string
+  source_id: number
+  entry_date: string
+  memo: string
+  created_by: string
+  created_at: string
+  debit_ugx: string
+  credit_ugx: string
+  balanced: boolean
+  lines: Array<{
+    id: number
+    account_id: number
+    account_code: string
+    account_name: string
+    account_type: string
+    description: string
+    debit_ugx: string
+    credit_ugx: string
+  }>
+}
+
+export interface FinanceOverviewData {
+  period: { start: string; end: string }
+  cards: Record<string, string>
+  chart: Array<{ month: string; income: string; expenses: string; profit: string }>
+}
+
+export interface FinanceCashAccount {
+  id: number
+  name: string
+  account_number: string
+  kind: 'cash' | 'bank' | 'mobile_money' | 'other'
+  finance_account_id: number
+  opening_balance_ugx: string
+  opening_balance_date: string
+  current_balance_ugx: string
+  is_active: boolean
+}
+
+export interface FinanceAsset {
+  id: number
+  name: string
+  asset_number: string
+  department: string
+  location: string
+  purchase_date: string
+  purchase_cost_ugx: string
+  acquisition_cost_ugx: string
+  acquisition_value_ugx: string
+  useful_life_months: number
+  salvage_value_ugx: string
+  depreciation_method: string
+  accumulated_depreciation_ugx: string
+  book_value_ugx: string
+  is_active: boolean
+}
+
+export interface FinanceLiability {
+  id: number
+  reference: string
+  kind: string
+  name: string
+  lender_or_payee: string
+  principal_ugx: string
+  interest_rate_percent: string
+  opening_date: string
+  due_date: string
+  outstanding_ugx: string
+  is_active: boolean
+}
+
+export interface FinanceEmployee {
+  id: number
+  name: string
+  employee_number: string
+  phone: string
+  email: string
+  department: string
+  basic_salary_ugx: string
+  is_active: boolean
+}
+
+export interface FinancePayroll {
+  id: number
+  name: string
+  start_date: string
+  end_date: string
+  status: string
+  gross_ugx: string
+  net_ugx: string
+  employees: number
+  journal_reference: string
+}
+
+export interface FinanceReport {
+  report: string
+  period: { start: string; end: string }
+  rows: Array<Record<string, string | number>>
+  cards?: Record<string, string>
+  revenue?: string
+  expenses?: string
+  net_profit?: string
+  total_debit?: string
+  total_credit?: string
+}
+
 export interface PurchasingDashboard {
   range: { start: string; end: string }
   metrics: {

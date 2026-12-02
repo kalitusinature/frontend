@@ -35,6 +35,15 @@ import type {
 import type {
   FinanceAccount,
   GoodsReceipt,
+  FinanceAccountRow,
+  FinanceAsset,
+  FinanceCashAccount,
+  FinanceEmployee,
+  FinanceJournalEntry,
+  FinanceLiability,
+  FinanceOverviewData,
+  FinancePayroll,
+  FinanceReport,
   InventoryRecipe,
   InventoryRecipeDashboard,
   InventoryRecipeIngredientRow,
@@ -1198,6 +1207,169 @@ export const api = {
       method: 'PATCH',
       body: jsonBody(input),
     })
+  },
+  financeOverview(token: string, start?: string, end?: string) {
+    const params = new URLSearchParams()
+    if (start) params.set('start', start)
+    if (end) params.set('end', end)
+    return request<FinanceOverviewData>(
+      `/staff/purchasing/finance/overview/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  financeChartAccounts(token: string) {
+    return request<FinanceAccountRow[]>('/staff/purchasing/finance/accounts/', token)
+  },
+  createFinanceAccount(token: string, input: Record<string, unknown>) {
+    return request<FinanceAccountRow>('/staff/purchasing/finance/accounts/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  updateFinanceAccount(token: string, id: number, input: Record<string, unknown>) {
+    return request<FinanceAccountRow>(`/staff/purchasing/finance/accounts/${id}/`, token, {
+      method: 'PATCH',
+      body: jsonBody(input),
+    })
+  },
+  financeDepartmentsCategories(token: string) {
+    return request<{
+      departments: Array<{ id: number; name: string; code: string; is_active: boolean }>
+      categories: Array<Record<string, string | number | boolean>>
+    }>('/staff/purchasing/finance/departments-categories/', token)
+  },
+  saveFinanceDepartmentCategory(token: string, input: Record<string, unknown>) {
+    return request<Record<string, unknown>>('/staff/purchasing/finance/departments-categories/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  financeJournal(token: string, filters: { start?: string; end?: string; q?: string } = {}) {
+    const params = new URLSearchParams()
+    if (filters.start) params.set('start', filters.start)
+    if (filters.end) params.set('end', filters.end)
+    if (filters.q) params.set('q', filters.q)
+    return request<FinanceJournalEntry[]>(
+      `/staff/purchasing/finance/journal/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  financeTransactions(token: string, status?: string) {
+    const params = new URLSearchParams()
+    if (status) params.set('status', status)
+    return request<Array<Record<string, string | number>>>(
+      `/staff/purchasing/finance/transactions/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  createFinanceTransaction(token: string, input: Record<string, unknown>) {
+    return request<Record<string, unknown>>('/staff/purchasing/finance/transactions/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  financeCashAccounts(token: string) {
+    return request<FinanceCashAccount[]>('/staff/purchasing/finance/cash/accounts/', token)
+  },
+  createFinanceCashAccount(token: string, input: Record<string, unknown>) {
+    return request<FinanceCashAccount>('/staff/purchasing/finance/cash/accounts/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  financeCashTransactions(token: string, accountId?: number) {
+    const params = new URLSearchParams()
+    if (accountId) params.set('account', String(accountId))
+    return request<Array<Record<string, string | number>>>(
+      `/staff/purchasing/finance/cash/transactions/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  createFinanceCashTransaction(token: string, input: Record<string, unknown>) {
+    return request<Record<string, unknown>>('/staff/purchasing/finance/cash/transactions/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  financeAssets(token: string) {
+    return request<FinanceAsset[]>('/staff/purchasing/finance/assets/', token)
+  },
+  createFinanceAsset(token: string, input: Record<string, unknown>) {
+    return request<FinanceAsset>('/staff/purchasing/finance/assets/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  postFinanceDepreciation(token: string, assetId: number, depreciationDate: string) {
+    return request<Record<string, unknown>>(
+      `/staff/purchasing/finance/assets/${assetId}/depreciation/`,
+      token,
+      { method: 'POST', body: jsonBody({ depreciation_date: depreciationDate }) },
+    )
+  },
+  financeLiabilities(token: string) {
+    return request<FinanceLiability[]>('/staff/purchasing/finance/liabilities/', token)
+  },
+  createFinanceLiability(token: string, input: Record<string, unknown>) {
+    return request<FinanceLiability>('/staff/purchasing/finance/liabilities/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  recordLiabilityPayment(token: string, liabilityId: number, input: Record<string, unknown>) {
+    return request<Record<string, unknown>>(
+      `/staff/purchasing/finance/liabilities/${liabilityId}/payments/`,
+      token,
+      { method: 'POST', body: jsonBody(input) },
+    )
+  },
+  financeEmployees(token: string) {
+    return request<FinanceEmployee[]>('/staff/purchasing/finance/employees/', token)
+  },
+  createFinanceEmployee(token: string, input: Record<string, unknown>) {
+    return request<FinanceEmployee>('/staff/purchasing/finance/employees/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  financePayroll(token: string) {
+    return request<FinancePayroll[]>('/staff/purchasing/finance/payroll/', token)
+  },
+  createFinancePayroll(token: string, input: Record<string, unknown>) {
+    return request<FinancePayroll>('/staff/purchasing/finance/payroll/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  financeFarm(token: string) {
+    return request<{ livestock: Array<Record<string, string | number>>; production: Array<Record<string, string | number>> }>(
+      '/staff/purchasing/finance/farm/',
+      token,
+    )
+  },
+  saveFinanceFarmRecord(token: string, input: Record<string, unknown>) {
+    return request<Record<string, unknown>>('/staff/purchasing/finance/farm/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  financePeriods(token: string) {
+    return request<Array<Record<string, string | number>>>('/staff/purchasing/finance/periods/', token)
+  },
+  saveFinancePeriod(token: string, input: Record<string, unknown>) {
+    return request<Record<string, unknown>>('/staff/purchasing/finance/periods/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  financeReport(token: string, report: string, start?: string, end?: string) {
+    const params = new URLSearchParams({ report })
+    if (start) params.set('start', start)
+    if (end) params.set('end', end)
+    return request<FinanceReport>(
+      `/staff/purchasing/finance/reports/?${params}`,
+      token,
+    )
   },
   supplierStatement(token: string, supplierId: number) {
     return request<SupplierStatement>(

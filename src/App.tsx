@@ -5,6 +5,7 @@ import {
   FileText,
   Gauge,
   LogOut,
+  Landmark,
   Mail,
   Menu,
   MessageCircle,
@@ -26,6 +27,7 @@ import { ReservationsPage } from './pages/ReservationsPage'
 import { PaymentReceiptsPage } from './pages/PaymentReceiptsPage'
 import { InvoicesPage } from './pages/InvoicesPage'
 import { PurchasesPage } from './pages/PurchasesPage'
+import { FinanceAccountingPage } from './pages/FinanceAccountingPage'
 import { MyAccountPage } from './pages/MyAccountPage'
 import { LoginPage } from './pages/LoginPage'
 import type { LoginResponse } from './types'
@@ -45,6 +47,7 @@ export type PageId =
   | 'invoices'
   | 'lodges'
   | 'purchases'
+  | 'finance'
   | 'account'
 
 const navigation = [
@@ -54,6 +57,7 @@ const navigation = [
   { id: 'support-tickets', label: 'Support tickets', icon: Mail },
   { id: 'products', label: 'Products & Inventory', icon: PackageSearch },
   { id: 'purchases', label: 'Purchases & Suppliers', icon: ShoppingCart },
+  { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
   { id: 'reservations', label: 'Reservations', icon: CalendarDays },
   { id: 'payment-receipts', label: 'Payment receipts', icon: CreditCard },
   { id: 'invoices', label: 'Invoices', icon: FileText },
@@ -500,6 +504,9 @@ function App() {
                   : ''
               }
             />
+          )}
+          {activePage === 'finance' && (
+            <FinanceAccountingPage {...pageProps} />
           )}
           {activePage === 'account' && (
             <MyAccountPage
