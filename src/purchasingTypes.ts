@@ -95,6 +95,114 @@ export type InventoryMovementDetail = Omit<
   }
 }
 
+export interface InventoryRecipeIngredient {
+  id?: number
+  item_id: number
+  item: string
+  sku?: string
+  category?: string
+  quantity: string
+  unit: string
+  item_unit?: string
+  quantity_per_serving?: string
+  wastage_percent: string
+  notes?: string
+  unit_cost: string
+  total_cost_ugx: string
+  available_stock?: string
+  minimum_stock?: string
+  stock_status?: string
+}
+
+export interface InventoryRecipe {
+  id: number
+  product_id: number
+  product: string
+  product_image: string
+  category_id: number
+  category: string
+  name: string
+  code: string
+  description: string
+  selling_price: string
+  instructions: string
+  serving_size: string
+  preparation_time_minutes: number
+  other_cost_ugx: string
+  wastage_percent: string
+  ingredient_cost_ugx: string
+  total_cost_ugx: string
+  gross_profit_ugx: string
+  gross_margin_percent: string
+  availability: 'available' | 'limited' | 'insufficient'
+  auto_unavailable_when_insufficient: boolean
+  is_active: boolean
+  updated_at: string
+  created_at: string
+  ingredients: InventoryRecipeIngredient[]
+  versions?: Array<{
+    version: number
+    change_summary: string
+    created_at: string
+    created_by: string
+    snapshot: Record<string, unknown>
+  }>
+}
+
+export interface InventoryRecipeDashboard {
+  total_recipes: number
+  configured_recipes: number
+  unconfigured_products: number
+  total_ingredients: number
+  low_stock_recipes: number
+  updated_costs: number
+  recently_updated: InventoryRecipe[]
+  replenishment_items: Array<{
+    id: number
+    name: string
+    sku: string
+    category: string
+    quantity: string
+    unit: string
+    minimum: string
+    unit_cost: string
+  }>
+}
+
+export interface InventoryRecipeIngredientRow {
+  id: number
+  name: string
+  sku: string
+  category: string
+  image_url?: string
+  quantity: string
+  unit: string
+  unit_cost: string
+  stock_value: string
+  minimum: string
+  supplier: string
+  status: 'in' | 'low' | 'out'
+  total_consumed: string
+  total_consumption_cost: string
+  used_in: Array<{
+    recipe_id: number
+    recipe: string
+    product: string
+    quantity: string
+    unit: string
+    wastage_percent: string
+  }>
+}
+
+export interface InventoryRecipeReport {
+  report: string
+  start: string
+  end: string
+  columns: string[]
+  rows: Array<Record<string, string | number>>
+  summary: { rows: number }
+}
+
 export type PurchaseOrderStatus =
   | 'draft'
   | 'pending_approval'
@@ -136,6 +244,7 @@ export interface PurchasingItem {
   category: string
   item_type: 'stock' | 'service'
   unit_of_measure: string
+  image_url?: string
   linked_menu_product: number | null
   linked_menu_product_name: string
   expense_account: number | null

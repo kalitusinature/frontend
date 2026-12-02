@@ -13,11 +13,11 @@ import {
   RotateCcw,
   Scale,
   Search,
-  UtensilsCrossed,
 } from 'lucide-react'
 import { api } from '../api'
 import { ProductsPage } from './ProductsPage'
 import { CategoriesPage } from './CategoriesPage'
+import { InventoryRecipesPanel } from './InventoryRecipesPanel'
 import type { Category, Product } from '../types'
 import type {
   InventoryReport,
@@ -136,7 +136,6 @@ export function ProductsInventoryPage({
   const [movementDetail, setMovementDetail] = useState<InventoryMovementDetail | null>(null)
   const [movementDetailLoading, setMovementDetailLoading] = useState(false)
   const [movementExportBusy, setMovementExportBusy] = useState('')
-  const [recipes, setRecipes] = useState<any[]>([])
   const [menuProducts, setMenuProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [search, setSearch] = useState('')
@@ -207,16 +206,14 @@ export function ProductsInventoryPage({
       api.inventoryOverview(token),
       api.inventoryStock(token),
       api.inventoryLocations(token),
-      api.inventoryRecipes(token),
       api.products(token),
       api.categories(token),
     ])
-      .then(([overviewData, stockData, locationData, recipeData, productRows, categoryRows]) => {
+      .then(([overviewData, stockData, locationData, productRows, categoryRows]) => {
         if (!active) return
         setOverview(overviewData)
         setStock(stockData)
         setLocations(locationData)
-        setRecipes(recipeData)
         setMenuProducts(productRows)
         setCategories(categoryRows)
         setError('')
@@ -797,25 +794,13 @@ export function ProductsInventoryPage({
       )}
 
       {activeTab === 'recipes' && (
-        <div className="inventory-recipes">
-          {loading ? <LoadingState label="Loading recipes…" /> : recipes.length ? recipes.map((recipe) => (
-            <article className="panel recipe-card" key={recipe.id}>
-              <div className="recipe-card-heading">
-                <span className="category-icon"><UtensilsCrossed size={18} /></span>
-                <div><h2>{recipe.product}</h2><p>Selling price: {formatUGX(Number(recipe.selling_price || 0))}</p></div>
-              </div>
-              <div className="ingredient-list">
-                {recipe.ingredients.map((ingredient: any) => (
-                  <div key={ingredient.item_id}>
-                    <span>{ingredient.item}</span>
-                    <b>{ingredient.quantity} {ingredient.unit}</b>
-                    <small>{formatUGX(Number(ingredient.unit_cost || 0))} / unit</small>
-                  </div>
-                ))}
-              </div>
-            </article>
-          )) : <div className="panel"><EmptyState title="No recipes configured" description="Connect menu products to inventory ingredients." /></div>}
-        </div>
+        <InventoryRecipesPanel
+          token={token}
+          products={menuProducts}
+          refreshKey={refreshKey}
+          onRefresh={() => setRefreshKey((value) => value + 1)}
+          notify={notify}
+        />
       )}
 
       {activeTab === 'movements' && (

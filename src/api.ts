@@ -31,6 +31,10 @@ import type {
 import type {
   FinanceAccount,
   GoodsReceipt,
+  InventoryRecipe,
+  InventoryRecipeDashboard,
+  InventoryRecipeIngredientRow,
+  InventoryRecipeReport,
   InventoryReport,
   InventoryReportFilters,
   InventoryReportRow,
@@ -523,13 +527,111 @@ export const api = {
     })
   },
   inventoryRecipes(token: string) {
-    return request<any[]>('/staff/purchasing/inventory/recipes/', token)
+    return request<InventoryRecipe[]>('/staff/purchasing/inventory/recipes/', token)
   },
-  saveInventoryRecipe(token: string, input: any) {
-    return request<any>('/staff/purchasing/inventory/recipes/', token, {
-      method: 'POST',
-      body: jsonBody(input),
+  inventoryRecipe(token: string, id: number) {
+    return request<InventoryRecipe>(
+      `/staff/purchasing/inventory/recipes/${id}/`,
+      token,
+    )
+  },
+  saveInventoryRecipe(
+    token: string,
+    input: Record<string, unknown>,
+    id?: number,
+  ) {
+    return request<InventoryRecipe>(
+      `/staff/purchasing/inventory/recipes/${id ? `${id}/` : ''}`,
+      token,
+      {
+        method: id ? 'PATCH' : 'POST',
+        body: jsonBody(input),
+      },
+    )
+  },
+  deleteInventoryRecipe(token: string, id: number) {
+    return request<void>(`/staff/purchasing/inventory/recipes/${id}/`, token, {
+      method: 'DELETE',
     })
+  },
+  inventoryRecipeDashboard(token: string) {
+    return request<InventoryRecipeDashboard>(
+      '/staff/purchasing/inventory/recipes/dashboard/',
+      token,
+    )
+  },
+  inventoryRecipeIngredients(token: string, query = '') {
+    const params = new URLSearchParams()
+    if (query.trim()) params.set('q', query.trim())
+    return request<InventoryRecipeIngredientRow[]>(
+      `/staff/purchasing/inventory/recipes/ingredients/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  createInventoryRecipeIngredient(
+    token: string,
+    input: Partial<PurchasingItem>,
+  ) {
+    return request<PurchasingItem>(
+      '/staff/purchasing/inventory/recipes/ingredients/',
+      token,
+      {
+        method: 'POST',
+        body: jsonBody(input),
+      },
+    )
+  },
+  inventoryRecipeIngredientUsage(token: string, itemId: number) {
+    return request<any>(
+      `/staff/purchasing/inventory/recipes/ingredients/${itemId}/usage/`,
+      token,
+    )
+  },
+  inventoryRecipeReport(
+    token: string,
+    filters: Record<string, string | number | undefined>,
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') params.set(key, String(value))
+    })
+    return request<InventoryRecipeReport>(
+      `/staff/purchasing/inventory/recipes/reports/?${params}`,
+      token,
+    )
+  },
+  async downloadInventoryRecipeReport(
+    token: string,
+    filters: Record<string, string | number | undefined>,
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') params.set(key, String(value))
+    })
+    const response = await fetch(
+      `${API_BASE_URL}/staff/purchasing/inventory/recipes/reports/?${params}`,
+      {
+        headers: new Headers({
+          Accept: filters.export === 'pdf'
+            ? 'application/pdf'
+            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          Authorization: `Token ${token}`,
+        }),
+      },
+    )
+    if (!response.ok) {
+      const text = await response.text()
+      let data: unknown = text
+      if (text) {
+        try {
+          data = JSON.parse(text) as unknown
+        } catch {
+          data = text
+        }
+      }
+      throw new ApiError(formatError(data), response.status)
+    }
+    return response.blob()
   },
   inventoryLoss(token: string, input: any) {
     return request<any>('/staff/purchasing/inventory/loss/', token, {
