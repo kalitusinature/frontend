@@ -415,18 +415,6 @@
   gap: 3px;
 }
 
-.mobile-workspace-copy > span {
-  overflow: hidden;
-  color: #829087;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  line-height: 1.15;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 .mobile-workspace-copy > strong {
   overflow: hidden;
   color: #203b2e;
@@ -6630,27 +6618,12 @@
     object-fit: cover;
   }
 
-  .mobile-workspace-brand span {
-    color: #263d32;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: -0.3px;
-    white-space: nowrap;
-  }
-
   .breadcrumb {
     display: none;
   }
 
   .topbar-right {
     gap: 8px;
-  }
-}
-
-@media (max-width: 370px) {
-  .mobile-workspace-brand span {
-    display: none;
   }
 }
 
@@ -7020,15 +6993,6 @@
     object-fit: cover;
   }
 
-  .mobile-workspace-brand span {
-    color: #263d32;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: -0.3px;
-    white-space: nowrap;
-  }
-
   .breadcrumb {
     display: none;
   }
@@ -7126,19 +7090,44 @@
     padding: 0;
   }
 
-  .topbar-right .browser-notifications-button span,
-  .topbar-right .user-chip > span:not(.avatar),
-  .topbar-right .user-chip > svg {
+  .topbar-right .browser-notifications-button span {
     display: none;
   }
 
   .topbar-right .user-chip {
-    width: 40px;
-    height: 40px;
+    display: none;
+  }
+
+  .sidebar-bottom {
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+
+  .profile-button {
+    width: 44px;
+    height: 44px;
     justify-content: center;
-    padding: 3px;
-    border: 1px solid #e1e9e1;
-    background: #fff;
-    box-shadow: 0 3px 10px rgba(30, 65, 43, 0.06);
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .profile-button > .avatar,
+  .profile-button .profile-copy {
+    display: none;
+  }
+
+  .profile-button > svg {
+    margin: 0;
+    color: #d3e2d8;
+  }
+
+  .sidebar-logout-button {
+    min-width: 0;
+    min-height: 44px;
+    justify-content: center;
+    border-radius: 12px;
   }
 }

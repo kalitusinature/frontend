@@ -424,8 +424,7 @@ function App() {
               alt="Kalitusi Nature Resort"
             />
             <div className="mobile-workspace-copy">
-              <span>Kalitusi Nature Resort</span>
-              <strong>{titleForPage(activePage)}</strong>
+              <strong>Kalitusi Staff Portal</strong>
             </div>
           </div>
           <div className="breadcrumb">
