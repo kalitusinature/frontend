@@ -5198,15 +5198,17 @@
 
 @media (max-width: 620px) {
   .payment-receipts-filters {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
   }
 
   .payment-receipts-filters .search-form {
-    grid-column: auto;
+    grid-column: 1 / -1;
   }
 
   .payment-receipt-mobile-summary {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
   }
 
   .payment-receipt-actions {
