@@ -1129,51 +1129,66 @@ export function InvoicesPage({
               </button>
             </div>
           )}
-          <div className="invoice-line-list">
+          <div className="invoice-line-list" role="table" aria-label="Invoice line items">
+            <div className="invoice-line invoice-line-header" role="row">
+              <span role="columnheader">Description</span>
+              <span role="columnheader">Qty</span>
+              <span role="columnheader">Unit cost (UGX)</span>
+              <span role="columnheader">Total</span>
+              <span className="sr-only" role="columnheader">Actions</span>
+            </div>
             {invoice.items.map((item) => (
-              <div className="invoice-line" key={item.id}>
-                <FormField label="Description">
-                  <input
-                    value={item.description}
-                    maxLength={160}
-                    onChange={(event) => updateItem(item.id, { description: event.target.value })}
-                    placeholder="Item or service"
-                  />
-                </FormField>
-                <FormField label="Qty">
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={item.quantity}
-                    onChange={(event) => updateItem(item.id, { quantity: event.target.value })}
-                  />
-                </FormField>
-                <FormField label="Unit cost (UGX)">
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={item.unitPrice}
-                    onChange={(event) => updateItem(item.id, { unitPrice: event.target.value })}
-                    placeholder="0"
-                  />
-                </FormField>
-                <strong className="invoice-line-total">
+              <div className="invoice-line" key={item.id} role="row">
+                <div role="cell">
+                  <FormField label="Description">
+                    <input
+                      value={item.description}
+                      maxLength={160}
+                      onChange={(event) => updateItem(item.id, { description: event.target.value })}
+                      placeholder="Item or service"
+                    />
+                  </FormField>
+                </div>
+                <div role="cell">
+                  <FormField label="Qty">
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={item.quantity}
+                      onChange={(event) => updateItem(item.id, { quantity: event.target.value })}
+                    />
+                  </FormField>
+                </div>
+                <div role="cell">
+                  <FormField label="Unit cost (UGX)">
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={item.unitPrice}
+                      onChange={(event) => updateItem(item.id, { unitPrice: event.target.value })}
+                      placeholder="0"
+                    />
+                  </FormField>
+                </div>
+                <strong role="cell" className="invoice-line-total">
                   {formatUGX((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0))}
                 </strong>
-                <button
-                  type="button"
-                  className="icon-button invoice-remove-item"
-                  aria-label={`Remove ${item.description || 'invoice item'}`}
-                  disabled={invoice.items.length === 1}
-                  onClick={() => mutateInvoice((current) => ({
-                    ...current,
-                    items: current.items.filter((line) => line.id !== item.id),
-                  }))}
-                >
-                  <Trash2 size={16} />
-                </button>
+                <div role="cell">
+                  <button
+                    type="button"
+                    className="icon-button invoice-remove-item"
+                    aria-label={`Remove ${item.description || 'invoice item'}`}
+                    disabled={invoice.items.length === 1}
+                    onClick={() => mutateInvoice((current) => ({
+                      ...current,
+                      items: current.items.filter((line) => line.id !== item.id),
+                    }))}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

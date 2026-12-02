@@ -227,6 +227,7 @@
 }
 
 .invoice-product-add .invoice-add-custom-item {
+  margin-left: auto;
   border-color: #efc99f;
   background: #fff3e5;
   color: #874719;
@@ -239,23 +240,52 @@
 
 .invoice-line-list {
   display: grid;
-  gap: 10px;
+  overflow: hidden;
+  border: 1px solid #e7ece7;
+  border-radius: 10px;
 }
 
 .invoice-line {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) 68px minmax(110px, 140px) auto 32px;
-  align-items: end;
+  grid-template-columns: minmax(120px, 1fr) 68px minmax(110px, 140px) minmax(65px, auto) 32px;
+  align-items: center;
   gap: 8px;
-  padding: 12px;
-  border: 1px solid #e7ece7;
-  border-radius: 10px;
-  background: #fbfcfb;
+  min-width: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid #e7ece7;
+  background: #fff;
+}
+
+.invoice-line:last-child {
+  border-bottom: 0;
+}
+
+.invoice-line-header {
+  color: #526357;
+  background: #f3f7f2;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.invoice-line > * {
+  min-width: 0;
 }
 
 .invoice-line .form-field {
-  gap: 5px;
+  gap: 0;
   font-size: 10px;
+}
+
+.invoice-line .form-field > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .invoice-line .form-field input {
@@ -266,9 +296,9 @@
 }
 
 .invoice-line-total {
-  padding-bottom: 11px;
   color: #2f4936;
   font-size: 11px;
+  text-align: right;
   white-space: nowrap;
 }
 
@@ -427,7 +457,8 @@
   }
 
   .invoice-line {
-    grid-template-columns: minmax(0, 1fr) 64px minmax(120px, 150px) auto 32px;
+    grid-template-columns: minmax(0, 1fr) 56px minmax(90px, 130px) minmax(55px, auto) 30px;
+    gap: 6px;
   }
 
   .invoice-actions {
@@ -507,19 +538,29 @@
   }
 
   .invoice-line {
-    grid-template-columns: minmax(0, 1fr) 56px minmax(90px, 0.8fr);
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr) 38px minmax(0, 0.8fr) minmax(42px, auto) 26px;
+    gap: 4px;
+    padding: 7px 5px;
+  }
+
+  .invoice-line-header {
+    font-size: 8px;
+    line-height: 1.2;
+  }
+
+  .invoice-line .form-field input {
+    min-height: 34px;
+    padding: 5px 3px;
+    font-size: 10px;
   }
 
   .invoice-line-total {
-    grid-column: 1 / 3;
-    grid-row: 2;
-    padding: 0 0 0 2px;
+    font-size: 9px;
   }
 
   .invoice-remove-item {
-    grid-column: 3;
-    grid-row: 2;
+    width: 26px;
+    height: 32px;
     justify-self: end;
   }
 
