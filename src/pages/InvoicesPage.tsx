@@ -6,7 +6,6 @@ import {
   FilePlus2,
   Plus,
   Printer,
-  RotateCcw,
   Save,
   Share2,
   Trash2,
@@ -351,6 +350,7 @@ export function InvoicesPage({
   const [error, setError] = useState('')
   const [productId, setProductId] = useState('')
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [clearItemsOpen, setClearItemsOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [ledgerPage, setLedgerPage] = useState(1)
   const [ledgerRefresh, setLedgerRefresh] = useState(0)
@@ -1240,18 +1240,11 @@ export function InvoicesPage({
             </button>
             <button
               type="button"
-              className="button button-quiet invoice-reset"
+              className="button button-danger invoice-reset"
               disabled={category === 'cottage' && cottageSource === 'reservation'}
-              onClick={() => {
-                mutateInvoice((current) => ({
-                  ...current,
-                  amountPaid: '0',
-                  items: [{ id: Date.now(), description: '', quantity: '1', unitPrice: '' }],
-                }))
-                setError('')
-              }}
+              onClick={() => setClearItemsOpen(true)}
             >
-              <RotateCcw size={15} /> Clear items
+              <Trash2 size={15} /> Clear items
             </button>
           </div>
           <p className="invoice-save-note">
@@ -1333,6 +1326,34 @@ export function InvoicesPage({
           </div>
         )}
       </section>
+      {clearItemsOpen && (
+        <Modal
+          title="Clear invoice items?"
+          subtitle="This removes the current line items and resets the amount paid. Saved ledger records are not deleted."
+          onClose={() => setClearItemsOpen(false)}
+        >
+          <div className="invoice-clear-actions">
+            <button type="button" className="button button-outline" onClick={() => setClearItemsOpen(false)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="button button-danger"
+              onClick={() => {
+                mutateInvoice((current) => ({
+                  ...current,
+                  amountPaid: '0',
+                  items: [{ id: Date.now(), description: '', quantity: '1', unitPrice: '' }],
+                }))
+                setError('')
+                setClearItemsOpen(false)
+              }}
+            >
+              <Trash2 size={15} /> Clear items
+            </button>
+          </div>
+        </Modal>
+      )}
       {previewOpen && (
         <Modal
           className="invoice-preview-modal"
