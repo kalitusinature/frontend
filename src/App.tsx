@@ -423,7 +423,10 @@ function App() {
               src={`${import.meta.env.BASE_URL}Kalitusi_Nature_Resort_Sunset_Logo.png`}
               alt="Kalitusi Nature Resort"
             />
-            <span>Kalitusi</span>
+            <div className="mobile-workspace-copy">
+              <span>Kalitusi Nature Resort</span>
+              <strong>{titleForPage(activePage)}</strong>
+            </div>
           </div>
           <div className="breadcrumb">
             <span>Workspace</span>
