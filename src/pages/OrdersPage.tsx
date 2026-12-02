@@ -43,13 +43,15 @@ const orderStatusLabels: Record<OrderStatus, string> = {
 export function OrdersPage({
   token,
   notify,
+  initialSearch = '',
 }: {
   token: string
   notify: (message: string) => void
+  initialSearch?: string
 }) {
   const [status, setStatus] = useState<OrderStatus | 'all'>('all')
-  const [searchInput, setSearchInput] = useState('')
-  const [searchTerm, setSearchTerm] = useState('')
+  const [searchInput, setSearchInput] = useState(initialSearch)
+  const [searchTerm, setSearchTerm] = useState(initialSearch)
   const [date, setDate] = useState('')
   const [month, setMonth] = useState('')
   const [workingId, setWorkingId] = useState<number | null>(null)

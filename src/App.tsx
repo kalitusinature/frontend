@@ -8,24 +8,24 @@ import {
   Mail,
   Menu,
   MessageCircle,
+  PackageSearch,
   ReceiptText,
-  Salad,
-  Shapes,
+  ShoppingCart,
   TreePalm,
   UserRound,
   X,
 } from 'lucide-react'
 import { ApiError, api } from './api'
-import { CategoriesPage } from './pages/CategoriesPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LodgesPage } from './pages/LodgesPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { ChatPage } from './pages/ChatPage'
 import { SupportTicketsPage } from './pages/SupportTicketsPage'
-import { ProductsPage } from './pages/ProductsPage'
+import { ProductsInventoryPage } from './pages/ProductsInventoryPage'
 import { ReservationsPage } from './pages/ReservationsPage'
 import { PaymentReceiptsPage } from './pages/PaymentReceiptsPage'
 import { InvoicesPage } from './pages/InvoicesPage'
+import { PurchasesPage } from './pages/PurchasesPage'
 import { MyAccountPage } from './pages/MyAccountPage'
 import { LoginPage } from './pages/LoginPage'
 import type { LoginResponse } from './types'
@@ -43,8 +43,8 @@ export type PageId =
   | 'reservations'
   | 'payment-receipts'
   | 'invoices'
-  | 'categories'
   | 'lodges'
+  | 'purchases'
   | 'account'
 
 const navigation = [
@@ -52,11 +52,11 @@ const navigation = [
   { id: 'orders', label: 'Orders', icon: ReceiptText },
   { id: 'chats', label: 'Customer chat', icon: MessageCircle },
   { id: 'support-tickets', label: 'Support tickets', icon: Mail },
-  { id: 'products', label: 'Menu products', icon: Salad },
+  { id: 'products', label: 'Products & Inventory', icon: PackageSearch },
+  { id: 'purchases', label: 'Purchases & Suppliers', icon: ShoppingCart },
   { id: 'reservations', label: 'Reservations', icon: CalendarDays },
   { id: 'payment-receipts', label: 'Payment receipts', icon: CreditCard },
   { id: 'invoices', label: 'Invoices', icon: FileText },
-  { id: 'categories', label: 'Categories', icon: Shapes },
   { id: 'lodges', label: 'Lodges & cottages', icon: TreePalm },
 ] as const
 
@@ -88,6 +88,11 @@ function App() {
     if (savedPage === 'account') return 'account'
     return navigation.find(({ id }) => id === savedPage)?.id ?? 'dashboard'
   })
+  const [transactionNavigationTarget, setTransactionNavigationTarget] = useState<{
+    page: 'orders' | 'purchases'
+    reference: string
+    sourceType: string
+  } | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const [checkingToken, setCheckingToken] = useState(Boolean(token))
@@ -114,7 +119,15 @@ function App() {
     window.sessionStorage.removeItem('kalitusi-admin-user')
   }, [passwordResetRequested])
 
-  const navigateToPage = (page: PageId) => {
+  const navigateToPage = (
+    page: PageId,
+    transactionTarget: { reference: string; sourceType: string } | null = null,
+  ) => {
+    setTransactionNavigationTarget(
+      transactionTarget && (page === 'orders' || page === 'purchases')
+        ? { page, ...transactionTarget }
+        : null,
+    )
     activePageRef.current = page
     if (page === 'orders') setUnreadOrders(0)
     if (page === 'reservations') setUnreadReservations(0)
@@ -443,19 +456,51 @@ function App() {
               onNavigate={navigateToPage}
             />
           )}
-          {activePage === 'orders' && <OrdersPage {...pageProps} />}
+          {activePage === 'orders' && (
+            <OrdersPage
+              {...pageProps}
+              initialSearch={
+                transactionNavigationTarget?.page === 'orders'
+                  ? transactionNavigationTarget.reference
+                  : ''
+              }
+            />
+          )}
           {activePage === 'chats' && <ChatPage {...pageProps} />}
           {activePage === 'support-tickets' && (
             <SupportTicketsPage token={token} />
           )}
-          {activePage === 'products' && <ProductsPage {...pageProps} />}
+          {activePage === 'products' && (
+            <ProductsInventoryPage
+              {...pageProps}
+              onNavigateToTransaction={(page, reference, sourceType) =>
+                navigateToPage(page, { reference, sourceType })
+              }
+            />
+          )}
           {activePage === 'reservations' && <ReservationsPage {...pageProps} />}
           {activePage === 'payment-receipts' && (
             <PaymentReceiptsPage {...pageProps} />
           )}
           {activePage === 'invoices' && <InvoicesPage {...pageProps} />}
-          {activePage === 'categories' && <CategoriesPage {...pageProps} />}
           {activePage === 'lodges' && <LodgesPage {...pageProps} />}
+          {activePage === 'purchases' && (
+            <PurchasesPage
+              {...pageProps}
+              initialTab={
+                transactionNavigationTarget?.page === 'purchases'
+                  ? transactionNavigationTarget.sourceType === 'goods_receipt'
+                    ? 'goods-received'
+                    : 'purchase-orders'
+                  : 'overview'
+              }
+              initialSearch={
+                transactionNavigationTarget?.page === 'purchases'
+                  ? transactionNavigationTarget.reference
+                  : ''
+              }
+            />
+          )}
           {activePage === 'account' && (
             <MyAccountPage
               token={token}

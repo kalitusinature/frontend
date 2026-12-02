@@ -28,6 +28,23 @@ import type {
   SupportTicket,
   TemporaryPasswordResponse,
 } from './types'
+import type {
+  FinanceAccount,
+  GoodsReceipt,
+  InventoryReport,
+  InventoryReportFilters,
+  InventoryReportRow,
+  PurchaseOrder,
+  PurchaseReturn,
+  PurchasingDashboard,
+  PurchasingItem,
+  PurchasingSettings,
+  Supplier,
+  SupplierCategory,
+  SupplierInvoice,
+  SupplierPayment,
+  SupplierStatement,
+} from './purchasingTypes'
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ??
@@ -115,6 +132,43 @@ async function request<T>(
   }
 
   return data as T
+}
+
+async function requestAllPages<T>(
+  path: string,
+  token: string,
+): Promise<Paginated<T>> {
+  const apiUrl = new URL(API_BASE_URL, window.location.origin)
+  const apiPath = apiUrl.pathname.replace(/\/+$/, '')
+  const initialUrl = new URL(`${API_BASE_URL}${path}`, window.location.origin)
+  initialUrl.searchParams.set('page_size', '100')
+  let nextUrl: URL | null = initialUrl
+  let count = 0
+  const results: T[] = []
+  const visited = new Set<string>()
+
+  while (nextUrl) {
+    if (
+      nextUrl.origin !== apiUrl.origin ||
+      (nextUrl.pathname !== apiPath && !nextUrl.pathname.startsWith(`${apiPath}/`))
+    ) {
+      throw new ApiError('The API returned an invalid pagination URL.', 0)
+    }
+    if (visited.has(nextUrl.href)) {
+      throw new ApiError('The API returned a repeated pagination URL.', 0)
+    }
+    visited.add(nextUrl.href)
+
+    const pathWithQuery: string = `${nextUrl.pathname.slice(apiPath.length)}${nextUrl.search}`
+    const page: Paginated<T> = await request<Paginated<T>>(pathWithQuery, token)
+    count = page.count
+    results.push(...page.results)
+    nextUrl = page.next
+      ? new URL(page.next, `${apiUrl.href.replace(/\/+$/, '')}/`)
+      : null
+  }
+
+  return { count, next: null, previous: null, results }
 }
 
 function jsonBody(value: unknown): string {
@@ -384,6 +438,166 @@ export const api = {
   deleteProduct(token: string, id: number) {
     return request<void>(`/staff/products/${id}/`, token, { method: 'DELETE' })
   },
+  inventoryOverview(token: string) {
+    return request<any>('/staff/purchasing/inventory/overview/', token)
+  },
+  inventoryStock(token: string) {
+    return request<any[]>('/staff/purchasing/inventory/stock/', token)
+  },
+  inventoryLocations(token: string) {
+    return request<any[]>('/staff/purchasing/inventory/locations/', token)
+  },
+  inventoryMovements(
+    token: string,
+    filters: Record<string, string | number | undefined> = {},
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') params.set(key, String(value))
+    })
+    return request<any>(
+      `/staff/purchasing/inventory/movements/?${params}`,
+      token,
+    )
+  },
+  inventoryMovementDetail(token: string, reference: string) {
+    return request<any>(
+      `/staff/purchasing/inventory/movements/${encodeURIComponent(reference)}/`,
+      token,
+    )
+  },
+  inventoryStockTransfer(token: string, input: Record<string, unknown>) {
+    return request<any>('/staff/purchasing/inventory/transfers/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  inventoryCustomerReturn(token: string, input: Record<string, unknown>) {
+    return request<any>('/staff/purchasing/inventory/customer-returns/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  async downloadInventoryMovements(
+    token: string,
+    filters: Record<string, string | number | undefined>,
+    format: 'csv' | 'xlsx' | 'pdf',
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') params.set(key, String(value))
+    })
+    params.set('export', format)
+    const acceptTypes = {
+      csv: 'text/csv',
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      pdf: 'application/pdf',
+    }
+    const response = await fetch(
+      `${API_BASE_URL}/staff/purchasing/inventory/movements/?${params}`,
+      {
+        headers: new Headers({
+          Accept: acceptTypes[format],
+          Authorization: `Token ${token}`,
+        }),
+      },
+    )
+    if (!response.ok) {
+      const text = await response.text()
+      let data: unknown = text
+      if (text) {
+        try {
+          data = JSON.parse(text) as unknown
+        } catch {
+          data = text
+        }
+      }
+      throw new ApiError(formatError(data), response.status)
+    }
+    return response.blob()
+  },
+  inventoryMovement(token: string, input: any) {
+    return request<any>('/staff/purchasing/inventory/movement/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  inventoryRecipes(token: string) {
+    return request<any[]>('/staff/purchasing/inventory/recipes/', token)
+  },
+  saveInventoryRecipe(token: string, input: any) {
+    return request<any>('/staff/purchasing/inventory/recipes/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  inventoryLoss(token: string, input: any) {
+    return request<any>('/staff/purchasing/inventory/loss/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  inventoryReport(token: string, filters: InventoryReportFilters) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value)
+    })
+    return request<InventoryReport>(
+      `/staff/purchasing/inventory/reports/?${params}`,
+      token,
+    )
+  },
+  inventoryReportTransactions(
+    token: string,
+    filters: InventoryReportFilters,
+    row: InventoryReportRow,
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value)
+    })
+    const itemId = row.item_id
+    const productId = row.product_id
+    const transactionId = row.transaction_id
+    if (itemId) params.set('item_id', String(itemId))
+    if (productId) params.set('product_id', String(productId))
+    if (transactionId) params.set('transaction_id', String(transactionId))
+    return request<Paginated<InventoryReportRow> | InventoryReportRow[]>(
+      `/staff/purchasing/inventory/report-transactions/?${params}`,
+      token,
+    )
+  },
+  async downloadInventoryReport(
+    token: string,
+    filters: InventoryReportFilters,
+    format: 'xlsx' | 'pdf',
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value)
+    })
+    params.set('export', format)
+    const accept = format === 'pdf'
+      ? 'application/pdf'
+      : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    const response = await fetch(
+      `${API_BASE_URL}/staff/purchasing/inventory/reports/?${params}`,
+      { headers: new Headers({ Accept: accept, Authorization: `Token ${token}` }) },
+    )
+    if (!response.ok) {
+      const text = await response.text()
+      let data: unknown = text
+      if (text) {
+        try {
+          data = JSON.parse(text) as unknown
+        } catch {
+          data = text
+        }
+      }
+      throw new ApiError(formatError(data), response.status)
+    }
+    return response.blob()
+  },
   categories(token: string) {
     return request<Category[]>('/staff/categories/', token)
   },
@@ -490,5 +704,267 @@ export const api = {
   },
   deleteLodgeBlockout(token: string, id: number) {
     return request<void>(`/staff/lodge-blockouts/${id}/`, token, { method: 'DELETE' })
+  },
+  purchasingOverview(
+    token: string,
+    range: string,
+    custom?: { start: string; end: string },
+  ) {
+    const params = new URLSearchParams({ range })
+    if (custom) {
+      params.set('start', custom.start)
+      params.set('end', custom.end)
+    }
+    return request<PurchasingDashboard>(
+      `/staff/purchasing/overview/?${params}`,
+      token,
+    )
+  },
+  purchasingSuppliers(token: string, query = '') {
+    const params = new URLSearchParams()
+    if (query) params.set('q', query)
+    return requestAllPages<Supplier>(
+      `/staff/purchasing/suppliers/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  savePurchasingSupplier(token: string, input: Partial<Supplier>, id?: number) {
+    return request<Supplier>(
+      `/staff/purchasing/suppliers/${id ? `${id}/` : ''}`,
+      token,
+      {
+        method: id ? 'PATCH' : 'POST',
+        body: jsonBody(input),
+      },
+    )
+  },
+  supplierCategories(token: string) {
+    return request<SupplierCategory[]>('/staff/purchasing/categories/', token)
+  },
+  createSupplierCategory(token: string, name: string) {
+    return request<SupplierCategory>('/staff/purchasing/categories/', token, {
+      method: 'POST',
+      body: jsonBody({ name }),
+    })
+  },
+  purchasingItems(token: string, query = '') {
+    const params = new URLSearchParams()
+    if (query) params.set('q', query)
+    return requestAllPages<PurchasingItem>(
+      `/staff/purchasing/items/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  savePurchasingItem(token: string, input: Partial<PurchasingItem>, id?: number) {
+    return request<PurchasingItem>(
+      `/staff/purchasing/items/${id ? `${id}/` : ''}`,
+      token,
+      {
+        method: id ? 'PATCH' : 'POST',
+        body: jsonBody(input),
+      },
+    )
+  },
+  purchaseOrders(
+    token: string,
+    filters: { q?: string; status?: string; supplier?: number } = {},
+  ) {
+    const params = new URLSearchParams()
+    if (filters.q) params.set('q', filters.q)
+    if (filters.status) params.set('status', filters.status)
+    if (filters.supplier) params.set('supplier', String(filters.supplier))
+    return requestAllPages<PurchaseOrder>(
+      `/staff/purchasing/purchase-orders/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  savePurchaseOrder(token: string, input: Record<string, unknown>, id?: number) {
+    return request<PurchaseOrder>(
+      `/staff/purchasing/purchase-orders/${id ? `${id}/` : ''}`,
+      token,
+      { method: id ? 'PATCH' : 'POST', body: jsonBody(input) },
+    )
+  },
+  purchaseOrderAction(
+    token: string,
+    id: number,
+    action: 'submit' | 'approve' | 'mark-ordered' | 'cancel',
+    payload: Record<string, unknown> = {},
+  ) {
+    return request<PurchaseOrder>(
+      `/staff/purchasing/purchase-orders/${id}/${action}/`,
+      token,
+      { method: 'POST', body: jsonBody(payload) },
+    )
+  },
+  goodsReceipts(token: string) {
+    return requestAllPages<GoodsReceipt>('/staff/purchasing/goods-received/', token)
+  },
+  createGoodsReceipt(token: string, input: Record<string, unknown>) {
+    return request<GoodsReceipt>('/staff/purchasing/goods-received/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  confirmGoodsReceipt(token: string, id: number) {
+    return request<GoodsReceipt>(
+      `/staff/purchasing/goods-received/${id}/confirm/`,
+      token,
+      { method: 'POST', body: jsonBody({}) },
+    )
+  },
+  supplierInvoices(
+    token: string,
+    filters: { q?: string; status?: string; supplier?: number } = {},
+  ) {
+    const params = new URLSearchParams()
+    if (filters.q) params.set('q', filters.q)
+    if (filters.status) params.set('status', filters.status)
+    if (filters.supplier) params.set('supplier', String(filters.supplier))
+    return requestAllPages<SupplierInvoice>(
+      `/staff/purchasing/invoices/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  saveSupplierInvoice(
+    token: string,
+    input: Record<string, unknown>,
+    id?: number,
+  ) {
+    return request<SupplierInvoice>(
+      `/staff/purchasing/invoices/${id ? `${id}/` : ''}`,
+      token,
+      { method: id ? 'PATCH' : 'POST', body: jsonBody(input) },
+    )
+  },
+  supplierInvoiceAction(
+    token: string,
+    id: number,
+    action: 'post' | 'cancel',
+  ) {
+    return request<SupplierInvoice>(
+      `/staff/purchasing/invoices/${id}/${action}/`,
+      token,
+      { method: 'POST', body: jsonBody({}) },
+    )
+  },
+  uploadSupplierInvoiceAttachment(token: string, id: number, file: File) {
+    const form = new FormData()
+    form.append('attachment', file)
+    return request<SupplierInvoice>(
+      `/staff/purchasing/invoices/${id}/attachment/`,
+      token,
+      { method: 'POST', body: form },
+    )
+  },
+  async downloadSupplierInvoiceAttachment(token: string, id: number) {
+    const headers = new Headers({ Accept: 'application/octet-stream' })
+    headers.set('Authorization', `Token ${token}`)
+    const response = await fetch(
+      `${API_BASE_URL}/staff/purchasing/invoices/${id}/attachment/`,
+      { headers },
+    )
+    if (!response.ok) {
+      const text = await response.text()
+      let data: unknown = text
+      if (text) {
+        try {
+          data = JSON.parse(text) as unknown
+        } catch {
+          data = text
+        }
+      }
+      throw new ApiError(formatError(data), response.status)
+    }
+    return response.blob()
+  },
+  supplierPayments(token: string) {
+    return requestAllPages<SupplierPayment>('/staff/purchasing/payments/', token)
+  },
+  createSupplierPayment(token: string, input: Record<string, unknown>) {
+    return request<SupplierPayment>('/staff/purchasing/payments/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  reverseSupplierPayment(token: string, id: number, reason: string) {
+    return request<SupplierPayment>(
+      `/staff/purchasing/payments/${id}/reverse/`,
+      token,
+      { method: 'POST', body: jsonBody({ reason }) },
+    )
+  },
+  purchaseReturns(token: string) {
+    return requestAllPages<PurchaseReturn>(
+      '/staff/purchasing/returns/',
+      token,
+    )
+  },
+  createPurchaseReturn(token: string, input: Record<string, unknown>) {
+    return request<PurchaseReturn>('/staff/purchasing/returns/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  postPurchaseReturn(token: string, id: number) {
+    return request<PurchaseReturn>(
+      `/staff/purchasing/returns/${id}/post/`,
+      token,
+      { method: 'POST', body: jsonBody({}) },
+    )
+  },
+  financeAccounts(token: string) {
+    return request<FinanceAccount[]>('/staff/purchasing/accounts/', token)
+  },
+  purchasingSettings(token: string) {
+    return request<PurchasingSettings>('/staff/purchasing/settings/', token)
+  },
+  savePurchasingSettings(token: string, input: Partial<PurchasingSettings>) {
+    return request<PurchasingSettings>('/staff/purchasing/settings/', token, {
+      method: 'PATCH',
+      body: jsonBody(input),
+    })
+  },
+  supplierStatement(token: string, supplierId: number) {
+    return request<SupplierStatement>(
+      `/staff/purchasing/suppliers/${supplierId}/statement/`,
+      token,
+    )
+  },
+  async downloadPurchasingReport(
+    token: string,
+    type: string,
+    filters: { range?: string; start?: string; end?: string; supplier?: number } = {},
+    format: 'csv' | 'xlsx' | 'pdf' = 'csv',
+  ) {
+    const params = new URLSearchParams({ type, range: filters.range ?? 'custom' })
+    params.set('export', format)
+    if (filters.start) params.set('start', filters.start)
+    if (filters.end) params.set('end', filters.end)
+    if (filters.supplier) params.set('supplier', String(filters.supplier))
+    const acceptTypes = {
+      csv: 'text/csv',
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      pdf: 'application/pdf',
+    }
+    const headers = new Headers({ Accept: acceptTypes[format] })
+    headers.set('Authorization', `Token ${token}`)
+    const response = await fetch(
+      `${API_BASE_URL}/staff/purchasing/reports/?${params}`,
+      { headers },
+    )
+    if (!response.ok) {
+      const text = await response.text()
+      let data: unknown = text
+      if (text) {
+        try {
+          data = JSON.parse(text) as unknown
+        } catch {
+          data = text
+        }
+      }
+      throw new ApiError(formatError(data), response.status)
+    }
+    return response.blob()
   },
 }

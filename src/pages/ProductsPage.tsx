@@ -39,6 +39,7 @@ export function ProductsPage({
 }) {
   const [search, setSearch] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
+  const [deleteConfirmation, setDeleteConfirmation] = useState<Product | null>(null)
   const [editing, setEditing] = useState<Product | null>(null)
   const [draft, setDraft] = useState<ProductDraft>(blankProduct())
   const [saving, setSaving] = useState(false)
@@ -214,14 +215,14 @@ export function ProductsPage({
     }
   }
 
-  const deleteProduct = async (product: Product) => {
-    if (!window.confirm(
-      `Permanently delete "${product.name}"? This is only allowed when it has no cart, order, review, or invoice references.`,
-    )) return
+  const deleteProduct = async () => {
+    if (!deleteConfirmation) return
+    const product = deleteConfirmation
     setDeletingId(product.id)
     setDeleteError('')
     try {
       await api.deleteProduct(token, product.id)
+      setDeleteConfirmation(null)
       setRefreshKey((value) => value + 1)
       notify(`Menu item "${product.name}" deleted.`)
     } catch (requestError) {
@@ -263,7 +264,7 @@ export function ProductsPage({
         </form>
         <span className="toolbar-count">{visibleProducts.length} menu items</span>
       </div>
-      {deleteError && <div className="form-error" role="alert">{deleteError}</div>}
+      {deleteError && !deleteConfirmation && <div className="form-error" role="alert">{deleteError}</div>}
       {categories.length === 0 && !loading && (
         <div className="info-banner">
           Add a category first, then you can create products in that menu section.
@@ -314,7 +315,10 @@ export function ProductsPage({
                     className="button button-outline button-small button-danger menu-edit-button"
                     aria-label={`Delete ${product.name}`}
                     disabled={deletingId === product.id}
-                    onClick={() => void deleteProduct(product)}
+                    onClick={() => {
+                      setDeleteError('')
+                      setDeleteConfirmation(product)
+                    }}
                   >
                     <Trash2 size={14} />
                   </button>
@@ -493,6 +497,46 @@ export function ProductsPage({
               submitLabel={editing ? 'Save changes' : 'Create product'}
             />
           </form>
+        </Modal>
+      )}
+      {deleteConfirmation && (
+        <Modal
+          className="product-delete-modal"
+          title={`Permanently delete "${deleteConfirmation.name}"?`}
+          subtitle="This is only allowed when it has no cart, order, review, or invoice references."
+          onClose={() => {
+            if (deletingId !== deleteConfirmation.id) {
+              setDeleteConfirmation(null)
+              setDeleteError('')
+            }
+          }}
+        >
+          <div className="product-delete-confirmation">
+            <p>This action cannot be undone.</p>
+            {deleteError && <div className="form-error" role="alert">{deleteError}</div>}
+            <div className="product-delete-actions">
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={deletingId === deleteConfirmation.id}
+                onClick={() => {
+                  setDeleteConfirmation(null)
+                  setDeleteError('')
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="button button-danger button-outline"
+                disabled={deletingId === deleteConfirmation.id}
+                onClick={() => void deleteProduct()}
+              >
+                <Trash2 size={15} />
+                {deletingId === deleteConfirmation.id ? 'Deleting…' : 'Delete menu item'}
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
     </div>

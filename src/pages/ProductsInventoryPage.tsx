@@ -1,0 +1,1615 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import {
+  ArrowDownToLine,
+  ArrowRightLeft,
+  ArrowUpFromLine,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  FileSpreadsheet,
+  PackageMinus,
+  Printer,
+  RotateCcw,
+  Scale,
+  Search,
+  UtensilsCrossed,
+} from 'lucide-react'
+import { api } from '../api'
+import { ProductsPage } from './ProductsPage'
+import { CategoriesPage } from './CategoriesPage'
+import type { Category, Product } from '../types'
+import type {
+  InventoryReport,
+  InventoryReportFilters,
+  InventoryMovementDetail,
+  InventoryMovementRow,
+  InventoryReportRow,
+} from '../purchasingTypes'
+import {
+  EmptyState,
+  ErrorState,
+  FormActions,
+  FormField,
+  LoadingState,
+  Modal,
+  PageHeading,
+} from '../components/ui'
+import { formatUGX } from '../utils'
+import './ProductsInventoryPage.css'
+
+type InventoryTab =
+  | 'overview'
+  | 'products'
+  | 'categories'
+  | 'stock'
+  | 'recipes'
+  | 'movements'
+  | 'reports'
+
+const tabs: Array<{ id: InventoryTab; label: string }> = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'products', label: 'Products' },
+  { id: 'categories', label: 'Categories' },
+  { id: 'stock', label: 'Stock Management' },
+  { id: 'recipes', label: 'Recipes & Ingredients' },
+  { id: 'movements', label: 'Stock Movements' },
+  { id: 'reports', label: 'Stock Reports' },
+]
+
+const reportOptions = [
+  { id: 'stock_valuation', label: 'Stock Valuation Report' },
+  { id: 'stock_in', label: 'Stock In Report' },
+  { id: 'stock_out', label: 'Stock Out Report' },
+  { id: 'stock_loss', label: 'Stock Loss Report' },
+  { id: 'low_stock', label: 'Low Stock Report' },
+  { id: 'expiry', label: 'Expiry Report' },
+  { id: 'stock_movements', label: 'Stock Movement Report' },
+  { id: 'stocktaking_variance', label: 'Stock-Taking Variance Report' },
+  { id: 'cogs', label: 'Cost of Goods Sold Report' },
+  { id: 'ingredient_consumption', label: 'Ingredient Consumption Report' },
+  { id: 'product_profitability', label: 'Product Profitability Report' },
+]
+
+const currentDate = () => {
+  const date = new Date()
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10)
+}
+
+const monthStart = () => `${currentDate().slice(0, 7)}-01`
+const emptyMovementFilters = () => ({
+  range: 'month',
+  start: monthStart(),
+  end: currentDate(),
+  product: '',
+  sku: '',
+  category: '',
+  movement_type: '',
+  location: '',
+  department: '',
+  supplier: '',
+  staff: '',
+  transaction: '',
+  q: '',
+})
+
+function displayReportValue(key: string, value: string | number | null) {
+  if (value === null || value === '') return '—'
+  if (
+    ['value', 'unit_cost', 'revenue', 'cogs', 'gross_profit'].includes(key) ||
+    key.includes('value_ugx')
+  ) {
+    return formatUGX(Number(value))
+  }
+  if (key === 'margin_percent') return `${value}%`
+  if (key === 'date' || key === 'expiry_date') return String(value).slice(0, 10)
+  return String(value)
+}
+
+export function ProductsInventoryPage({
+  token,
+  notify,
+  onNavigateToTransaction,
+}: {
+  token: string
+  notify: (message: string) => void
+  onNavigateToTransaction?: (
+    page: 'orders' | 'purchases',
+    reference: string,
+    sourceType: string,
+  ) => void
+}) {
+  const [activeTab, setActiveTab] = useState<InventoryTab>('overview')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [overview, setOverview] = useState<any>(null)
+  const [stock, setStock] = useState<any[]>([])
+  const [locations, setLocations] = useState<any[]>([])
+  const [movements, setMovements] = useState<any>(null)
+  const [movementLoading, setMovementLoading] = useState(false)
+  const [movementError, setMovementError] = useState('')
+  const [movementFilters, setMovementFilters] = useState(emptyMovementFilters)
+  const [movementPage, setMovementPage] = useState(1)
+  const [selectedMovement, setSelectedMovement] = useState<InventoryMovementRow | null>(null)
+  const [movementDetail, setMovementDetail] = useState<InventoryMovementDetail | null>(null)
+  const [movementDetailLoading, setMovementDetailLoading] = useState(false)
+  const [movementExportBusy, setMovementExportBusy] = useState('')
+  const [recipes, setRecipes] = useState<any[]>([])
+  const [menuProducts, setMenuProducts] = useState<Product[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [search, setSearch] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [reportType, setReportType] = useState('stock_valuation')
+  const [reportRange, setReportRange] = useState('month')
+  const [reportStart, setReportStart] = useState(monthStart())
+  const [reportEnd, setReportEnd] = useState(currentDate())
+  const [reportCategory, setReportCategory] = useState('')
+  const [reportProduct, setReportProduct] = useState('')
+  const [reportLocation, setReportLocation] = useState('')
+  const [reportSearch, setReportSearch] = useState('')
+  const [reportLoading, setReportLoading] = useState(false)
+  const [reportError, setReportError] = useState('')
+  const [reportData, setReportData] = useState<InventoryReport | null>(null)
+  const [reportFormatBusy, setReportFormatBusy] = useState('')
+  const [selectedReportRow, setSelectedReportRow] = useState<InventoryReportRow | null>(null)
+  const [reportTransactions, setReportTransactions] = useState<InventoryReportRow[]>([])
+  const [transactionsLoading, setTransactionsLoading] = useState(false)
+  const [dialog, setDialog] = useState<
+    'in' | 'out' | 'adjustment' | 'loss' | 'transfer' | 'customer_return' | 'recipe' | null
+  >(null)
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [movementDraft, setMovementDraft] = useState({
+    operation: 'in',
+    item: '',
+    location: '',
+    quantity: '',
+    actual_quantity: '',
+    unit_cost: '',
+    reason: '',
+    department: '',
+    idempotency_key: '',
+    batch: '',
+  })
+  const [lossDraft, setLossDraft] = useState({
+    item: '',
+    location: '',
+    quantity: '',
+    reason: 'damaged',
+    department: '',
+    notes: '',
+    idempotency_key: '',
+    batch: '',
+  })
+  const [transferDraft, setTransferDraft] = useState({
+    item: '',
+    source_location: '',
+    destination_location: '',
+    quantity: '',
+    notes: '',
+    idempotency_key: '',
+  })
+  const [customerReturnDraft, setCustomerReturnDraft] = useState({
+    item: '',
+    location: '',
+    quantity: '',
+    source_reference: '',
+    reason: '',
+    idempotency_key: '',
+  })
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    Promise.all([
+      api.inventoryOverview(token),
+      api.inventoryStock(token),
+      api.inventoryLocations(token),
+      api.inventoryRecipes(token),
+      api.products(token),
+      api.categories(token),
+    ])
+      .then(([overviewData, stockData, locationData, recipeData, productRows, categoryRows]) => {
+        if (!active) return
+        setOverview(overviewData)
+        setStock(stockData)
+        setLocations(locationData)
+        setRecipes(recipeData)
+        setMenuProducts(productRows)
+        setCategories(categoryRows)
+        setError('')
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError instanceof Error ? requestError.message : 'Could not load inventory.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [token, refreshKey])
+
+  const movementQuery = {
+    ...movementFilters,
+    ...(movementFilters.range === 'custom'
+      ? { start: movementFilters.start, end: movementFilters.end }
+      : {}),
+    page: movementPage,
+    page_size: 20,
+  }
+
+  useEffect(() => {
+    if (activeTab !== 'movements') return
+    let active = true
+    setMovementLoading(true)
+    setMovementError('')
+    api.inventoryMovements(token, movementQuery)
+      .then((data) => {
+        if (active) setMovements(data)
+      })
+      .catch((requestError) => {
+        if (active) {
+          setMovementError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'Could not load stock movements.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setMovementLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [
+    activeTab,
+    token,
+    movementPage,
+    refreshKey,
+    movementFilters,
+  ])
+
+  const reportFilters: InventoryReportFilters = {
+    report: reportType,
+    range: reportRange,
+    ...(reportRange === 'custom' ? { start: reportStart, end: reportEnd } : {}),
+    ...(reportCategory ? { category: reportCategory } : {}),
+    ...(reportProduct ? { product: reportProduct } : {}),
+    ...(reportLocation ? { location: reportLocation } : {}),
+    ...(reportSearch.trim() ? { q: reportSearch.trim() } : {}),
+  }
+
+  useEffect(() => {
+    if (activeTab !== 'reports') return
+    let active = true
+    setReportLoading(true)
+    setReportError('')
+    api.inventoryReport(token, reportFilters)
+      .then((data) => {
+        if (active) setReportData(data)
+      })
+      .catch((requestError) => {
+        if (active) {
+          setReportError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'Could not load this inventory report.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setReportLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [
+    activeTab,
+    token,
+    reportType,
+    reportRange,
+    reportStart,
+    reportEnd,
+    reportCategory,
+    reportProduct,
+    reportLocation,
+    reportSearch,
+  ])
+
+  const openMovement = (operation: 'in' | 'out' | 'adjustment') => {
+    setMovementDraft({
+      operation,
+      item: '',
+      location: locations[0]?.id ? String(locations[0].id) : '',
+      quantity: '',
+      actual_quantity: '',
+      unit_cost: '',
+      reason: operation === 'adjustment' ? 'Physical stock correction' : '',
+      department: '',
+      idempotency_key: crypto.randomUUID(),
+      batch: '',
+    })
+    setFormError('')
+    setDialog(operation)
+  }
+
+  const openLoss = () => {
+    setLossDraft({
+      item: '',
+      location: locations[0]?.id ? String(locations[0].id) : '',
+      quantity: '',
+      reason: 'damaged',
+      department: '',
+      notes: '',
+      idempotency_key: crypto.randomUUID(),
+      batch: '',
+    })
+    setFormError('')
+    setDialog('loss')
+  }
+
+  const openTransfer = () => {
+    setTransferDraft({
+      item: '',
+      source_location: locations[0]?.id ? String(locations[0].id) : '',
+      destination_location: '',
+      quantity: '',
+      notes: '',
+      idempotency_key: crypto.randomUUID(),
+    })
+    setFormError('')
+    setDialog('transfer')
+  }
+
+  const openCustomerReturn = () => {
+    setCustomerReturnDraft({
+      item: '',
+      location: locations[0]?.id ? String(locations[0].id) : '',
+      quantity: '',
+      source_reference: '',
+      reason: '',
+      idempotency_key: crypto.randomUUID(),
+    })
+    setFormError('')
+    setDialog('customer_return')
+  }
+
+  const updateMovementFilter = (
+    key: keyof ReturnType<typeof emptyMovementFilters>,
+    value: string,
+  ) => {
+    setMovementFilters((current) => ({ ...current, [key]: value }))
+    setMovementPage(1)
+  }
+
+  const submitMovement = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!movementDraft.item || !movementDraft.location) {
+      setFormError('Select an item and inventory location.')
+      return
+    }
+    setSaving(true)
+    setFormError('')
+    try {
+      await api.inventoryMovement(token, {
+        ...movementDraft,
+        item: Number(movementDraft.item),
+        location: Number(movementDraft.location),
+        quantity: movementDraft.quantity,
+        actual_quantity: movementDraft.actual_quantity,
+        unit_cost: movementDraft.unit_cost,
+      })
+      setDialog(null)
+      setRefreshKey((value) => value + 1)
+      notify(dialog === 'in' ? 'Stock received.' : dialog === 'out' ? 'Stock issued.' : 'Stock adjusted.')
+    } catch (requestError) {
+      setFormError(requestError instanceof Error ? requestError.message : 'Could not save inventory movement.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const submitLoss = async (event: FormEvent) => {
+    event.preventDefault()
+    setSaving(true)
+    setFormError('')
+    try {
+      await api.inventoryLoss(token, {
+        ...lossDraft,
+        item: Number(lossDraft.item),
+        location: Number(lossDraft.location),
+      })
+      setDialog(null)
+      setRefreshKey((value) => value + 1)
+      notify('Stock loss recorded.')
+    } catch (requestError) {
+      setFormError(requestError instanceof Error ? requestError.message : 'Could not record stock loss.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const submitTransfer = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!transferDraft.item || !transferDraft.source_location || !transferDraft.destination_location) {
+      setFormError('Choose an item, source location, and destination location.')
+      return
+    }
+    setSaving(true)
+    setFormError('')
+    try {
+      const result = await api.inventoryStockTransfer(token, {
+        ...transferDraft,
+        item: Number(transferDraft.item),
+        source_location: Number(transferDraft.source_location),
+        destination_location: Number(transferDraft.destination_location),
+      })
+      setDialog(null)
+      setRefreshKey((value) => value + 1)
+      notify(`Stock transfer ${result.reference} posted to both locations.`)
+    } catch (requestError) {
+      setFormError(requestError instanceof Error ? requestError.message : 'Could not transfer stock.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const submitCustomerReturn = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!customerReturnDraft.item || !customerReturnDraft.location) {
+      setFormError('Select an item and inventory location.')
+      return
+    }
+    setSaving(true)
+    setFormError('')
+    try {
+      const result = await api.inventoryCustomerReturn(token, {
+        ...customerReturnDraft,
+        item: Number(customerReturnDraft.item),
+        location: Number(customerReturnDraft.location),
+        approved_for_resale: true,
+      })
+      setDialog(null)
+      setRefreshKey((value) => value + 1)
+      notify(`Approved customer return ${result.reference} received into stock.`)
+    } catch (requestError) {
+      setFormError(requestError instanceof Error ? requestError.message : 'Could not record customer return.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const openMovementDetails = async (row: InventoryMovementRow) => {
+    setSelectedMovement(row)
+    setMovementDetail(null)
+    setMovementDetailLoading(true)
+    try {
+      setMovementDetail(
+        await api.inventoryMovementDetail(token, row.reference) as InventoryMovementDetail,
+      )
+    } catch (requestError) {
+      setMovementError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Could not load movement details.',
+      )
+    } finally {
+      setMovementDetailLoading(false)
+    }
+  }
+
+  const exportMovementLedger = async (format: 'csv' | 'xlsx' | 'pdf') => {
+    setMovementExportBusy(format)
+    setMovementError('')
+    try {
+      const { range, start, end, ...rest } = movementFilters
+      const filters = {
+        ...rest,
+        range,
+        ...(range === 'custom' ? { start, end } : {}),
+      }
+      const blob = await api.downloadInventoryMovements(token, filters, format)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `inventory-movements-${range === 'custom' ? `${start}-${end}` : range}.${format}`
+      anchor.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (requestError) {
+      setMovementError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Could not export movement history.',
+      )
+    } finally {
+      setMovementExportBusy('')
+    }
+  }
+
+  const visibleStock = stock.filter((row) =>
+    `${row.name} ${row.sku}`.toLowerCase().includes(search.toLowerCase()),
+  )
+  const reportCategoryOptions = [
+    ...categories.map((category) => ({
+      value: String(category.id),
+      label: category.name,
+    })),
+    ...Array.from(
+      new Set(
+        stock
+          .map((row) => String(row.category || '').trim())
+          .filter((name) => name && !categories.some(
+            (category) => category.name.toLowerCase() === name.toLowerCase(),
+          )),
+      ),
+    ).map((name) => ({ value: name, label: name })),
+  ]
+  const productFilterOptions = reportType === 'product_profitability'
+    ? menuProducts.map((product) => ({ value: String(product.id), label: product.name }))
+    : stock.map((item) => ({ value: String(item.id), label: item.name }))
+
+  const openReportTransactions = async (row: InventoryReportRow) => {
+    setSelectedReportRow(row)
+    setReportTransactions([])
+    setTransactionsLoading(true)
+    try {
+      const response = await api.inventoryReportTransactions(
+        token,
+        reportFilters,
+        row,
+      )
+      setReportTransactions(Array.isArray(response) ? response : response.results)
+    } catch (requestError) {
+      setReportError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Could not load the transactions for this report row.',
+      )
+      setSelectedReportRow(null)
+    } finally {
+      setTransactionsLoading(false)
+    }
+  }
+
+  const exportInventoryReport = async (format: 'pdf' | 'xlsx') => {
+    setReportFormatBusy(format)
+    setReportError('')
+    try {
+      const blob = await api.downloadInventoryReport(token, reportFilters, format)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `inventory-${reportType}-${reportData?.period.start ?? reportStart}-${reportData?.period.end ?? reportEnd}.${format}`
+      anchor.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (requestError) {
+      setReportError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Could not export this inventory report.',
+      )
+    } finally {
+      setReportFormatBusy('')
+    }
+  }
+
+  const reportSummaryCards = (() => {
+    if (!reportData) return []
+    const summary = reportData.summary
+    const currency = (value: string | number) => formatUGX(Number(value || 0))
+    switch (reportType) {
+      case 'stock_valuation':
+        return [
+          ['Inventory value', currency(summary.value)],
+          ['Tracked item/location rows', summary.rows],
+          ['Units on hand', String(summary.quantity)],
+        ]
+      case 'stock_in':
+        return [
+          ['Receipt transactions', summary.rows],
+          ['Quantity received', String(summary.quantity_in)],
+          ['Received value', currency(summary.value)],
+        ]
+      case 'stock_out':
+      case 'stock_loss':
+      case 'stock_movements':
+        return [
+          ['Transactions', summary.rows],
+          ['Quantity issued', String(summary.quantity_out)],
+          ['Movement value', currency(summary.value)],
+        ]
+      case 'low_stock':
+      case 'expiry':
+        return [
+          ['Items / batches', summary.rows],
+          ['Quantity affected', String(summary.quantity)],
+          ['Stock value', currency(summary.value)],
+        ]
+      case 'stocktaking_variance':
+        return [
+          ['Count variances', summary.rows],
+          ['Net variance', String(summary.difference ?? summary.quantity)],
+        ]
+      case 'cogs':
+        return [
+          ['Ingredient groups', summary.rows],
+          ['Consumed quantity', String(summary.quantity)],
+          ['Cost of goods sold', currency(summary.value)],
+        ]
+      case 'ingredient_consumption':
+        return [
+          ['Ingredients consumed', summary.rows],
+          ['Total quantity', String(summary.quantity)],
+          ['Consumption cost', currency(summary.value)],
+        ]
+      case 'product_profitability':
+        return [
+          ['Products sold', summary.rows],
+          ['Sales revenue', currency(summary.revenue)],
+          ['Ledger COGS', currency(summary.cogs)],
+          ['Gross profit', currency(summary.gross_profit)],
+        ]
+      default:
+        return [['Report rows', summary.rows]]
+    }
+  })()
+
+  const metric = (label: string, value: string | number) => (
+    <article className="inventory-stat-card">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </article>
+  )
+  const chartMax = Math.max(
+    1,
+    ...(reportData?.chart.map((point) => Math.abs(Number(point.value))) ?? []),
+  )
+
+  return (
+    <div className="inventory-page">
+      <div className="compact-action-heading">
+        <PageHeading
+          eyebrow="INVENTORY WORKSPACE"
+          title="Products & Inventory"
+          description="Manage products, ingredients, stock levels and inventory movements."
+          action={
+            <div className="inventory-actions">
+              <button className="button button-primary" onClick={() => openMovement('in')}>
+                <ArrowDownToLine size={16} /> Stock In
+              </button>
+              <button className="button" onClick={() => openMovement('out')}>
+                <ArrowUpFromLine size={16} /> Stock Out
+              </button>
+              <button className="button" onClick={() => openMovement('adjustment')}>
+                <Scale size={16} /> Adjustment
+              </button>
+              <button className="button" onClick={openLoss}>
+                <PackageMinus size={16} /> Stock Loss
+              </button>
+              <button className="button" onClick={openTransfer}>
+                <ArrowRightLeft size={16} /> Transfer
+              </button>
+              <button className="button" onClick={openCustomerReturn}>
+                <RotateCcw size={16} /> Customer Return
+              </button>
+            </div>
+          }
+        />
+      </div>
+
+      <div className="inventory-tabs" role="tablist">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            className={activeTab === tab.id ? 'active' : ''}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {error && <ErrorState message={error} retry={() => setRefreshKey((value) => value + 1)} />}
+
+      {activeTab === 'products' && <ProductsPage token={token} notify={notify} />}
+      {activeTab === 'categories' && <CategoriesPage token={token} notify={notify} />}
+
+      {activeTab === 'overview' && (
+        loading ? <LoadingState label="Loading inventory overview…" /> : overview ? (
+          <>
+            <div className="inventory-stat-grid">
+              {metric('Total Products', overview.metrics.total_products)}
+              {metric('Inventory Value', formatUGX(Number(overview.metrics.inventory_value || 0)))}
+              {metric('Low Stock', overview.metrics.low_stock)}
+              {metric('Out of Stock', overview.metrics.out_of_stock)}
+              {metric('Stock Received', String(overview.metrics.stock_received))}
+              {metric('Stock Issued', String(overview.metrics.stock_issued))}
+              {metric('Stock Losses', formatUGX(Number(overview.stock_losses || 0)))}
+            </div>
+            <div className="inventory-table-grid">
+              <section className="panel inventory-panel">
+                <h2>Low Stock Alerts</h2>
+                {overview.low_stock_items.length ? (
+                  <div className="inventory-list">
+                    {overview.low_stock_items.map((row: any) => (
+                      <div key={row.id}>
+                        <span><strong>{row.name}</strong><small>{row.sku || 'No SKU'}</small></span>
+                        <b>{row.quantity} / {row.reorder_level} {row.unit}</b>
+                      </div>
+                    ))}
+                  </div>
+                ) : <EmptyState title="No low-stock alerts" description="All tracked items are above their reorder levels." />}
+              </section>
+              <section className="panel inventory-panel">
+                <h2>Recent Stock Movements</h2>
+                {overview.recent_movements.length ? (
+                  <div className="inventory-list">
+                    {overview.recent_movements.map((row: any) => (
+                      <div key={row.reference}>
+                        <span><strong>{row.item}</strong><small>{row.reference} · {row.movement_type}</small></span>
+                        <b>{row.quantity_in !== '0.000' ? `+${row.quantity_in}` : `-${row.quantity_out}`}</b>
+                      </div>
+                    ))}
+                  </div>
+                ) : <EmptyState title="No stock movements" description="Receipts and issues will appear here." />}
+              </section>
+            </div>
+          </>
+        ) : null
+      )}
+
+      {activeTab === 'stock' && (
+        <>
+          <div className="toolbar inventory-toolbar">
+            <form className="search-form" onSubmit={(event) => event.preventDefault()}>
+              <Search size={16} />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search stock items" />
+            </form>
+          </div>
+          {loading ? <LoadingState label="Loading stock…" /> : visibleStock.length ? (
+            <div className="table-shell">
+              <table>
+                <thead><tr><th>Item</th><th>SKU</th><th>Category</th><th>Quantity</th><th>Minimum</th><th>Avg. cost</th><th>Value</th><th>Status</th></tr></thead>
+                <tbody>
+                  {visibleStock.map((row) => (
+                    <tr key={row.id}>
+                      <td><strong>{row.name}</strong></td>
+                      <td>{row.sku || '—'}</td>
+                      <td>{row.category || '—'}</td>
+                      <td>{row.quantity} {row.unit}</td>
+                      <td>{row.minimum}</td>
+                      <td>{formatUGX(Number(row.average_cost || 0))}</td>
+                      <td>{formatUGX(Number(row.stock_value || 0))}</td>
+                      <td><span className={`availability ${row.status === 'in' ? 'available' : 'unavailable'}`}>{row.status === 'in' ? 'In stock' : row.status === 'low' ? 'Low stock' : 'Out of stock'}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <div className="panel"><EmptyState title="No stock items" description="Create purchasing items or receiving inventory to begin." /></div>}
+        </>
+      )}
+
+      {activeTab === 'recipes' && (
+        <div className="inventory-recipes">
+          {loading ? <LoadingState label="Loading recipes…" /> : recipes.length ? recipes.map((recipe) => (
+            <article className="panel recipe-card" key={recipe.id}>
+              <div className="recipe-card-heading">
+                <span className="category-icon"><UtensilsCrossed size={18} /></span>
+                <div><h2>{recipe.product}</h2><p>Selling price: {formatUGX(Number(recipe.selling_price || 0))}</p></div>
+              </div>
+              <div className="ingredient-list">
+                {recipe.ingredients.map((ingredient: any) => (
+                  <div key={ingredient.item_id}>
+                    <span>{ingredient.item}</span>
+                    <b>{ingredient.quantity} {ingredient.unit}</b>
+                    <small>{formatUGX(Number(ingredient.unit_cost || 0))} / unit</small>
+                  </div>
+                ))}
+              </div>
+            </article>
+          )) : <div className="panel"><EmptyState title="No recipes configured" description="Connect menu products to inventory ingredients." /></div>}
+        </div>
+      )}
+
+      {activeTab === 'movements' && (
+        <section className="inventory-movement-centre">
+          {movementError && <ErrorState message={movementError} retry={() => setRefreshKey((value) => value + 1)} />}
+          <div className="inventory-stat-grid inventory-movement-summary">
+            {metric('Total Stock In', `${movements?.summary?.stock_in ?? '0.000'}`)}
+            {metric('Total Stock Out', `${movements?.summary?.stock_out ?? '0.000'}`)}
+            {metric('Total Adjustments', movements?.summary?.adjustments ?? 0)}
+            {metric('Total Stock Losses', movements?.summary?.losses ?? 0)}
+            {metric('Movement Transactions', movements?.summary?.transactions ?? 0)}
+          </div>
+
+          <div className="panel inventory-movement-filters">
+            <FormField label="Search">
+              <input
+                value={movementFilters.q}
+                onChange={(event) => updateMovementFilter('q', event.target.value)}
+                placeholder="Reference, product, SKU, reason…"
+              />
+            </FormField>
+            <FormField label="Date range">
+              <select
+                value={movementFilters.range}
+                onChange={(event) => updateMovementFilter('range', event.target.value)}
+              >
+                <option value="today">Today</option>
+                <option value="yesterday">Yesterday</option>
+                <option value="week">This week</option>
+                <option value="month">This month</option>
+                <option value="year">This year</option>
+                <option value="custom">Custom date range</option>
+              </select>
+            </FormField>
+            {movementFilters.range === 'custom' && (
+              <>
+                <FormField label="Start date">
+                  <input
+                    type="date"
+                    value={movementFilters.start}
+                    onChange={(event) => updateMovementFilter('start', event.target.value)}
+                  />
+                </FormField>
+                <FormField label="End date">
+                  <input
+                    type="date"
+                    value={movementFilters.end}
+                    onChange={(event) => updateMovementFilter('end', event.target.value)}
+                  />
+                </FormField>
+              </>
+            )}
+            <FormField label="Product">
+              <select
+                value={movementFilters.product}
+                onChange={(event) => updateMovementFilter('product', event.target.value)}
+              >
+                <option value="">All products</option>
+                {stock.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="SKU">
+              <input
+                value={movementFilters.sku}
+                onChange={(event) => updateMovementFilter('sku', event.target.value)}
+                placeholder="Filter by SKU"
+              />
+            </FormField>
+            <FormField label="Category">
+              <select
+                value={movementFilters.category}
+                onChange={(event) => updateMovementFilter('category', event.target.value)}
+              >
+                <option value="">All categories</option>
+                {Array.from(new Set(stock.map((row) => String(row.category || '').trim()).filter(Boolean)))
+                  .sort()
+                  .map((category) => <option key={category} value={category}>{category}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Movement type">
+              <select
+                value={movementFilters.movement_type}
+                onChange={(event) => updateMovementFilter('movement_type', event.target.value)}
+              >
+                <option value="">All movement types</option>
+                <option value="receipt">Supplier Purchase Received</option>
+                <option value="opening">Opening Stock</option>
+                <option value="customer_return">Customer Return</option>
+                <option value="stock_increase">Approved Stock Increase</option>
+                <option value="sales">Restaurant Sales Consumption</option>
+                <option value="internal">Internal Usage</option>
+                <option value="accommodation">Accommodation Consumption</option>
+                <option value="purchase_return">Supplier Purchase Return</option>
+                <option value="issue">Other Authorized Issues</option>
+                <option value="adjustment">Stock Adjustment</option>
+                <option value="positive_adjustment">Positive Adjustment</option>
+                <option value="negative_adjustment">Negative Adjustment</option>
+                <option value="physical_correction">Physical Stock Correction</option>
+                <option value="correction">Correction</option>
+                <option value="damaged">Damaged Stock</option>
+                <option value="expired">Expired Stock</option>
+                <option value="spoilage">Spoilage</option>
+                <option value="theft">Theft</option>
+                <option value="missing">Missing Stock</option>
+                <option value="wastage">Preparation Wastage</option>
+                <option value="transfer_out">Stock Transfer Out</option>
+                <option value="transfer_in">Stock Transfer In</option>
+                <option value="reversal">Reversal</option>
+              </select>
+            </FormField>
+            <FormField label="Inventory location">
+              <select
+                value={movementFilters.location}
+                onChange={(event) => updateMovementFilter('location', event.target.value)}
+              >
+                <option value="">All locations</option>
+                {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Department">
+              <input
+                value={movementFilters.department}
+                onChange={(event) => updateMovementFilter('department', event.target.value)}
+                placeholder="Filter department"
+              />
+            </FormField>
+            <FormField label="Supplier">
+              <input
+                value={movementFilters.supplier}
+                onChange={(event) => updateMovementFilter('supplier', event.target.value)}
+                placeholder="Filter supplier"
+              />
+            </FormField>
+            <FormField label="Staff member">
+              <input
+                value={movementFilters.staff}
+                onChange={(event) => updateMovementFilter('staff', event.target.value)}
+                placeholder="Name or username"
+              />
+            </FormField>
+            <FormField label="Transaction reference">
+              <input
+                value={movementFilters.transaction}
+                onChange={(event) => updateMovementFilter('transaction', event.target.value)}
+                placeholder="Source transaction"
+              />
+            </FormField>
+            <div className="inventory-movement-filter-actions">
+              <button
+                type="button"
+                className="button button-outline"
+                onClick={() => {
+                  setMovementFilters(emptyMovementFilters())
+                  setMovementPage(1)
+                }}
+              >
+                Reset filters
+              </button>
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={Boolean(movementExportBusy)}
+                onClick={() => void exportMovementLedger('pdf')}
+              >
+                <Download size={15} /> {movementExportBusy === 'pdf' ? 'Preparing…' : 'PDF'}
+              </button>
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={Boolean(movementExportBusy)}
+                onClick={() => void exportMovementLedger('xlsx')}
+              >
+                <FileSpreadsheet size={15} /> {movementExportBusy === 'xlsx' ? 'Preparing…' : 'Excel'}
+              </button>
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={Boolean(movementExportBusy)}
+                onClick={() => void exportMovementLedger('csv')}
+              >
+                <Download size={15} /> CSV
+              </button>
+            </div>
+          </div>
+
+          <div className="panel inventory-movement-table-panel">
+            <div className="inventory-movement-table-heading">
+              <div>
+                <span className="eyebrow">INVENTORY AUDIT TRAIL</span>
+                <h2>Stock movements ledger</h2>
+                <p>
+                  {movements?.count ?? 0} transactions · {movements?.period?.start ?? '—'} to {movements?.period?.end ?? '—'}
+                </p>
+              </div>
+            </div>
+            {movementLoading ? <LoadingState label="Loading stock movement ledger…" /> : (
+              movements?.results?.length ? (
+                <div className="table-shell inventory-movement-table-shell">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Movement Reference</th><th>Date and Time</th><th>Product Name</th>
+                        <th>SKU</th><th>Category</th><th>Movement Type</th>
+                        <th>Quantity In</th><th>Quantity Out</th><th>Previous Balance</th>
+                        <th>New Balance</th><th>Unit Cost</th><th>Total Value</th>
+                        <th>Related Transaction</th><th>Performed By</th><th>Status</th><th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {movements.results.map((row: InventoryMovementRow) => {
+                        const tone = row.movement_type.startsWith('transfer_')
+                          ? 'transfer'
+                          : ['adjustment', 'positive_adjustment', 'negative_adjustment', 'physical_correction', 'correction'].includes(row.movement_type)
+                            ? 'adjustment'
+                            : row.quantity_in !== '0.000'
+                              ? 'in'
+                              : 'out'
+                        return (
+                          <tr
+                            key={row.reference}
+                            className="inventory-movement-clickable-row"
+                            onClick={() => void openMovementDetails(row)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault()
+                                void openMovementDetails(row)
+                              }
+                            }}
+                            tabIndex={0}
+                          >
+                            <td><strong>{row.reference}</strong></td>
+                            <td>{new Date(row.created_at).toLocaleString()}</td>
+                            <td><strong>{row.item}</strong></td>
+                            <td>{row.sku || '—'}</td>
+                            <td>{row.category || '—'}</td>
+                            <td><span className={`movement-type-pill ${tone}`}>{row.movement_label}</span></td>
+                            <td className="movement-quantity-in">{row.quantity_in}</td>
+                            <td className="movement-quantity-out">{row.quantity_out}</td>
+                            <td>{row.previous_balance}</td>
+                            <td><strong>{row.new_balance}</strong></td>
+                            <td>{formatUGX(Number(row.unit_cost))}</td>
+                            <td>{formatUGX(Number(row.total_value))}</td>
+                            <td>{row.related_transaction || '—'}</td>
+                            <td>{row.created_by}</td>
+                            <td><span className="movement-status-pill">{row.status}</span></td>
+                            <td>
+                              <button
+                                type="button"
+                                className="button button-outline button-small"
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  void openMovementDetails(row)
+                                }}
+                              >
+                                Details
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <EmptyState
+                  title="No stock movements yet."
+                  description="Your inventory transactions will automatically appear here when stock is received, issued, adjusted, transferred or consumed."
+                />
+              )
+            )}
+            {Number(movements?.count ?? 0) > 20 && (
+              <div className="inventory-movement-pagination">
+                <button
+                  type="button"
+                  className="button button-outline"
+                  disabled={movementPage <= 1 || movementLoading}
+                  onClick={() => setMovementPage((page) => page - 1)}
+                >
+                  <ChevronLeft size={15} /> Previous
+                </button>
+                <span>Page {movementPage} of {Math.max(1, Math.ceil(Number(movements?.count ?? 0) / 20))}</span>
+                <button
+                  type="button"
+                  className="button button-outline"
+                  disabled={movementPage >= Math.ceil(Number(movements?.count ?? 0) / 20) || movementLoading}
+                  onClick={() => setMovementPage((page) => page + 1)}
+                >
+                  Next <ChevronRight size={15} />
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'reports' && (
+        <section className="inventory-report-centre">
+          <div className="inventory-report-toolbar panel">
+            <FormField label="Report">
+              <select value={reportType} onChange={(event) => {
+                setReportType(event.target.value)
+                setReportProduct('')
+              }}>
+                {reportOptions.map((option) => (
+                  <option key={option.id} value={option.id}>{option.label}</option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Date range">
+              <select value={reportRange} onChange={(event) => setReportRange(event.target.value)}>
+                <option value="today">Today</option>
+                <option value="yesterday">Yesterday</option>
+                <option value="week">This week</option>
+                <option value="month">This month</option>
+                <option value="year">This year</option>
+                <option value="custom">Custom range</option>
+              </select>
+            </FormField>
+            <FormField label="Category">
+              <select value={reportCategory} onChange={(event) => setReportCategory(event.target.value)}>
+                <option value="">All categories</option>
+                {reportCategoryOptions.map((category) => (
+                  <option key={`${category.value}-${category.label}`} value={category.value}>
+                    {category.label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label={reportType === 'product_profitability' ? 'Menu product' : 'Inventory item'}>
+              <select value={reportProduct} onChange={(event) => setReportProduct(event.target.value)}>
+                <option value="">All products</option>
+                {productFilterOptions.map((product) => (
+                  <option key={product.value} value={product.value}>{product.label}</option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Inventory location">
+              <select value={reportLocation} onChange={(event) => setReportLocation(event.target.value)}>
+                <option value="">All locations</option>
+                {locations.map((location) => (
+                  <option key={location.id} value={location.id}>{location.name}</option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Search">
+              <input
+                type="search"
+                value={reportSearch}
+                onChange={(event) => setReportSearch(event.target.value)}
+                placeholder="Search products or references"
+              />
+            </FormField>
+            {reportRange === 'custom' && (
+              <>
+                <FormField label="From">
+                  <input type="date" value={reportStart} max={reportEnd} onChange={(event) => setReportStart(event.target.value)} />
+                </FormField>
+                <FormField label="To">
+                  <input type="date" value={reportEnd} min={reportStart} onChange={(event) => setReportEnd(event.target.value)} />
+                </FormField>
+              </>
+            )}
+            <div className="inventory-report-export">
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={Boolean(reportFormatBusy) || reportLoading}
+                onClick={() => void exportInventoryReport('pdf')}
+              >
+                <Download size={15} />
+                {reportFormatBusy === 'pdf' ? 'Preparing…' : 'PDF'}
+              </button>
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={Boolean(reportFormatBusy) || reportLoading}
+                onClick={() => void exportInventoryReport('xlsx')}
+              >
+                <FileSpreadsheet size={15} />
+                {reportFormatBusy === 'xlsx' ? 'Preparing…' : 'Excel'}
+              </button>
+            </div>
+          </div>
+
+          {reportError && <div className="form-error" role="alert">{reportError}</div>}
+          {reportLoading ? (
+            <LoadingState label="Calculating report from inventory transactions…" />
+          ) : reportData ? (
+            <>
+              <div className="inventory-report-heading">
+                <div>
+                  <span className="eyebrow">INVENTORY REPORTING CENTRE</span>
+                  <h2>{reportData.title}</h2>
+                  <p>{reportData.period.start} — {reportData.period.end} · {reportData.summary.rows} rows</p>
+                  {reportData.notes && <small className="inventory-report-note">{reportData.notes}</small>}
+                </div>
+              </div>
+              <div className="inventory-stat-grid inventory-report-stat-grid">
+                {reportSummaryCards.map(([label, value]) => metric(String(label), value))}
+              </div>
+
+              <div className="panel inventory-report-chart">
+                <div className="inventory-report-section-heading">
+                  <div><span className="eyebrow">BREAKDOWN</span><h3>Report summary</h3></div>
+                  <span>Top 10 · {reportData.title}</span>
+                </div>
+                {reportData.chart.length ? (
+                  <div className="inventory-chart-bars">
+                    {reportData.chart.map((point, index) => {
+                      const numericValue = Number(point.value)
+                      const width = Math.max(2, Math.abs(numericValue) / chartMax * 100)
+                      return (
+                        <div className="inventory-chart-row" key={`${point.label}-${index}`}>
+                          <span title={point.label}>{point.label}</span>
+                          <div className="inventory-chart-track">
+                            <div className="inventory-chart-fill" style={{ width: `${width}%` }} />
+                          </div>
+                          <b>{Number.isFinite(numericValue) ? numericValue.toLocaleString('en-UG', { maximumFractionDigits: 2 }) : '0'}</b>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : <EmptyState title="No data for this period" description="Try a different date range or filters." />}
+              </div>
+
+              <div className="panel inventory-report-table-panel">
+                <div className="inventory-report-section-heading">
+                  <div><span className="eyebrow">DETAIL</span><h3>{reportData.title}</h3></div>
+                  <span>Click any row to inspect source transactions</span>
+                </div>
+                {reportData.rows.length ? (
+                  <div className="table-shell inventory-report-table-shell">
+                    <table>
+                      <thead>
+                        <tr>
+                          {reportData.columns.map((column) => <th key={column.key}>{column.label}</th>)}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {reportData.rows.map((row, index) => (
+                          <tr
+                            key={`${String(row.transaction_id ?? row.item_id ?? row.product_id ?? index)}-${String(row.location_id ?? index)}`}
+                            className="inventory-report-clickable-row"
+                            tabIndex={0}
+                            aria-label={`View transactions for ${String(row.item ?? row.product ?? row.reference ?? 'report row')}`}
+                            onClick={() => void openReportTransactions(row)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault()
+                                void openReportTransactions(row)
+                              }
+                            }}
+                          >
+                            {reportData.columns.map((column) => (
+                              <td key={column.key}>
+                                {displayReportValue(column.key, row[column.key] ?? null)}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <EmptyState title="No report rows" description="No matching inventory transactions were found for this period." />
+                )}
+              </div>
+            </>
+          ) : null}
+        </section>
+      )}
+
+      {(dialog === 'in' || dialog === 'out' || dialog === 'adjustment') && (
+        <Modal
+          title={dialog === 'in' ? 'Receive stock' : dialog === 'out' ? 'Issue stock' : 'Adjust stock'}
+          subtitle="Every posted operation creates an immutable stock movement."
+          onClose={() => setDialog(null)}
+        >
+          <form className="editor-form" onSubmit={submitMovement}>
+            {formError && <div className="form-error" role="alert">{formError}</div>}
+            <FormField label="Inventory item">
+              <select value={movementDraft.item} onChange={(event) => setMovementDraft({ ...movementDraft, item: event.target.value, batch: '' })}>
+                <option value="">Select item</option>
+                {stock.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Inventory location">
+              <select value={movementDraft.location} onChange={(event) => setMovementDraft({ ...movementDraft, location: event.target.value, batch: '' })}>
+                <option value="">Select location</option>
+                {locations.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+            </FormField>
+            {dialog === 'out' && (
+              <FormField label="Batch (optional)">
+                <select value={movementDraft.batch} onChange={(event) => setMovementDraft({ ...movementDraft, batch: event.target.value })}>
+                  <option value="">Any available batch</option>
+                  {(stock.find((row) => String(row.id) === movementDraft.item)?.batches ?? [])
+                    .filter((batch: any) => String(batch.location_id) === movementDraft.location)
+                    .map((batch: any) => (
+                      <option key={batch.id} value={batch.id}>
+                        {batch.number}{batch.expiry_date ? ` · expires ${batch.expiry_date}` : ''} · {batch.quantity_remaining} remaining
+                      </option>
+                    ))}
+                </select>
+              </FormField>
+            )}
+            {dialog === 'adjustment' ? (
+              <FormField label="Actual physical quantity">
+                <input type="number" min="0" step="0.001" value={movementDraft.actual_quantity} onChange={(event) => setMovementDraft({ ...movementDraft, actual_quantity: event.target.value })} />
+              </FormField>
+            ) : (
+              <FormField label="Quantity">
+                <input required type="number" min="0.001" step="0.001" value={movementDraft.quantity} onChange={(event) => setMovementDraft({ ...movementDraft, quantity: event.target.value })} />
+              </FormField>
+            )}
+            {dialog === 'in' && (
+              <FormField label="Unit purchase cost (UGX)">
+                <input type="number" min="0" step="0.01" value={movementDraft.unit_cost} onChange={(event) => setMovementDraft({ ...movementDraft, unit_cost: event.target.value })} />
+              </FormField>
+            )}
+            <FormField label="Reason">
+              <input required value={movementDraft.reason} onChange={(event) => setMovementDraft({ ...movementDraft, reason: event.target.value })} placeholder="e.g. opening stock, kitchen issue" />
+            </FormField>
+            {(dialog === 'out' || dialog === 'adjustment') && (
+              <FormField label="Department">
+                <input value={movementDraft.department} onChange={(event) => setMovementDraft({ ...movementDraft, department: event.target.value })} placeholder="Optional department" />
+              </FormField>
+            )}
+            <FormActions
+              onCancel={() => setDialog(null)}
+              saving={saving}
+              submitLabel="Confirm"
+            />
+          </form>
+        </Modal>
+      )}
+
+      {dialog === 'loss' && (
+        <Modal title="Record stock loss" subtitle="The loss will decrease inventory and appear in stock-loss records." onClose={() => setDialog(null)}>
+          <form className="editor-form" onSubmit={submitLoss}>
+            {formError && <div className="form-error" role="alert">{formError}</div>}
+            <FormField label="Inventory item">
+              <select value={lossDraft.item} onChange={(event) => setLossDraft({ ...lossDraft, item: event.target.value, batch: '' })}>
+                <option value="">Select item</option>
+                {stock.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Location">
+              <select value={lossDraft.location} onChange={(event) => setLossDraft({ ...lossDraft, location: event.target.value, batch: '' })}>
+                <option value="">Select location</option>
+                {locations.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Batch (optional)">
+              <select value={lossDraft.batch} onChange={(event) => setLossDraft({ ...lossDraft, batch: event.target.value })}>
+                <option value="">Any available batch</option>
+                {(stock.find((row) => String(row.id) === lossDraft.item)?.batches ?? [])
+                  .filter((batch: any) => String(batch.location_id) === lossDraft.location)
+                  .map((batch: any) => (
+                    <option key={batch.id} value={batch.id}>
+                      {batch.number}{batch.expiry_date ? ` · expires ${batch.expiry_date}` : ''} · {batch.quantity_remaining} remaining
+                    </option>
+                  ))}
+              </select>
+            </FormField>
+            <FormField label="Quantity lost">
+              <input required type="number" min="0.001" step="0.001" value={lossDraft.quantity} onChange={(event) => setLossDraft({ ...lossDraft, quantity: event.target.value })} />
+            </FormField>
+            <FormField label="Reason">
+              <select value={lossDraft.reason} onChange={(event) => setLossDraft({ ...lossDraft, reason: event.target.value })}>
+                <option value="damaged">Damaged</option>
+                <option value="expired">Expired</option>
+                <option value="missing">Missing</option>
+                <option value="theft">Theft</option>
+                <option value="spoilage">Spoilage</option>
+                <option value="wastage">Preparation wastage</option>
+              </select>
+            </FormField>
+            <FormField label="Department">
+              <input value={lossDraft.department} onChange={(event) => setLossDraft({ ...lossDraft, department: event.target.value })} />
+            </FormField>
+            <FormField label="Notes">
+              <textarea rows={3} value={lossDraft.notes} onChange={(event) => setLossDraft({ ...lossDraft, notes: event.target.value })} />
+            </FormField>
+            <FormActions
+              onCancel={() => setDialog(null)}
+              saving={saving}
+              submitLabel="Record loss"
+            />
+          </form>
+        </Modal>
+      )}
+
+      {dialog === 'transfer' && (
+        <Modal
+          title="Transfer stock between locations"
+          subtitle="Posts a linked transfer-out and transfer-in movement atomically."
+          onClose={() => setDialog(null)}
+        >
+          <form className="editor-form" onSubmit={submitTransfer}>
+            {formError && <div className="form-error" role="alert">{formError}</div>}
+            <FormField label="Inventory item">
+              <select value={transferDraft.item} onChange={(event) => setTransferDraft({ ...transferDraft, item: event.target.value })}>
+                <option value="">Select item</option>
+                {stock.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Source location">
+              <select value={transferDraft.source_location} onChange={(event) => setTransferDraft({ ...transferDraft, source_location: event.target.value })}>
+                <option value="">Select source</option>
+                {locations.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Destination location">
+              <select value={transferDraft.destination_location} onChange={(event) => setTransferDraft({ ...transferDraft, destination_location: event.target.value })}>
+                <option value="">Select destination</option>
+                {locations.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Quantity">
+              <input required type="number" min="0.001" step="0.001" value={transferDraft.quantity} onChange={(event) => setTransferDraft({ ...transferDraft, quantity: event.target.value })} />
+            </FormField>
+            <FormField label="Reason / notes">
+              <textarea rows={3} value={transferDraft.notes} onChange={(event) => setTransferDraft({ ...transferDraft, notes: event.target.value })} />
+            </FormField>
+            <FormActions onCancel={() => setDialog(null)} saving={saving} submitLabel="Post transfer" />
+          </form>
+        </Modal>
+      )}
+
+      {dialog === 'customer_return' && (
+        <Modal
+          title="Receive customer return"
+          subtitle="A manager must approve the item for resale before it is added to stock."
+          onClose={() => setDialog(null)}
+        >
+          <form className="editor-form" onSubmit={submitCustomerReturn}>
+            {formError && <div className="form-error" role="alert">{formError}</div>}
+            <FormField label="Inventory item">
+              <select value={customerReturnDraft.item} onChange={(event) => setCustomerReturnDraft({ ...customerReturnDraft, item: event.target.value })}>
+                <option value="">Select item</option>
+                {stock.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Inventory location">
+              <select value={customerReturnDraft.location} onChange={(event) => setCustomerReturnDraft({ ...customerReturnDraft, location: event.target.value })}>
+                <option value="">Select location</option>
+                {locations.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Quantity approved for resale">
+              <input required type="number" min="0.001" step="0.001" value={customerReturnDraft.quantity} onChange={(event) => setCustomerReturnDraft({ ...customerReturnDraft, quantity: event.target.value })} />
+            </FormField>
+            <FormField label="Original order / receipt reference">
+              <input value={customerReturnDraft.source_reference} onChange={(event) => setCustomerReturnDraft({ ...customerReturnDraft, source_reference: event.target.value })} />
+            </FormField>
+            <FormField label="Reason">
+              <textarea required rows={3} value={customerReturnDraft.reason} onChange={(event) => setCustomerReturnDraft({ ...customerReturnDraft, reason: event.target.value })} />
+            </FormField>
+            <FormActions onCancel={() => setDialog(null)} saving={saving} submitLabel="Approve and receive" />
+          </form>
+        </Modal>
+      )}
+
+      {selectedMovement && (
+        <Modal
+          title={`Movement ${selectedMovement.reference}`}
+          subtitle="Posted inventory movements are preserved; corrections must be recorded as new movements."
+          onClose={() => {
+            setSelectedMovement(null)
+            setMovementDetail(null)
+          }}
+        >
+          {movementDetailLoading ? (
+            <LoadingState label="Loading movement details…" />
+          ) : movementDetail ? (
+            <div className="inventory-movement-detail">
+              {movementDetail.product_image && (
+                <img
+                  className="inventory-movement-detail-image"
+                  src={movementDetail.product_image}
+                  alt={movementDetail.item}
+                />
+              )}
+              <div className="inventory-movement-detail-grid">
+                <div><span>Movement reference</span><strong>{movementDetail.reference}</strong></div>
+                <div><span>Product / SKU</span><strong>{movementDetail.item} · {movementDetail.sku || 'No SKU'}</strong></div>
+                <div><span>Category</span><strong>{movementDetail.category || '—'}</strong></div>
+                <div><span>Movement type</span><strong>{movementDetail.movement_label}</strong></div>
+                <div><span>Quantity received</span><strong>{movementDetail.quantity_in}</strong></div>
+                <div><span>Quantity issued</span><strong>{movementDetail.quantity_out}</strong></div>
+                <div><span>Previous balance</span><strong>{movementDetail.previous_balance}</strong></div>
+                <div><span>New balance</span><strong>{movementDetail.new_balance}</strong></div>
+                <div><span>Unit cost</span><strong>{formatUGX(Number(movementDetail.unit_cost))}</strong></div>
+                <div><span>Total transaction value</span><strong>{formatUGX(Number(movementDetail.total_value))}</strong></div>
+                <div><span>Related transaction</span><strong>{movementDetail.related_transaction.reference || movementDetail.related_transaction.type || '—'}</strong></div>
+                <div><span>Supplier</span><strong>{movementDetail.supplier || '—'}</strong></div>
+                <div><span>Reason</span><strong>{movementDetail.reason || '—'}</strong></div>
+                <div><span>Inventory location</span><strong>{movementDetail.location}</strong></div>
+                <div><span>Department</span><strong>{movementDetail.department || '—'}</strong></div>
+                <div><span>Batch number</span><strong>{movementDetail.batch_number || '—'}</strong></div>
+                <div><span>Expiry date</span><strong>{movementDetail.expiry_date || '—'}</strong></div>
+                <div><span>Date and time</span><strong>{new Date(movementDetail.created_at).toLocaleString()}</strong></div>
+                <div><span>Performed by</span><strong>{movementDetail.created_by}</strong></div>
+                <div><span>Approved by</span><strong>{movementDetail.approved_by || '—'}</strong></div>
+                <div><span>Status</span><strong>{movementDetail.status}</strong></div>
+              </div>
+              {movementDetail.supporting_document && (
+                <a
+                  className="button button-outline"
+                  href={movementDetail.supporting_document}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink size={15} /> Supporting document
+                </a>
+              )}
+              <div className="inventory-movement-detail-actions">
+                {movementDetail.related_transaction.type === 'order' && (
+                  <button
+                    type="button"
+                    className="button button-outline"
+                    onClick={() => onNavigateToTransaction?.(
+                      'orders',
+                      movementDetail.related_transaction.reference,
+                      'order',
+                    )}
+                  >
+                    <ExternalLink size={15} /> Open Orders
+                  </button>
+                )}
+                {['goods_receipt', 'purchase_return'].includes(movementDetail.related_transaction.type) && (
+                  <button
+                    type="button"
+                    className="button button-outline"
+                    onClick={() => onNavigateToTransaction?.(
+                      'purchases',
+                      movementDetail.related_transaction.type === 'purchase_return'
+                        ? movementDetail.related_transaction.purchase_order ?? movementDetail.related_transaction.reference
+                        : movementDetail.related_transaction.reference,
+                      movementDetail.related_transaction.type,
+                    )}
+                  >
+                    <ExternalLink size={15} /> Open Purchases & Suppliers
+                  </button>
+                )}
+                <button type="button" className="button button-outline" onClick={() => window.print()}>
+                  <Printer size={15} /> Print movement details
+                </button>
+              </div>
+            </div>
+          ) : (
+            <EmptyState title="Movement details unavailable" description="The ledger row remains available; try loading its details again." />
+          )}
+        </Modal>
+      )}
+
+      {selectedReportRow && (
+        <Modal
+          title={`Source transactions: ${String(selectedReportRow.item ?? selectedReportRow.product ?? selectedReportRow.reference ?? 'Report row')}`}
+          subtitle="Transactions are read from the inventory movement ledger and related count or batch records."
+          onClose={() => setSelectedReportRow(null)}
+        >
+          {transactionsLoading ? (
+            <LoadingState label="Loading source transactions…" />
+          ) : reportTransactions.length ? (
+            <div className="table-shell inventory-report-detail-table">
+              <table>
+                <thead>
+                  <tr>
+                    {Object.keys(reportTransactions[0]).map((key) => (
+                      <th key={key}>{key.replaceAll('_', ' ')}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {reportTransactions.map((row, index) => (
+                    <tr key={String(row.transaction_id ?? index)}>
+                      {Object.entries(row).map(([key, value]) => (
+                        <td key={key}>{displayReportValue(key, value)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyState
+              title="No source transactions found"
+              description="This summary row has no matching movements in the selected date range."
+            />
+          )}
+        </Modal>
+      )}
+    </div>
+  )
+}

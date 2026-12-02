@@ -31,6 +31,9 @@ export interface Category {
   name: string
   slug: string
   description: string
+  parent?: number | null
+  image_url?: string
+  icon?: string
   sort_order: number
   is_active: boolean
 }
@@ -43,6 +46,23 @@ export interface Product {
   category_name: string
   description: string
   price_ugx: number
+  sku?: string
+  barcode?: string
+  purchase_cost_ugx?: number
+  product_type?: 'sellable' | 'inventory' | 'service' | 'composite'
+  unit_of_measure?: string
+  track_stock?: boolean
+  allow_sales?: boolean
+  allow_purchase?: boolean
+  recipe_enabled?: boolean
+  batch_tracking?: boolean
+  expiry_tracking?: boolean
+  minimum_stock_level?: number
+  preferred_supplier?: number | null
+  default_purchase_unit?: string
+  default_consumption_unit?: string
+  default_selling_unit?: string
+  stock_deduction_stage?: 'confirmed' | 'prepared' | 'completed'
   image_url: string
   is_available: boolean
   is_featured: boolean

@@ -1,0 +1,357 @@
+export type PurchasingTab =
+  | 'overview'
+  | 'purchase-orders'
+  | 'goods-received'
+  | 'supplier-invoices'
+  | 'suppliers'
+  | 'supplier-payments'
+
+export interface InventoryReportColumn {
+  key: string
+  label: string
+}
+
+export interface InventoryReportRow {
+  [key: string]: string | number | null
+}
+
+export interface InventoryReport {
+  report: string
+  title: string
+  period: { start: string; end: string }
+  columns: InventoryReportColumn[]
+  summary: {
+    rows: number
+    quantity_in: number | string
+    quantity_out: number | string
+    quantity: number | string
+    difference?: number | string
+    value: number | string
+    revenue: number | string
+    cogs: number | string
+    gross_profit: number | string
+  }
+  chart: Array<{ label: string; value: number | string }>
+  rows: InventoryReportRow[]
+  notes?: string
+}
+
+export interface InventoryReportFilters {
+  report: string
+  range: string
+  start?: string
+  end?: string
+  category?: string
+  product?: string
+  location?: string
+  q?: string
+}
+
+export interface InventoryMovementRow {
+  reference: string
+  created_at: string
+  item_id: number
+  item: string
+  sku: string
+  category: string
+  movement_type: string
+  movement_label: string
+  quantity_in: string
+  quantity_out: string
+  previous_balance: string
+  new_balance: string
+  unit_cost: string
+  total_value: string
+  location_id: number
+  location: string
+  reason: string
+  related_transaction: string
+  source_type: string
+  source_id: string
+  created_by: string
+  approved_by: string
+  status: string
+  department: string
+  supplier: string
+  batch_number: string
+  expiry_date: string | null
+}
+
+export type InventoryMovementDetail = Omit<
+  InventoryMovementRow,
+  'related_transaction'
+> & {
+  product_image: string
+  supporting_document: string
+  related_transaction: {
+    type: string
+    reference: string
+    url: string
+    purchase_order?: string
+    purchase_order_id?: number
+    goods_receipt_id?: number
+    source_location?: string
+    destination_location?: string
+  }
+}
+
+export type PurchaseOrderStatus =
+  | 'draft'
+  | 'pending_approval'
+  | 'rejected'
+  | 'approved'
+  | 'ordered'
+  | 'partially_received'
+  | 'fully_received'
+  | 'cancelled'
+
+export interface SupplierCategory {
+  id: number
+  name: string
+}
+
+export interface Supplier {
+  id: number
+  name: string
+  contact_person: string
+  phone: string
+  email: string
+  address: string
+  tin: string
+  category: number | null
+  category_name: string
+  products: number[]
+  payment_terms: string
+  payment_details: string
+  notes: string
+  is_active: boolean
+  outstanding_balance_ugx: string
+  created_at: string
+}
+
+export interface PurchasingItem {
+  id: number
+  name: string
+  sku: string | null
+  category: string
+  item_type: 'stock' | 'service'
+  unit_of_measure: string
+  linked_menu_product: number | null
+  linked_menu_product_name: string
+  expense_account: number | null
+  expense_account_name: string
+  quantity_on_hand: string
+  average_unit_cost_ugx: string
+  reorder_level: string
+  is_active: boolean
+}
+
+export interface PurchaseOrderLine {
+  id: number
+  item: number
+  item_name: string
+  item_type: 'stock' | 'service'
+  description: string
+  quantity: string
+  unit_of_measure: string
+  unit_price_ugx: string
+  discount_percent: string
+  tax_percent: string
+  line_total_ugx: string
+  received_quantity: string
+}
+
+export interface PurchaseApproval {
+  id: number
+  decision: 'approved' | 'rejected'
+  notes: string
+  decided_by_name: string
+  decided_at: string
+}
+
+export interface PurchaseOrder {
+  id: number
+  number: string
+  supplier: number
+  supplier_name: string
+  order_date: string
+  expected_delivery_date: string | null
+  delivery_location: string
+  notes: string
+  status: PurchaseOrderStatus
+  total_amount_ugx: string
+  created_by: number | null
+  created_by_name: string
+  created_at: string
+  items: PurchaseOrderLine[]
+  approvals: PurchaseApproval[]
+}
+
+export interface GoodsReceiptLine {
+  id: number
+  purchase_order_line: number
+  item_name: string
+  quantity_ordered: string
+  quantity_received: string
+  quantity_rejected: string
+  quantity_remaining: string
+  unit_cost_ugx: string
+  batch_number: string
+  expiry_date: string | null
+}
+
+export interface GoodsReceipt {
+  id: number
+  number: string
+  purchase_order: number
+  purchase_order_number: string
+  supplier_name: string
+  received_date: string
+  received_by: number
+  status: 'draft' | 'confirmed' | 'cancelled'
+  delivery_notes: string
+  confirmed_at: string | null
+  created_at: string
+  items: GoodsReceiptLine[]
+}
+
+export interface PurchaseReturn {
+  id: number
+  number: string
+  supplier: number
+  supplier_name: string
+  purchase_order: number
+  purchase_order_number: string
+  invoice: number | null
+  return_date: string
+  reason: string
+  authorized_by: number
+  status: 'draft' | 'posted' | 'cancelled'
+  created_at: string
+  items: Array<{
+    id: number
+    goods_receipt_line: number
+    item_name: string
+    quantity: string
+    amount_ugx: string
+  }>
+}
+
+export interface SupplierInvoiceLine {
+  id: number
+  item: number | null
+  item_name: string
+  description: string
+  quantity: string
+  unit_of_measure: string
+  unit_price_ugx: string
+  discount_percent: string
+  tax_percent: string
+  subtotal_ugx: string
+  discount_ugx: string
+  tax_ugx: string
+  line_total_ugx: string
+}
+
+export interface SupplierInvoice {
+  id: number
+  supplier: number
+  supplier_name: string
+  supplier_invoice_number: string
+  purchase_order: number | null
+  purchase_order_number: string | null
+  goods_receipts: number[]
+  invoice_date: string
+  due_date: string | null
+  subtotal_ugx: string
+  discount_ugx: string
+  tax_ugx: string
+  total_ugx: string
+  amount_paid_ugx: string
+  outstanding_ugx: string
+  status: string
+  effective_status: string
+  attachment: string | null
+  notes: string
+  created_by: number | null
+  posted_at: string | null
+  created_at: string
+  items: SupplierInvoiceLine[]
+}
+
+export interface PaymentAllocation {
+  id: number
+  invoice: number
+  invoice_number: string
+  amount_ugx: string
+}
+
+export interface SupplierPayment {
+  id: number
+  number: string
+  supplier: number
+  supplier_name: string
+  payment_date: string
+  amount_ugx: string
+  method: string
+  transaction_reference: string
+  payment_account: number
+  payment_account_name: string
+  notes: string
+  recorded_by: number
+  reversed_at: string | null
+  reversal_reason: string
+  created_at: string
+  allocations: PaymentAllocation[]
+}
+
+export interface FinanceAccount {
+  id: number
+  code: string
+  name: string
+  account_type: 'asset' | 'liability' | 'equity' | 'income' | 'expense'
+  is_active: boolean
+}
+
+export interface PurchasingSettings {
+  approval_threshold_ugx: string
+  inventory_account: number
+  grni_account: number
+  payable_account: number
+  cash_account: number
+  bank_account: number
+  expense_account: number
+  tax_asset_account: number
+}
+
+export interface PurchasingDashboard {
+  range: { start: string; end: string }
+  metrics: {
+    total_purchases_ugx: string
+    total_spent_ugx: string
+    outstanding_supplier_balances_ugx: string
+    active_suppliers: number
+    pending_purchase_orders: number
+    orders_awaiting_delivery: number
+    unpaid_supplier_invoices: number
+    payments_this_month_ugx: string
+  }
+  monthly_trend: Array<{ month: string; total: string; count: number }>
+  recent_purchases: SupplierInvoice[]
+  recent_payments: SupplierPayment[]
+  pending_deliveries: PurchaseOrder[]
+  outstanding_invoices: SupplierInvoice[]
+}
+
+export interface SupplierStatement {
+  supplier: Supplier
+  entries: Array<{
+    date: string
+    type: string
+    reference: string
+    description: string
+    debit_ugx: string
+    credit_ugx: string
+  }>
+  outstanding_balance_ugx: string
+}

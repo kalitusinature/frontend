@@ -1,0 +1,539 @@
+.purchases-page {
+  display: grid;
+  gap: 18px;
+}
+
+.purchases-heading-actions,
+.purchases-row-actions,
+.purchases-date-controls,
+.purchases-report-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.purchases-tabs {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 4px;
+  border: 1px solid #e8eee9;
+  border-radius: 12px;
+  background: #f7f9f7;
+  scrollbar-width: thin;
+}
+
+.purchases-tab {
+  display: inline-flex;
+  min-height: 38px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  color: #78877e;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.purchases-tab.is-active {
+  color: #214a37;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(27, 52, 43, 0.08);
+}
+
+.purchases-toolbar,
+.purchases-date-filter,
+.purchases-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.purchases-toolbar > span {
+  color: #86928b;
+  font-size: 11px;
+}
+
+.purchases-toolbar .search-form {
+  max-width: 360px;
+}
+
+.purchases-overview {
+  display: grid;
+  gap: 16px;
+}
+
+.purchases-date-filter h2,
+.purchases-section-heading h2,
+.purchases-section-heading h3,
+.purchases-settings h3 {
+  margin: 4px 0 0;
+  color: #2e4639;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+}
+
+.purchases-date-controls select,
+.purchases-date-controls input {
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid #dfe7e1;
+  border-radius: 8px;
+  color: #46564d;
+  background: #fff;
+  font: inherit;
+  font-size: 11px;
+}
+
+.purchases-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.purchases-metric-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid #e9eee9;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.purchases-metric-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  color: #4f8064;
+  background: #eff5ef;
+}
+
+.purchases-metric-card > div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.purchases-metric-card > div > span {
+  color: #89958e;
+  font-size: 10px;
+}
+
+.purchases-metric-card strong {
+  overflow: hidden;
+  color: #294536;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.purchases-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.purchases-overview-grid > .panel,
+.purchases-chart-panel,
+.purchases-report-panel {
+  min-width: 0;
+  padding: 17px;
+}
+
+.purchases-section-heading {
+  margin-bottom: 12px;
+}
+
+.purchases-section-heading h3 {
+  font-size: 17px;
+}
+
+.purchases-section-heading > strong {
+  color: #305340;
+  font-size: 14px;
+}
+
+.purchases-chart {
+  display: flex;
+  height: 190px;
+  align-items: stretch;
+  gap: 8px;
+  padding-top: 12px;
+  border-bottom: 1px solid #e9eee9;
+}
+
+.purchases-chart-column {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.purchases-chart-column > span {
+  overflow: hidden;
+  max-width: 100%;
+  color: #849188;
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.purchases-chart-column > div {
+  width: min(28px, 70%);
+  min-height: 4px;
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(180deg, #76a588, #3f7154);
+}
+
+.purchases-chart-column small {
+  padding-bottom: 7px;
+  color: #87938c;
+  font-size: 9px;
+}
+
+.purchases-report-panel > p {
+  color: #849188;
+  font-size: 11px;
+}
+
+.purchases-format-select select {
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid #dfe7e1;
+  border-radius: 8px;
+  color: #46564d;
+  background: #fff;
+  font: inherit;
+  font-size: 10px;
+}
+
+.sr-only {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.purchases-report-buttons {
+  align-items: stretch;
+}
+
+.purchases-report-buttons .button {
+  justify-content: center;
+}
+
+.purchases-table {
+  min-width: 880px;
+}
+
+.purchases-row-actions {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.purchases-link {
+  padding: 0;
+  border: 0;
+  color: #315d43;
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.purchases-link:hover,
+.text-button:hover {
+  text-decoration: underline;
+}
+
+.purchases-danger-text {
+  color: #c62828 !important;
+}
+
+.purchases-file-action {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.purchases-file-action input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.purchases-status {
+  display: inline-flex;
+  padding: 5px 8px;
+  border-radius: 20px;
+  color: #64736a;
+  background: #f0f3f0;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.purchases-status-approved,
+.purchases-status-ordered,
+.purchases-status-fully-received,
+.purchases-status-paid,
+.purchases-status-posted,
+.purchases-status-active,
+.purchases-status-confirmed {
+  color: #2e6846;
+  background: #eaf5ec;
+}
+
+.purchases-status-pending-approval,
+.purchases-status-partially-received,
+.purchases-status-partially-paid,
+.purchases-status-unpaid,
+.purchases-status-overdue {
+  color: #9a6a18;
+  background: #fff5dd;
+}
+
+.purchases-status-rejected,
+.purchases-status-cancelled,
+.purchases-status-reversed,
+.purchases-status-inactive {
+  color: #a63c36;
+  background: #fff0ee;
+}
+
+.purchases-subpanel {
+  margin-top: 14px;
+  padding: 16px;
+}
+
+.purchases-settings {
+  padding: 0;
+}
+
+.purchases-settings > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 17px;
+  color: #3d5748;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.purchases-settings > summary::-webkit-details-marker {
+  display: none;
+}
+
+.purchases-settings[open] > form {
+  padding: 0 17px 17px;
+}
+
+.purchases-settings .form-grid {
+  margin-bottom: 12px;
+}
+
+.purchases-form-modal {
+  width: min(980px, calc(100vw - 32px));
+  max-width: 980px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.purchases-line-editor {
+  display: grid;
+  grid-template-columns: minmax(130px, 1.6fr) repeat(5, minmax(72px, 1fr)) auto;
+  align-items: center;
+  gap: 7px;
+  margin: 9px 0;
+}
+
+.purchases-line-editor input,
+.purchases-line-editor select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid #dfe7e1;
+  border-radius: 7px;
+  color: #43544a;
+  background: #fff;
+  font: inherit;
+  font-size: 10px;
+}
+
+.receiving-line {
+  grid-template-columns: minmax(130px, 1.4fr) repeat(4, minmax(76px, 1fr)) minmax(120px, 1fr);
+}
+
+.receiving-line > strong {
+  color: #40564a;
+  font-size: 11px;
+}
+
+.receiving-line > strong small {
+  display: block;
+  margin-top: 4px;
+  color: #88948d;
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.payment-allocation {
+  grid-template-columns: minmax(220px, 1fr) minmax(140px, 260px) auto;
+}
+
+.purchases-payment-total {
+  display: block;
+  margin: 13px 0;
+  color: #345742;
+  text-align: right;
+}
+
+.supplier-profile-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  margin: 0 -18px 15px;
+  padding: 0 18px 10px;
+  border-bottom: 1px solid #edf1ed;
+}
+
+.supplier-profile-tabs button {
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 7px;
+  color: #7c8981;
+  background: transparent;
+  font-size: 10px;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.supplier-profile-tabs button.is-active {
+  color: #2c5e40;
+  background: #eef5ef;
+}
+
+.supplier-profile-overview p {
+  margin: 9px 0;
+  color: #738178;
+  font-size: 11px;
+}
+
+.supplier-profile-overview strong {
+  color: #40574a;
+}
+
+.supplier-profile-actions {
+  justify-content: flex-end;
+  margin-top: 17px;
+}
+
+.purchases-form .purchases-section-heading h3 {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .purchases-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .purchases-page {
+    gap: 12px;
+  }
+
+  .purchases-heading-actions {
+    width: 100%;
+  }
+
+  .purchases-heading-actions .button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .purchases-toolbar,
+  .purchases-date-filter {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .purchases-date-controls {
+    width: 100%;
+  }
+
+  .purchases-date-controls select {
+    flex: 1;
+  }
+
+  .purchases-overview-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .purchases-metric-card {
+    padding: 11px;
+  }
+
+  .purchases-metric-card strong {
+    font-size: 13px;
+  }
+
+  .purchases-chart {
+    height: 150px;
+  }
+
+  .purchases-section-heading {
+    align-items: flex-start;
+  }
+
+  .purchases-line-editor,
+  .receiving-line,
+  .payment-allocation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 9px 0;
+    border-bottom: 1px solid #edf1ed;
+  }
+
+  .receiving-line > strong,
+  .purchases-line-editor > select,
+  .purchases-line-editor > input:first-of-type {
+    grid-column: 1 / -1;
+  }
+
+  .purchases-report-buttons .button {
+    flex: 1 1 135px;
+  }
+
+  .purchases-settings[open] > form {
+    padding: 0 12px 12px;
+  }
+
+  .purchases-settings .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
