@@ -1,0 +1,112 @@
+@media (max-width: 780px) {
+  .modal-backdrop {
+    align-items: center;
+    padding: 8px;
+  }
+
+  .modal-card {
+    box-sizing: border-box;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .modal-card .modal-heading {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .modal-card .modal-heading h2 {
+    font-size: 17px;
+  }
+
+  .modal-card .modal-heading p,
+  .modal-card p {
+    font-size: 9px;
+  }
+
+  .modal-card .form-grid,
+  .modal-card .invoice-form-grid,
+  .modal-card .invoice-cottage-fields,
+  .modal-card .invoice-stay-dates,
+  .modal-card .recipe-form-grid,
+  .modal-card .recipe-review-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .modal-card .recipe-review-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .modal-card .recipe-cost-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .modal-card .recipe-ingredient-editor-row {
+    grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 0.6fr)) minmax(0, 1fr) auto;
+    gap: 4px;
+    padding: 7px 4px;
+  }
+
+  .modal-card .purchases-line-editor {
+    grid-template-columns: minmax(0, 1.3fr) repeat(5, minmax(0, 0.65fr)) auto;
+    gap: 3px;
+    padding: 6px 0;
+  }
+
+  .modal-card .purchases-line-editor > select,
+  .modal-card .purchases-line-editor > input:first-of-type,
+  .modal-card .receiving-line > strong {
+    grid-column: auto;
+  }
+
+  .modal-card .receiving-line {
+    grid-template-columns: minmax(0, 1.2fr) repeat(4, minmax(0, 0.7fr)) minmax(0, 1fr);
+    gap: 3px;
+    padding: 6px 0;
+  }
+
+  .modal-card .payment-allocation {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) auto;
+    gap: 5px;
+    padding: 6px 0;
+  }
+
+  .modal-card .finance-modal-actions,
+  .modal-card .external-confirm-delivery,
+  .modal-card .external-cancel {
+    align-items: center;
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .modal-card .form-field {
+    min-width: 0;
+    gap: 4px;
+    font-size: 9px;
+  }
+
+  .modal-card .form-field input,
+  .modal-card .form-field select,
+  .modal-card .form-field textarea,
+  .modal-card input,
+  .modal-card select,
+  .modal-card textarea {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 32px;
+    padding: 5px 6px;
+    font-size: 9px;
+  }
+
+  .modal-card .button {
+    min-height: 32px;
+    padding-right: 7px;
+    padding-left: 7px;
+    font-size: 9px;
+    white-space: normal;
+  }
+}

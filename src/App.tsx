@@ -35,6 +35,7 @@ import { InstallAppButton } from './components/InstallAppButton'
 import { BrowserNotificationsButton } from './components/BrowserNotificationsButton'
 import { PageLoadingScreen } from './components/ui'
 import './App.css'
+import './modal-responsive.css'
 
 export type PageId =
   | 'dashboard'
