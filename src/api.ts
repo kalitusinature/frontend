@@ -67,6 +67,7 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ??
   'https://api.kalitusi.com/api/v1'
 ).replace(/\/+$/, '')
+const DOWNLOAD_ACCEPT = '*/*'
 
 function salesDocumentPath(category: SalesDocumentCategory): string {
   const routeCategory = category === 'cottage' ? 'cottages' : category
@@ -430,7 +431,7 @@ export const api = {
   async downloadExternalOrderInvoice(token: string, id: number) {
     const response = await fetch(
       `${API_BASE_URL}/staff/purchasing/external-orders/${id}/invoice.pdf`,
-      { headers: new Headers({ Accept: 'application/pdf', Authorization: `Token ${token}` }) },
+      { headers: new Headers({ Accept: DOWNLOAD_ACCEPT, Authorization: `Token ${token}` }) },
     )
     if (!response.ok) throw new ApiError('Could not download the external order invoice.', response.status)
     return response.blob()
@@ -524,7 +525,7 @@ export const api = {
     })
   },
   async downloadPaymentReceipt(token: string, paymentId: number) {
-    const headers = new Headers({ Accept: 'application/pdf' })
+    const headers = new Headers({ Accept: DOWNLOAD_ACCEPT })
     headers.set('Authorization', `Token ${token}`)
     const response = await fetch(
       `${API_BASE_URL}/staff/payment-receipts/${paymentId}/download/`,
@@ -693,16 +694,11 @@ export const api = {
       if (value !== undefined && value !== '') params.set(key, String(value))
     })
     params.set('export', format)
-    const acceptTypes = {
-      csv: 'text/csv',
-      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      pdf: 'application/pdf',
-    }
     const response = await fetch(
       `${API_BASE_URL}/staff/purchasing/inventory/movements/?${params}`,
       {
         headers: new Headers({
-          Accept: acceptTypes[format],
+          Accept: DOWNLOAD_ACCEPT,
           Authorization: `Token ${token}`,
         }),
       },
@@ -816,9 +812,7 @@ export const api = {
       `${API_BASE_URL}/staff/purchasing/inventory/recipes/reports/?${params}`,
       {
         headers: new Headers({
-          Accept: filters.export === 'pdf'
-            ? 'application/pdf'
-            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          Accept: DOWNLOAD_ACCEPT,
           Authorization: `Token ${token}`,
         }),
       },
@@ -886,12 +880,9 @@ export const api = {
       if (value) params.set(key, value)
     })
     params.set('export', format)
-    const accept = format === 'pdf'
-      ? 'application/pdf'
-      : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     const response = await fetch(
       `${API_BASE_URL}/staff/purchasing/inventory/reports/?${params}`,
-      { headers: new Headers({ Accept: accept, Authorization: `Token ${token}` }) },
+      { headers: new Headers({ Accept: DOWNLOAD_ACCEPT, Authorization: `Token ${token}` }) },
     )
     if (!response.ok) {
       const text = await response.text()
@@ -1170,7 +1161,7 @@ export const api = {
     )
   },
   async downloadSupplierInvoiceAttachment(token: string, id: number) {
-    const headers = new Headers({ Accept: 'application/octet-stream' })
+    const headers = new Headers({ Accept: DOWNLOAD_ACCEPT })
     headers.set('Authorization', `Token ${token}`)
     const response = await fetch(
       `${API_BASE_URL}/staff/purchasing/invoices/${id}/attachment/`,
@@ -1420,12 +1411,7 @@ export const api = {
     if (filters.start) params.set('start', filters.start)
     if (filters.end) params.set('end', filters.end)
     if (filters.supplier) params.set('supplier', String(filters.supplier))
-    const acceptTypes = {
-      csv: 'text/csv',
-      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      pdf: 'application/pdf',
-    }
-    const headers = new Headers({ Accept: acceptTypes[format] })
+    const headers = new Headers({ Accept: DOWNLOAD_ACCEPT })
     headers.set('Authorization', `Token ${token}`)
     const response = await fetch(
       `${API_BASE_URL}/staff/purchasing/reports/?${params}`,

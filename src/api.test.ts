@@ -38,3 +38,20 @@ describe('sales document endpoints', () => {
     expect(requestedUrls[1]).toContain('/staff/invoices/cottages/')
   })
 })
+
+describe('file download requests', () => {
+  it('uses a permissive Accept header for DRF file responses', async () => {
+    let requestInit: RequestInit | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        requestInit = init
+        return new Response('report')
+      }),
+    )
+
+    await api.downloadPurchasingReport('token', 'overview', {}, 'pdf')
+
+    expect(new Headers(requestInit?.headers).get('Accept')).toBe('*/*')
+  })
+})
