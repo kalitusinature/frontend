@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Download, Plus, RefreshCcw, Search } from 'lucide-react'
+import { CalendarDays, Download, Landmark, Plus, RefreshCcw, Search } from 'lucide-react'
 import { api } from '../api'
 import type {
   FinanceAccountRow,
@@ -91,7 +91,6 @@ export function FinanceAccountingPage({
   const [cashModal, setCashModal] = useState(false)
   const [assetModal, setAssetModal] = useState(false)
   const [liabilityModal, setLiabilityModal] = useState(false)
-  const [employeeModal, setEmployeeModal] = useState(false)
   const [payrollModal, setPayrollModal] = useState(false)
   const [farmModal, setFarmModal] = useState(false)
 
@@ -146,12 +145,21 @@ export function FinanceAccountingPage({
   }, [token, tab, start, end, query, refreshKey, reportType])
 
   const periodControls = useMemo(() => (
-    <div className="finance-toolbar">
-      <label><span>From</span><input type="date" value={start} onChange={(event) => setStart(event.target.value)} /></label>
-      <label><span>To</span><input type="date" value={end} onChange={(event) => setEnd(event.target.value)} /></label>
-      <button type="button" className="button button-outline button-small" onClick={() => setRefreshKey((value) => value + 1)}>
-        <RefreshCcw size={14} /> Refresh
-      </button>
+    <div className="finance-period-bar">
+      <div className="finance-period-title">
+        <span className="finance-period-icon"><CalendarDays size={17} /></span>
+        <div>
+          <strong>Reporting period</strong>
+          <span>Choose a date range</span>
+        </div>
+      </div>
+      <div className="finance-toolbar">
+        <label><span>From</span><input type="date" value={start} onChange={(event) => setStart(event.target.value)} /></label>
+        <label><span>To</span><input type="date" value={end} onChange={(event) => setEnd(event.target.value)} /></label>
+        <button type="button" className="button button-outline button-small" onClick={() => setRefreshKey((value) => value + 1)}>
+          <RefreshCcw size={14} /> Refresh
+        </button>
+      </div>
     </div>
   ), [start, end])
 
@@ -160,13 +168,14 @@ export function FinanceAccountingPage({
   return (
     <div className="finance-page">
       <div className="finance-heading">
-        <div>
-          <span className="eyebrow">Finance & Accounting</span>
-          <h2>Financial management</h2>
+        <span className="finance-heading-icon"><Landmark size={22} strokeWidth={1.8} /></span>
+        <div className="finance-heading-copy">
+          <span className="eyebrow">WORKSPACE / FINANCE</span>
+          <h2>Finance &amp; Accounting</h2>
           <p>Actual accounting, cash, payroll, assets, farm and reporting records.</p>
         </div>
       </div>
-      <div className="finance-tabs" role="tablist">
+      <div className="finance-tabs" role="tablist" aria-label="Finance workspace sections">
         {tabs.map((item) => (
           <button
             type="button"
@@ -266,10 +275,9 @@ export function FinanceAccountingPage({
 
           {tab === 'payroll' && (
             <section>
-              <div className="finance-section-heading">
+              <div className="finance-section-heading finance-inline-actions-heading">
                 <h3>Employees & payroll</h3>
                 <div>
-                  <button type="button" className="button button-outline" onClick={() => setEmployeeModal(true)}>Add employee</button>
                   <button type="button" className="button button-primary" onClick={() => setPayrollModal(true)}>Process payroll</button>
                 </div>
               </div>
@@ -342,7 +350,7 @@ export function FinanceAccountingPage({
 
           {tab === 'assets-liabilities' && (
             <section>
-              <div className="finance-section-heading">
+              <div className="finance-section-heading finance-inline-actions-heading">
                 <h3>Assets & liabilities</h3>
                 <div>
                   <button type="button" className="button button-outline" onClick={() => setAssetModal(true)}>Add asset</button>
@@ -432,7 +440,6 @@ export function FinanceAccountingPage({
       {cashModal && <CreateCashAccountModal token={token} accounts={accounts} onClose={() => setCashModal(false)} onSaved={() => { setCashModal(false); setRefreshKey((value) => value + 1); notify('Cash or bank account created.') }} />}
       {assetModal && <CreateAssetModal token={token} accounts={accounts} onClose={() => setAssetModal(false)} onSaved={() => { setAssetModal(false); setRefreshKey((value) => value + 1); notify('Fixed asset recorded.') }} />}
       {liabilityModal && <CreateLiabilityModal token={token} accounts={accounts} onClose={() => setLiabilityModal(false)} onSaved={() => { setLiabilityModal(false); setRefreshKey((value) => value + 1); notify('Liability recorded.') }} />}
-      {employeeModal && <CreateEmployeeModal token={token} onClose={() => setEmployeeModal(false)} onSaved={() => { setEmployeeModal(false); setRefreshKey((value) => value + 1); notify('Employee added.') }} />}
       {payrollModal && <CreatePayrollModal token={token} employees={employees} accounts={accounts} onClose={() => setPayrollModal(false)} onSaved={() => { setPayrollModal(false); setRefreshKey((value) => value + 1); notify('Payroll approved and posted.') }} />}
       {farmModal && <CreateFarmModal token={token} accounts={accounts} onClose={() => setFarmModal(false)} onSaved={() => { setFarmModal(false); setRefreshKey((value) => value + 1); notify('Farm record saved.') }} />}
     </div>
@@ -442,15 +449,18 @@ export function FinanceAccountingPage({
 function DataTable({ headers, rows }: { headers: string[]; rows: Array<Array<unknown>> }) {
   return (
     <div className="table-wrap finance-table-wrap">
-      <table className="data-table finance-table">
-        <thead><tr>{headers.map((header) => <th key={header}>{header.replaceAll('_', ' ')}</th>)}</tr></thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{String(cell ?? '—')}</td>)}</tr>
-          ))}
-        </tbody>
-      </table>
-      {!rows.length && <p className="empty-inline">No financial records found.</p>}
+      {rows.length ? (
+        <table className="data-table finance-table">
+          <thead><tr>{headers.map((header) => <th key={header}>{header.replaceAll('_', ' ')}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{String(cell ?? '—')}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="finance-table-empty">No financial records found.</p>
+      )}
     </div>
   )
 }
@@ -692,43 +702,6 @@ function CreateLiabilityModal({
   )
 }
 
-function CreateEmployeeModal({
-  token,
-  onClose,
-  onSaved,
-}: {
-  token: string
-  onClose: () => void
-  onSaved: () => void
-}) {
-  const [name, setName] = useState('')
-  const [number, setNumber] = useState('')
-  const [salary, setSalary] = useState('')
-  const [error, setError] = useState('')
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    try {
-      await api.createFinanceEmployee(token, { name, employee_number: number, basic_salary_ugx: salary })
-      onSaved()
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Could not add employee.')
-    }
-  }
-  return (
-    <Modal title="Add employee" subtitle="Salary records remain linked to payroll periods." onClose={onClose}>
-      <form className="editor-form" onSubmit={(event) => void submit(event)}>
-        <div className="form-grid">
-          <FormField label="Employee name"><input required value={name} onChange={(event) => setName(event.target.value)} /></FormField>
-          <FormField label="Employee number"><input required value={number} onChange={(event) => setNumber(event.target.value)} /></FormField>
-          <FormField label="Basic salary (UGX)"><input required type="number" min="0" step="0.01" value={salary} onChange={(event) => setSalary(event.target.value)} /></FormField>
-        </div>
-        {error && <ErrorState message={error} />}
-        <div className="finance-modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancel</button><button type="submit" className="button button-primary">Add employee</button></div>
-      </form>
-    </Modal>
-  )
-}
-
 function CreatePayrollModal({
   token,
   employees,
@@ -769,22 +742,45 @@ function CreatePayrollModal({
     }
   }
   return (
-    <Modal title="Process payroll period" subtitle="The approved payroll posts salary expense and salary obligations." onClose={onClose}>
-      <form className="editor-form" onSubmit={(event) => void submit(event)}>
-        <div className="form-grid">
-          <FormField label="Payroll name"><input required value={name} onChange={(event) => setName(event.target.value)} /></FormField>
+    <Modal
+      className="finance-payroll-modal"
+      title="Process payroll period"
+      subtitle="The approved payroll posts salary expense and salary obligations."
+      onClose={onClose}
+    >
+      <form className="editor-form finance-payroll-form" onSubmit={(event) => void submit(event)}>
+        <FormField className="finance-payroll-name" label="Payroll name">
+          <input required value={name} onChange={(event) => setName(event.target.value)} />
+        </FormField>
+        <div className="form-grid finance-payroll-fields">
           <FormField label="Start date"><input required type="date" value={start} onChange={(event) => setStart(event.target.value)} /></FormField>
           <FormField label="End date"><input required type="date" value={end} onChange={(event) => setEnd(event.target.value)} /></FormField>
           <FormField label="Salary expense account"><select required value={salaryExpense} onChange={(event) => setSalaryExpense(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.account_type === 'expense').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
           <FormField label="Salary liability account"><select required value={salaryLiability} onChange={(event) => setSalaryLiability(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.account_type === 'liability').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
         </div>
-        <FormField label="Employees">
+        <fieldset className="finance-payroll-employees">
+          <legend>Employees</legend>
+          <div className="finance-payroll-employee-heading">
+            <span>Choose employees to include</span>
+            <strong>{selected.length} selected</strong>
+          </div>
           <div className="finance-checkbox-list">
             {employees.map((employee) => (
-              <label key={employee.id}><input type="checkbox" checked={selected.includes(employee.id)} onChange={(event) => setSelected((values) => event.target.checked ? [...values, employee.id] : values.filter((value) => value !== employee.id))} /> {employee.name} · {formatUGX(Number(employee.basic_salary_ugx))}</label>
+              <label
+                className={`finance-employee-option${selected.includes(employee.id) ? ' is-selected' : ''}`}
+                key={employee.id}
+              >
+                <input
+                  type="checkbox"
+                  checked={selected.includes(employee.id)}
+                  onChange={(event) => setSelected((values) => event.target.checked ? [...values, employee.id] : values.filter((value) => value !== employee.id))}
+                />
+                <span className="finance-employee-name">{employee.name}</span>
+                <strong className="finance-employee-salary">{formatUGX(Number(employee.basic_salary_ugx))}</strong>
+              </label>
             ))}
           </div>
-        </FormField>
+        </fieldset>
         {error && <ErrorState message={error} />}
         <div className="finance-modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancel</button><button type="submit" className="button button-primary" disabled={!selected.length}>Approve & post payroll</button></div>
       </form>

@@ -12,6 +12,7 @@ import {
   PackageSearch,
   ReceiptText,
   ShoppingCart,
+  UsersRound,
   TreePalm,
   UserRound,
   X,
@@ -28,6 +29,7 @@ import { PaymentReceiptsPage } from './pages/PaymentReceiptsPage'
 import { InvoicesPage } from './pages/InvoicesPage'
 import { PurchasesPage } from './pages/PurchasesPage'
 import { FinanceAccountingPage } from './pages/FinanceAccountingPage'
+import { StaffManagementPage } from './pages/StaffManagementPage'
 import { MyAccountPage } from './pages/MyAccountPage'
 import { LoginPage } from './pages/LoginPage'
 import type { LoginResponse } from './types'
@@ -48,6 +50,7 @@ export type PageId =
   | 'invoices'
   | 'lodges'
   | 'purchases'
+  | 'staff'
   | 'finance'
   | 'account'
 
@@ -58,6 +61,7 @@ const navigation = [
   { id: 'support-tickets', label: 'Support tickets', icon: Mail },
   { id: 'products', label: 'Products & Inventory', icon: PackageSearch },
   { id: 'purchases', label: 'Purchases & Suppliers', icon: ShoppingCart },
+  { id: 'staff', label: 'Staff Management', icon: UsersRound },
   { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
   { id: 'reservations', label: 'Reservations', icon: CalendarDays },
   { id: 'payment-receipts', label: 'Payment receipts', icon: CreditCard },
@@ -511,6 +515,7 @@ function App() {
           {activePage === 'finance' && (
             <FinanceAccountingPage {...pageProps} />
           )}
+          {activePage === 'staff' && <StaffManagementPage {...pageProps} />}
           {activePage === 'account' && (
             <MyAccountPage
               token={token}

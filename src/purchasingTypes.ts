@@ -531,6 +531,70 @@ export interface FinanceEmployee {
   is_active: boolean
 }
 
+export interface StaffEmployee extends FinanceEmployee {
+  first_name: string
+  middle_name: string
+  last_name: string
+  date_of_birth?: string
+  gender?: string
+  nationality?: string
+  national_id?: string
+  address?: string
+  emergency_contact_name?: string
+  emergency_contact_relationship?: string
+  emergency_contact_phone?: string
+  department_id: number | null
+  position_id: number | null
+  position: string
+  employment_type: string
+  reporting_manager_id: number | null
+  reporting_manager: string
+  date_hired: string
+  contract_start_date: string
+  contract_end_date: string
+  probation_months: number | null
+  work_location: string
+  employee_category: string
+  payment_method?: string
+  bank_name?: string
+  bank_account_name?: string
+  bank_account_number?: string
+  mobile_money_provider?: string
+  mobile_money_number?: string
+}
+
+export interface StaffDepartment {
+  id: number
+  name: string
+  code: string
+  manager_id: number | null
+  manager: string
+  is_active: boolean
+  employee_count: number
+  position_count: number
+}
+
+export interface StaffPosition {
+  id: number
+  name: string
+  department_id: number
+  department: string
+  responsibilities: string
+  is_active: boolean
+  employee_count: number
+}
+
+export interface StaffOverviewData {
+  total_employees: number
+  active_employees: number
+  inactive_employees: number
+  by_department: Array<{
+    department_id: number | null
+    department: string
+    count: number
+  }>
+}
+
 export interface FinancePayroll {
   id: number
   name: string

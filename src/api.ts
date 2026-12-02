@@ -44,6 +44,10 @@ import type {
   FinanceOverviewData,
   FinancePayroll,
   FinanceReport,
+  StaffDepartment,
+  StaffEmployee,
+  StaffOverviewData,
+  StaffPosition,
   InventoryRecipe,
   InventoryRecipeDashboard,
   InventoryRecipeIngredientRow,
@@ -1349,11 +1353,77 @@ export const api = {
   financeEmployees(token: string) {
     return request<FinanceEmployee[]>('/staff/purchasing/finance/employees/', token)
   },
-  createFinanceEmployee(token: string, input: Record<string, unknown>) {
-    return request<FinanceEmployee>('/staff/purchasing/finance/employees/', token, {
+  staffOverview(token: string) {
+    return request<StaffOverviewData>('/staff/purchasing/staff-management/overview/', token)
+  },
+  staffEmployees(
+    token: string,
+    filters: { q?: string; department_id?: number; active?: boolean } = {},
+  ) {
+    const params = new URLSearchParams()
+    if (filters.q) params.set('q', filters.q)
+    if (filters.department_id) params.set('department_id', String(filters.department_id))
+    if (filters.active !== undefined) params.set('active', String(filters.active))
+    const query = params.toString()
+    return request<StaffEmployee[]>(
+      `/staff/purchasing/staff-management/employees/${query ? `?${query}` : ''}`,
+      token,
+    )
+  },
+  createStaffEmployee(token: string, input: Record<string, unknown>) {
+    return request<StaffEmployee>('/staff/purchasing/staff-management/employees/', token, {
       method: 'POST',
       body: jsonBody(input),
     })
+  },
+  staffEmployee(token: string, employeeId: number) {
+    return request<StaffEmployee>(
+      `/staff/purchasing/staff-management/employees/${employeeId}/`,
+      token,
+    )
+  },
+  updateStaffEmployee(token: string, employeeId: number, input: Record<string, unknown>) {
+    return request<StaffEmployee>(
+      `/staff/purchasing/staff-management/employees/${employeeId}/`,
+      token,
+      { method: 'PATCH', body: jsonBody(input) },
+    )
+  },
+  staffDepartments(token: string) {
+    return request<StaffDepartment[]>('/staff/purchasing/staff-management/departments/', token)
+  },
+  createStaffDepartment(token: string, input: Record<string, unknown>) {
+    return request<StaffDepartment>('/staff/purchasing/staff-management/departments/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  updateStaffDepartment(token: string, departmentId: number, input: Record<string, unknown>) {
+    return request<StaffDepartment>(
+      `/staff/purchasing/staff-management/departments/${departmentId}/`,
+      token,
+      { method: 'PATCH', body: jsonBody(input) },
+    )
+  },
+  staffPositions(token: string, departmentId?: number) {
+    const query = departmentId ? `?department_id=${departmentId}` : ''
+    return request<StaffPosition[]>(
+      `/staff/purchasing/staff-management/positions/${query}`,
+      token,
+    )
+  },
+  createStaffPosition(token: string, input: Record<string, unknown>) {
+    return request<StaffPosition>('/staff/purchasing/staff-management/positions/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  updateStaffPosition(token: string, positionId: number, input: Record<string, unknown>) {
+    return request<StaffPosition>(
+      `/staff/purchasing/staff-management/positions/${positionId}/`,
+      token,
+      { method: 'PATCH', body: jsonBody(input) },
+    )
   },
   financePayroll(token: string) {
     return request<FinancePayroll[]>('/staff/purchasing/finance/payroll/', token)
