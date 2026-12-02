@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import {
   ArrowDownToLine,
   ArrowRightLeft,
@@ -8,6 +8,7 @@ import {
   Download,
   ExternalLink,
   FileSpreadsheet,
+  ImagePlus,
   PackageMinus,
   Plus,
   Printer,
@@ -37,6 +38,7 @@ import {
   PageHeading,
 } from '../components/ui'
 import { formatUGX } from '../utils'
+import { optimizeImage } from '../image'
 import './ProductsInventoryPage.css'
 
 type InventoryTab =
@@ -140,13 +142,20 @@ export function ProductsInventoryPage({
     description: '',
     item_type: 'stock',
     unit: 'each',
-    image_url: '',
     linked_menu_product: '',
     minimum: '0',
     maximum: '0',
     reorder_quantity: '0',
     tracking_method: 'standard',
   })
+  const [stockImagePreview, setStockImagePreview] = useState('')
+  const [stockImageFile, setStockImageFile] = useState<File | null>(null)
+  const [stockImageProcessing, setStockImageProcessing] = useState(false)
+  const [stockImageError, setStockImageError] = useState('')
+  const [stockImageDropActive, setStockImageDropActive] = useState(false)
+  const stockImageInput = useRef<HTMLInputElement>(null)
+  const stockImageRequestId = useRef(0)
+  const stockImageObjectUrl = useRef('')
   const [locations, setLocations] = useState<any[]>([])
   const [movements, setMovements] = useState<any>(null)
   const [movementLoading, setMovementLoading] = useState(false)
@@ -577,8 +586,59 @@ export function ProductsInventoryPage({
     }
   }
 
+  const clearStockImagePreview = () => {
+    if (stockImageObjectUrl.current) {
+      URL.revokeObjectURL(stockImageObjectUrl.current)
+      stockImageObjectUrl.current = ''
+    }
+  }
+
+  const chooseStockImage = async (file?: File) => {
+    if (!file) return
+    const requestId = ++stockImageRequestId.current
+    setStockImageError('')
+    setStockImageProcessing(true)
+    try {
+      const optimized = await optimizeImage(file, 'inventory-item-image')
+      if (requestId === stockImageRequestId.current) {
+        clearStockImagePreview()
+        const preview = URL.createObjectURL(optimized)
+        stockImageObjectUrl.current = preview
+        setStockImagePreview(preview)
+        setStockImageFile(optimized)
+      }
+    } catch (imageError) {
+      if (requestId === stockImageRequestId.current) {
+        setStockImageError(
+          imageError instanceof Error ? imageError.message : 'Could not process this image.',
+        )
+      }
+    } finally {
+      if (requestId === stockImageRequestId.current) setStockImageProcessing(false)
+    }
+  }
+
+  const dropStockImage = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setStockImageDropActive(false)
+    void chooseStockImage(event.dataTransfer.files[0])
+  }
+
+  const resetStockImage = () => {
+    stockImageRequestId.current += 1
+    setStockImageProcessing(false)
+    clearStockImagePreview()
+    setStockImagePreview('')
+    setStockImageFile(null)
+    setStockImageError('')
+  }
+
   const submitStockItem = async (event: FormEvent) => {
     event.preventDefault()
+    if (stockImageProcessing) {
+      setFormError('Wait for the image to finish optimizing before saving.')
+      return
+    }
     setSaving(true)
     setFormError('')
     try {
@@ -587,7 +647,8 @@ export function ProductsInventoryPage({
         linked_menu_product: stockItemDraft.linked_menu_product
           ? Number(stockItemDraft.linked_menu_product)
           : null,
-      })
+      }, stockImageFile ?? undefined)
+      resetStockImage()
       setStockItemModal(false)
       setRefreshKey((value) => value + 1)
       notify('Stock item created.')
@@ -888,9 +949,10 @@ export function ProductsInventoryPage({
             <button type="button" className="button button-primary" onClick={() => {
               setStockItemDraft({
                 name: '', sku: '', category: '', description: '', item_type: 'stock',
-                unit: 'each', image_url: '', linked_menu_product: '', minimum: '0',
+                unit: 'each', linked_menu_product: '', minimum: '0',
                 maximum: '0', reorder_quantity: '0', tracking_method: 'standard',
               })
+              resetStockImage()
               setFormError('')
               setStockItemModal(true)
             }}>
@@ -918,7 +980,12 @@ export function ProductsInventoryPage({
                         }
                       }}
                     >
-                      <td><strong>{row.name}</strong></td>
+                      <td>
+                        <span className="inventory-stock-item-name">
+                          {row.image_url && <img src={row.image_url} alt="" loading="lazy" />}
+                          <strong>{row.name}</strong>
+                        </span>
+                      </td>
                       <td>{row.sku || '—'}</td>
                       <td>{row.category || '—'}</td>
                       <td>{row.quantity} {row.unit}</td>
@@ -1419,10 +1486,75 @@ export function ProductsInventoryPage({
         <Modal
           title="Add stock item"
           subtitle="Create one authoritative inventory item and link it to a menu product only when appropriate."
-          onClose={() => setStockItemModal(false)}
+          onClose={() => {
+            resetStockImage()
+            setStockItemModal(false)
+          }}
         >
           <form className="editor-form" onSubmit={submitStockItem}>
             {formError && <div className="form-error" role="alert">{formError}</div>}
+            <div className="form-field product-image-field">
+              <span>Stock item image</span>
+              <div
+                className={`image-upload${stockImageDropActive ? ' is-dragging' : ''}`}
+                onDragOver={(event) => {
+                  event.preventDefault()
+                  setStockImageDropActive(true)
+                }}
+                onDragLeave={() => setStockImageDropActive(false)}
+                onDrop={dropStockImage}
+              >
+                <input
+                  ref={stockImageInput}
+                  className="image-upload-input"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-label="Upload stock item image"
+                  onChange={(event) => {
+                    void chooseStockImage(event.currentTarget.files?.[0])
+                    event.currentTarget.value = ''
+                  }}
+                />
+                {stockImagePreview ? (
+                  <div className="image-upload-preview">
+                    <img src={stockImagePreview} alt={`${stockItemDraft.name || 'Stock item'} preview`} />
+                    <div className="image-upload-copy">
+                      <strong>{stockImageProcessing ? 'Optimizing image…' : 'Image ready to upload'}</strong>
+                      <span>Choose a replacement or remove the image.</span>
+                      <div className="image-upload-actions">
+                        <button
+                          type="button"
+                          className="button button-outline"
+                          disabled={stockImageProcessing}
+                          onClick={() => stockImageInput.current?.click()}
+                        >
+                          <ImagePlus size={15} /> Replace image
+                        </button>
+                        <button type="button" className="button button-outline" onClick={resetStockImage}>
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="image-upload-empty">
+                    <ImagePlus size={24} />
+                    <strong>{stockImageProcessing ? 'Optimizing image…' : 'Drop an image here'}</strong>
+                    <span>or choose a file from your device</span>
+                    <button
+                      type="button"
+                      className="button button-outline"
+                      onClick={() => stockImageInput.current?.click()}
+                      disabled={stockImageProcessing}
+                    >
+                      Browse images
+                    </button>
+                    <small>JPG, PNG, or WebP · optimized before upload</small>
+                  </div>
+                )}
+              </div>
+              {stockImageError && <span className="form-error" role="alert">{stockImageError}</span>}
+            </div>
             <FormField label="Item name">
               <input required value={stockItemDraft.name} onChange={(event) => setStockItemDraft({ ...stockItemDraft, name: event.target.value })} />
             </FormField>
@@ -1448,9 +1580,6 @@ export function ProductsInventoryPage({
                 )}
               </select>
             </FormField>
-            <FormField label="Image URL">
-              <input type="url" value={stockItemDraft.image_url} onChange={(event) => setStockItemDraft({ ...stockItemDraft, image_url: event.target.value })} />
-            </FormField>
             <FormField label="Linked sellable menu product">
               <select value={stockItemDraft.linked_menu_product} onChange={(event) => setStockItemDraft({ ...stockItemDraft, linked_menu_product: event.target.value })}>
                 <option value="">Not linked</option>
@@ -1473,7 +1602,10 @@ export function ProductsInventoryPage({
                 <option value="serialized">Serialized</option>
               </select>
             </FormField>
-            <FormActions onCancel={() => setStockItemModal(false)} saving={saving} submitLabel="Create stock item" />
+            <FormActions onCancel={() => {
+              resetStockImage()
+              setStockItemModal(false)
+            }} saving={saving || stockImageProcessing} submitLabel="Create stock item" />
           </form>
         </Modal>
       )}

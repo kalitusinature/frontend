@@ -448,10 +448,23 @@ export const api = {
   inventoryStock(token: string) {
     return request<any[]>('/staff/purchasing/inventory/stock/', token)
   },
-  createInventoryStockItem(token: string, input: Record<string, unknown>) {
+  createInventoryStockItem(
+    token: string,
+    input: Record<string, unknown>,
+    imageFile?: File,
+  ) {
+    let body: BodyInit = jsonBody(input)
+    if (imageFile) {
+      const form = new FormData()
+      Object.entries(input).forEach(([key, value]) => {
+        if (value !== undefined && value !== null) form.append(key, String(value))
+      })
+      form.append('image_file', imageFile)
+      body = form
+    }
     return request<any>('/staff/purchasing/inventory/stock/', token, {
       method: 'POST',
-      body: jsonBody(input),
+      body,
     })
   },
   inventoryStockDetail(token: string, id: number) {

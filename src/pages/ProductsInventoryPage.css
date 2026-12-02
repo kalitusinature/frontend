@@ -29,6 +29,8 @@
 .inventory-stock-clickable-row { cursor: pointer; }
 .inventory-stock-clickable-row:hover { background: #f4f8f5; }
 .inventory-stock-clickable-row:focus-visible { outline: 2px solid #5b9272; outline-offset: -2px; }
+.inventory-stock-item-name { display: inline-flex; align-items: center; gap: 9px; }
+.inventory-stock-item-name img { width: 34px; height: 34px; border-radius: 7px; object-fit: cover; }
 .inventory-stock-detail { display: grid; gap: 14px; }
 .inventory-stock-detail > img { width: 100%; max-height: 220px; border-radius: 10px; object-fit: cover; }
 .inventory-stock-description { margin: 0; color: #607067; font-size: 12px; }
