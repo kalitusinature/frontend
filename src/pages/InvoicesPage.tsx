@@ -1017,7 +1017,7 @@ export function InvoicesPage({
                 placeholder="Optional"
               />
             </FormField>
-            <FormField label="Service">
+            <FormField label="Service" className="invoice-service-field">
               <input
                 value={invoice.service}
                 maxLength={160}

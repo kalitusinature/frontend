@@ -486,8 +486,17 @@
     justify-self: end;
   }
 
-  .invoice-form-grid > .form-field:last-child:nth-child(odd):not(.invoice-note-field) {
+  .invoice-form-grid > .form-field:last-child:nth-child(odd):not(.invoice-note-field):not(.invoice-service-field) {
     grid-column: auto;
+  }
+
+  .invoice-form-grid > .invoice-service-field {
+    grid-column: 1 / -1;
+  }
+
+  .invoice-service-field input {
+    width: 100%;
+    box-sizing: border-box;
   }
 
   #invoice-print-area {
