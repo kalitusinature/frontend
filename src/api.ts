@@ -68,6 +68,11 @@ const API_BASE_URL = (
   'https://api.kalitusi.com/api/v1'
 ).replace(/\/+$/, '')
 
+function salesDocumentPath(category: SalesDocumentCategory): string {
+  const routeCategory = category === 'cottage' ? 'cottages' : category
+  return `/staff/invoices/${routeCategory}/`
+}
+
 export interface PushSubscriptionPayload {
   endpoint: string
   keys: {
@@ -504,7 +509,7 @@ export const api = {
     if (filters.page) params.set('page', String(filters.page))
     const suffix = params.size ? `?${params.toString()}` : ''
     return request<Paginated<SalesDocument>>(
-      `/staff/invoices/${category}/${suffix}`,
+      `${salesDocumentPath(category)}${suffix}`,
       token,
     )
   },
@@ -513,7 +518,7 @@ export const api = {
     category: SalesDocumentCategory,
     input: SalesDocumentInput,
   ) {
-    return request<SalesDocument>(`/staff/invoices/${category}/`, token, {
+    return request<SalesDocument>(salesDocumentPath(category), token, {
       method: 'POST',
       body: jsonBody(input),
     })
