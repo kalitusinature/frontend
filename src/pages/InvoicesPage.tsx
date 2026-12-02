@@ -21,7 +21,7 @@ import type {
   SalesDocumentCategory,
   SalesDocumentInput,
 } from '../types'
-import { FormField, Modal, PageHeading } from '../components/ui'
+import { FormField, Modal } from '../components/ui'
 import { formatUGX } from '../utils'
 import './InvoicesPage.css'
 
@@ -791,16 +791,16 @@ export function InvoicesPage({
 
   return (
     <div className="invoices-page">
-      <PageHeading
-        eyebrow="POINT OF SALE"
-        title="Invoices & receipts"
-        description="Create menu or cottage invoices and receipts, then print, download, share, or save each in its own ledger."
-        action={
-          <button type="button" className="button button-outline" onClick={startNewInvoice}>
-            <FilePlus2 size={16} /> New document
-          </button>
-        }
-      />
+      <section className="invoices-page-heading">
+        <button type="button" className="button button-primary invoices-new-document" onClick={startNewInvoice}>
+          <FilePlus2 size={16} /> New document
+        </button>
+        <div>
+          <div className="eyebrow">POINT OF SALE</div>
+          <h1>Invoices &amp; receipts</h1>
+          <p>Create menu or cottage invoices and receipts, then print, download, share, or save each in its own ledger.</p>
+        </div>
+      </section>
       <div className="invoice-category-tabs" role="tablist" aria-label="Invoice category">
         <button
           type="button"
