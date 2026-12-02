@@ -1641,7 +1641,15 @@ function PurchasingSettingsForm({
           {accountSelect('sales_tax_liability_account', 'Sales tax liability', 'liability', true)}
           {accountSelect('cogs_account', 'Cost of goods sold', 'expense', true)}
         </div>
-        <button type="submit" className="button button-outline" disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>
+        <div className="purchases-settings-actions">
+          <button
+            type="submit"
+            className="button button-primary purchases-settings-save"
+            disabled={saving}
+          >
+            {saving ? 'Saving settings…' : 'Save settings'}
+          </button>
+        </div>
       </form>
     </details>
   )
