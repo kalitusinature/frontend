@@ -3,6 +3,7 @@ export type OrderStatus =
   | 'accepted'
   | 'preparing'
   | 'ready'
+  | 'partially_delivered'
   | 'completed'
   | 'cancelled'
 
@@ -106,7 +107,7 @@ export interface Order {
   id: number
   number: string
   status: OrderStatus
-  order_type: 'dine_in' | 'lodge'
+  order_type: 'dine_in' | 'lodge' | 'external_business'
   location: string
   guest_name: string
   phone: string
@@ -120,6 +121,144 @@ export interface Order {
   total_ugx: number
   created_at: string
   items: OrderItem[]
+}
+
+export interface ExternalMenuProduct {
+  id: number
+  name: string
+  price_ugx: number
+  recipe: string
+  ingredient_cost_ugx: string
+  preparation_cost_ugx: string
+  estimated_cost_ugx: string
+  image_url: string
+}
+
+export interface ExternalInventoryLocation {
+  id: number
+  name: string
+  code: string
+}
+
+export interface ExternalOrderIngredient {
+  id: number
+  order_item_id: number
+  item_id: number
+  item: string
+  sku: string
+  unit: string
+  location_id: number
+  location: string
+  required_quantity: string
+  available_quantity: string
+  on_hand_quantity: string
+  reserved_quantity: string
+  consumed_quantity: string
+  unit_cost_ugx: string
+  total_cost_ugx: string
+  sufficient: boolean
+  movement_reference: string
+}
+
+export interface ExternalOrderItem {
+  id: number
+  product_id: number | null
+  product_name: string
+  quantity: number
+  delivered_quantity: number
+  remaining_quantity: number
+  unit_price_ugx: number
+  line_total_ugx: number
+  special_instructions: string
+  ingredient_cost_ugx: number
+  preparation_cost_ugx: number
+  ingredients: ExternalOrderIngredient[]
+}
+
+export interface ExternalOrderDelivery {
+  id: number
+  reference: string
+  status: 'dispatched' | 'delivered'
+  delivery_date: string
+  delivery_person: string
+  received_by: string
+  notes: string
+  created_at: string
+  items: Array<{
+    order_item_id: number
+    product_name: string
+    quantity: number
+  }>
+}
+
+export interface ExternalBusinessOrder {
+  id: number
+  reference: string
+  status: OrderStatus
+  order_date: string
+  required_delivery_date: string
+  payment_due_date: string
+  business_name: string
+  contact_person: string
+  phone: string
+  delivery_address: string
+  delivery_notes: string
+  special_instructions: string
+  inventory_location_id: number | null
+  inventory_location: string
+  subtotal_ugx: number
+  discount_ugx: number
+  tax_rate_percent: string
+  tax_ugx: number
+  delivery_charge_ugx: number
+  total_ugx: number
+  amount_paid_ugx: number
+  balance_ugx: number
+  can_prepare_completely: boolean
+  insufficient_ingredients: Array<{
+    item: string
+    required_quantity: string
+    available_quantity: string
+    sufficient: boolean
+  }>
+  items: ExternalOrderItem[]
+  ingredients: ExternalOrderIngredient[]
+  deliveries: ExternalOrderDelivery[]
+  invoice: null | {
+    id: number
+    number: string
+    due_date: string
+    total_ugx: number
+    amount_paid_ugx: number
+    balance_ugx: number
+  }
+  activity: Array<{
+    action: string
+    details: Record<string, unknown>
+    actor: string
+    created_at: string
+  }>
+  created_at: string
+}
+
+export interface ExternalOrderReport {
+  period: { start: string; end: string }
+  summary: {
+    orders: number
+    sales_ugx: number
+    cost_ugx: number
+    gross_profit_ugx: number
+    paid_ugx: number
+    outstanding_ugx: number
+  }
+  rows: Array<Record<string, string | number>>
+  breakdowns: {
+    sales_by_item: Array<Record<string, string | number>>
+    sales_by_customer: Array<Record<string, string | number>>
+    ingredient_consumption: Array<Record<string, string | number>>
+    outstanding_invoices: Array<Record<string, string | number>>
+    payments_received: Array<Record<string, string | number>>
+  }
 }
 
 export interface ChatConversation {

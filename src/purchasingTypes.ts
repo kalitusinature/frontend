@@ -431,6 +431,10 @@ export interface PurchasingSettings {
   bank_account: number
   expense_account: number
   tax_asset_account: number
+  sales_revenue_account: number | null
+  accounts_receivable_account: number | null
+  sales_tax_liability_account: number | null
+  cogs_account: number | null
 }
 
 export interface PurchasingDashboard {

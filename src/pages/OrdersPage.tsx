@@ -13,6 +13,7 @@ import {
   StatusPill,
 } from '../components/ui'
 import { formatDateTime, formatUGX } from '../utils'
+import { ExternalBusinessOrdersPanel } from './ExternalBusinessOrdersPanel'
 
 const orderStatuses: { value: OrderStatus | 'all'; label: string }[] = [
   { value: 'all', label: 'All orders' },
@@ -36,6 +37,7 @@ const orderStatusLabels: Record<OrderStatus, string> = {
   accepted: 'Confirmed',
   preparing: 'Preparing',
   ready: 'Ready',
+  partially_delivered: 'Partially delivered',
   completed: 'Delivered',
   cancelled: 'Cancelled',
 }
@@ -49,6 +51,7 @@ export function OrdersPage({
   notify: (message: string) => void
   initialSearch?: string
 }) {
+  const [workspace, setWorkspace] = useState<'resort' | 'external'>('resort')
   const [status, setStatus] = useState<OrderStatus | 'all'>('all')
   const [searchInput, setSearchInput] = useState(initialSearch)
   const [searchTerm, setSearchTerm] = useState(initialSearch)
@@ -183,6 +186,12 @@ export function OrdersPage({
 
   return (
     <div className="orders-page">
+      <div className="external-workspace-tabs" role="tablist" aria-label="Order workspace">
+        <button type="button" role="tab" aria-selected={workspace === 'resort'} onClick={() => setWorkspace('resort')}>Resort orders</button>
+        <button type="button" role="tab" aria-selected={workspace === 'external'} onClick={() => setWorkspace('external')}>External Business Orders</button>
+      </div>
+      {workspace === 'resort' ? (
+      <>
       <div className="status-tabs" role="group" aria-label="Filter orders by status">
         {orderStatuses.map((item) => (
           <button
@@ -754,6 +763,10 @@ export function OrdersPage({
             </div>
           </div>
         </Modal>
+      )}
+      </>
+      ) : (
+        <ExternalBusinessOrdersPanel token={token} notify={notify} />
       )}
     </div>
   )

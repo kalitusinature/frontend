@@ -1,0 +1,368 @@
+.external-orders {
+  display: grid;
+  gap: 18px;
+}
+
+.external-orders-heading,
+.external-draft-heading,
+.external-modal-actions,
+.external-order-detail > .status-pill,
+.external-delivery-card header,
+.external-confirm-delivery,
+.external-cancel,
+.external-export-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.external-orders-heading h2 {
+  margin: 4px 0;
+  color: #173c30;
+  font-size: 1.35rem;
+}
+
+.external-orders-heading p {
+  margin: 0;
+  color: #68756e;
+}
+
+.external-workspace-tabs,
+.external-detail-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid #e3e9e5;
+}
+
+.external-workspace-tabs button,
+.external-detail-tabs button {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #65736b;
+  cursor: pointer;
+  font: inherit;
+}
+
+.external-workspace-tabs button[aria-selected="true"],
+.external-detail-tabs button[aria-selected="true"] {
+  border-bottom-color: #1c674c;
+  color: #174c3c;
+  font-weight: 700;
+}
+
+.external-order-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.external-order-toolbar > label {
+  display: grid;
+  gap: 4px;
+  color: #6b7770;
+  font-size: 0.78rem;
+}
+
+.external-order-toolbar > label input,
+.external-order-toolbar > select {
+  min-height: 38px;
+  border: 1px solid #dce4df;
+  border-radius: 8px;
+  background: #fff;
+  color: #24352d;
+  padding: 7px 10px;
+}
+
+.external-order-toolbar .search-form {
+  flex: 1 1 290px;
+}
+
+.external-order-toolbar .toolbar-count {
+  margin-left: auto;
+}
+
+.external-orders-table {
+  min-width: 860px;
+}
+
+.external-orders-table td small,
+.external-orders-table td strong {
+  display: block;
+}
+
+.external-orders-table td small {
+  margin-top: 4px;
+  color: #718078;
+}
+
+.external-order-reference {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #17684d;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.external-summary-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.external-summary-card {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e5ebe7;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.external-summary-card span {
+  color: #718078;
+  font-size: 0.82rem;
+}
+
+.external-summary-card strong {
+  color: #173c30;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.external-breakdown h3 {
+  margin: 18px 0 10px;
+  color: #264537;
+  font-size: 0.96rem;
+  text-transform: capitalize;
+}
+
+.external-export-actions {
+  margin-left: auto;
+}
+
+.external-order-detail {
+  display: grid;
+  gap: 16px;
+  max-height: min(76vh, 850px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.external-detail-section {
+  display: grid;
+  gap: 16px;
+}
+
+.external-detail-grid,
+.external-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.external-detail-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e7ece9;
+  border-radius: 9px;
+  background: #fbfcfb;
+}
+
+.external-detail-field span {
+  color: #718078;
+  font-size: 0.78rem;
+}
+
+.external-detail-field strong {
+  overflow-wrap: anywhere;
+  color: #24352d;
+  font-size: 0.9rem;
+}
+
+.external-prep-card,
+.external-delivery-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #e5ebe7;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.external-prep-card > div:first-child {
+  display: grid;
+  gap: 5px;
+}
+
+.external-prep-card span,
+.external-prep-progress,
+.external-delivery-card p {
+  color: #6e7c74;
+  font-size: 0.86rem;
+}
+
+.external-stock-ok {
+  padding: 11px 13px;
+  border-radius: 8px;
+  background: #eaf5ee;
+  color: #216143;
+}
+
+.external-stock-short {
+  color: #aa382f !important;
+}
+
+.external-delivery-card ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.external-confirm-delivery input,
+.external-cancel input {
+  min-width: 0;
+  flex: 1;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid #dce4df;
+  border-radius: 8px;
+}
+
+.external-cancel {
+  padding-top: 12px;
+  border-top: 1px solid #e5ebe7;
+}
+
+.external-activity {
+  gap: 0;
+}
+
+.external-activity article {
+  display: flex;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid #edf1ee;
+}
+
+.external-activity article > div {
+  display: grid;
+  gap: 4px;
+}
+
+.external-activity small {
+  color: #718078;
+}
+
+.external-activity-dot {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #2b795a;
+}
+
+.external-order-form {
+  max-height: min(72vh, 800px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.external-order-form h3,
+.external-draft-heading h3 {
+  margin: 8px 0 0;
+  color: #264537;
+  font-size: 0.96rem;
+}
+
+.external-draft-line {
+  display: grid;
+  grid-template-columns: minmax(210px, 2fr) minmax(85px, 0.6fr) minmax(140px, 1fr) minmax(170px, 1.4fr) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e7ece9;
+  border-radius: 10px;
+  background: #fbfcfb;
+}
+
+.external-remove-line {
+  padding: 8px 4px;
+  border: 0;
+  background: transparent;
+  color: #aa382f;
+  cursor: pointer;
+}
+
+.external-create-cost-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 9px;
+  background: #f0f5f2;
+  color: #52635a;
+  font-size: 0.85rem;
+}
+
+.external-create-cost-note svg {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 760px) {
+  .external-orders-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .external-order-toolbar {
+    align-items: stretch;
+  }
+
+  .external-order-toolbar > label,
+  .external-order-toolbar > select {
+    flex: 1 1 135px;
+  }
+
+  .external-order-toolbar > .toolbar-count {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .external-detail-grid,
+  .external-totals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .external-draft-line {
+    grid-template-columns: minmax(0, 1fr) minmax(90px, 0.5fr);
+  }
+
+  .external-draft-line .form-field:first-child,
+  .external-draft-line .form-field:nth-child(4),
+  .external-draft-line .external-remove-line {
+    grid-column: 1 / -1;
+  }
+
+  .external-export-actions {
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+
+  .external-confirm-delivery,
+  .external-cancel {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

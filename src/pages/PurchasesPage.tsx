@@ -1603,9 +1603,17 @@ function PurchasingSettingsForm({
     field: keyof Omit<PurchasingSettings, 'approval_threshold_ugx'>,
     label: string,
     type: FinanceAccount['account_type'],
+    optional = false,
   ) => (
     <FormField label={label} key={field}>
-      <select value={settings[field]} onChange={(event) => onChange({ ...settings, [field]: Number(event.target.value) })}>
+      <select
+        value={settings[field] ?? ''}
+        onChange={(event) => onChange({
+          ...settings,
+          [field]: event.target.value ? Number(event.target.value) : null,
+        })}
+      >
+        {optional && <option value="">Not configured</option>}
         {accounts.filter((account) => account.account_type === type).map((account) => <option key={account.id} value={account.id}>{account.code} — {account.name}</option>)}
       </select>
     </FormField>
@@ -1625,6 +1633,10 @@ function PurchasingSettingsForm({
           {accountSelect('cash_account', 'Cash account', 'asset')}
           {accountSelect('bank_account', 'Bank account', 'asset')}
           {accountSelect('expense_account', 'Default operating expense', 'expense')}
+          {accountSelect('sales_revenue_account', 'Sales revenue', 'income', true)}
+          {accountSelect('accounts_receivable_account', 'Accounts receivable', 'asset', true)}
+          {accountSelect('sales_tax_liability_account', 'Sales tax liability', 'liability', true)}
+          {accountSelect('cogs_account', 'Cost of goods sold', 'expense', true)}
         </div>
         <button type="submit" className="button button-outline" disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>
       </form>

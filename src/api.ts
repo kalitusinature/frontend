@@ -4,6 +4,10 @@ import type {
   ChatConversation,
   ChatMessage,
   DashboardData,
+  ExternalBusinessOrder,
+  ExternalInventoryLocation,
+  ExternalMenuProduct,
+  ExternalOrderReport,
   LodgeBlockout,
   Lodge,
   LodgeInput,
@@ -315,6 +319,111 @@ export const api = {
     if (filters.month) params.set('month', filters.month)
     const suffix = params.size ? `?${params.toString()}` : ''
     return request<Order[]>(`/staff/orders/${suffix}`, token)
+  },
+  externalOrderMenu(token: string) {
+    return request<{
+      products: ExternalMenuProduct[]
+      locations: ExternalInventoryLocation[]
+    }>('/staff/purchasing/external-orders/menu/', token)
+  },
+  externalOrders(
+    token: string,
+    filters: { status?: string; query?: string; start?: string; end?: string } = {},
+  ) {
+    const params = new URLSearchParams()
+    if (filters.status && filters.status !== 'all') params.set('status', filters.status)
+    if (filters.query) params.set('q', filters.query)
+    if (filters.start) params.set('start', filters.start)
+    if (filters.end) params.set('end', filters.end)
+    const suffix = params.size ? `?${params.toString()}` : ''
+    return request<ExternalBusinessOrder[]>(
+      `/staff/purchasing/external-orders/${suffix}`,
+      token,
+    )
+  },
+  createExternalOrder(token: string, input: Record<string, unknown>) {
+    return request<ExternalBusinessOrder>('/staff/purchasing/external-orders/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  externalOrderDetail(token: string, id: number) {
+    return request<ExternalBusinessOrder>(
+      `/staff/purchasing/external-orders/${id}/`,
+      token,
+    )
+  },
+  externalOrderAction(
+    token: string,
+    id: number,
+    action: 'confirm' | 'prepare' | 'ready' | 'cancel',
+    input: Record<string, unknown> = {},
+  ) {
+    return request<ExternalBusinessOrder>(
+      `/staff/purchasing/external-orders/${id}/${action}/`,
+      token,
+      { method: 'POST', body: jsonBody(input) },
+    )
+  },
+  createExternalOrderDelivery(
+    token: string,
+    id: number,
+    input: Record<string, unknown>,
+  ) {
+    return request<ExternalBusinessOrder>(
+      `/staff/purchasing/external-orders/${id}/deliveries/`,
+      token,
+      { method: 'POST', body: jsonBody(input) },
+    )
+  },
+  confirmExternalOrderDelivery(
+    token: string,
+    id: number,
+    deliveryId: number,
+    receivedBy: string,
+  ) {
+    return request<ExternalBusinessOrder>(
+      `/staff/purchasing/external-orders/${id}/deliveries/${deliveryId}/confirm/`,
+      token,
+      { method: 'POST', body: jsonBody({ received_by: receivedBy }) },
+    )
+  },
+  externalOrderReport(
+    token: string,
+    filters: { start?: string; end?: string } = {},
+  ) {
+    const params = new URLSearchParams()
+    if (filters.start) params.set('start', filters.start)
+    if (filters.end) params.set('end', filters.end)
+    const suffix = params.size ? `?${params.toString()}` : ''
+    return request<ExternalOrderReport>(
+      `/staff/purchasing/external-orders/reports/${suffix}`,
+      token,
+    )
+  },
+  async downloadExternalOrderInvoice(token: string, id: number) {
+    const response = await fetch(
+      `${API_BASE_URL}/staff/purchasing/external-orders/${id}/invoice.pdf`,
+      { headers: new Headers({ Accept: 'application/pdf', Authorization: `Token ${token}` }) },
+    )
+    if (!response.ok) throw new ApiError('Could not download the external order invoice.', response.status)
+    return response.blob()
+  },
+  async downloadExternalOrderReport(
+    token: string,
+    filters: { start?: string; end?: string },
+    format: 'csv' | 'xlsx' | 'pdf',
+  ) {
+    const params = new URLSearchParams()
+    if (filters.start) params.set('start', filters.start)
+    if (filters.end) params.set('end', filters.end)
+    params.set('export', format)
+    const response = await fetch(
+      `${API_BASE_URL}/staff/purchasing/external-orders/reports/?${params}`,
+      { headers: new Headers({ Accept: '*/*', Authorization: `Token ${token}` }) },
+    )
+    if (!response.ok) throw new ApiError('Could not export external order reports.', response.status)
+    return response.blob()
   },
   archiveOrders(token: string, ids: number[]) {
     return request<{ archived_count: number }>('/staff/orders/', token, {
