@@ -797,7 +797,7 @@ export function InvoicesPage({
           <h1>Invoices &amp; receipts</h1>
         </div>
         <button type="button" className="button button-primary invoices-new-document" onClick={startNewInvoice}>
-          <FilePlus2 size={16} /> New document
+          <FilePlus2 size={16} /> New
         </button>
       </section>
       <div className="invoice-category-tabs" role="tablist" aria-label="Invoice category">
@@ -1054,7 +1054,7 @@ export function InvoicesPage({
                 </button>
               </>
             )}
-            <button type="button" className="button button-outline button-small" onClick={addCustomItem}>
+            <button type="button" className="button button-outline button-small invoice-add-custom-item" onClick={addCustomItem}>
               <Plus size={14} /> Add custom item
             </button>
           </div>
