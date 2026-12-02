@@ -215,14 +215,14 @@
 }
 
 .invoice-product-add .invoice-add-custom-item {
-  border-color: #c9ddcd;
-  background: #edf5ee;
-  color: #285238;
+  border-color: #efc99f;
+  background: #fff3e5;
+  color: #874719;
 }
 
 .invoice-product-add .invoice-add-custom-item:hover:not(:disabled) {
-  border-color: #a9c8b0;
-  background: #e2efe4;
+  border-color: #e3b27e;
+  background: #ffead2;
 }
 
 .invoice-line-list {
@@ -551,7 +551,16 @@
   justify-self: end;
   min-height: 42px;
   padding: 0 16px;
+  border-color: #a9511c;
+  background: linear-gradient(135deg, #c56b2a, #a9511c);
+  box-shadow: 0 5px 13px rgba(169, 81, 28, 0.18);
   white-space: nowrap;
+}
+
+.invoices-page-heading > .invoices-new-document:hover:not(:disabled) {
+  border-color: #904216;
+  background: linear-gradient(135deg, #b85d24, #904216);
+  box-shadow: 0 7px 16px rgba(169, 81, 28, 0.24);
 }
 
 .invoices-page-heading > div {
