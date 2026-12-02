@@ -96,6 +96,18 @@
   grid-column: 1 / -1;
 }
 
+.invoice-form-grid > .invoice-note-field {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.invoice-note-field textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
 .invoice-section-heading {
   display: flex;
   justify-content: space-between;
@@ -373,7 +385,7 @@
     gap: 10px;
   }
 
-  .invoice-form-grid > .form-field:last-child:nth-child(odd) {
+  .invoice-form-grid > .form-field:last-child:nth-child(odd):not(.invoice-note-field) {
     grid-column: auto;
   }
 
@@ -474,7 +486,7 @@
     justify-self: end;
   }
 
-  .invoice-form-grid > .form-field:last-child:nth-child(odd) {
+  .invoice-form-grid > .form-field:last-child:nth-child(odd):not(.invoice-note-field) {
     grid-column: auto;
   }
 

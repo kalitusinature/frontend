@@ -1149,7 +1149,7 @@ export function InvoicesPage({
                 }}
               />
             </FormField>
-            <FormField label="Note">
+            <FormField label="Note" className="invoice-note-field">
               <textarea
                 rows={2}
                 maxLength={500}
