@@ -307,6 +307,73 @@ export function PaymentReceiptsPage({
               </tbody>
             </table>
           </div>
+          <div className="payment-receipts-mobile-list">
+            {receipts.map((receipt) => (
+              <article className="payment-receipt-mobile-card" key={receipt.id}>
+                <div className="payment-receipt-mobile-heading">
+                  <div>
+                    <strong>{receipt.receipt_number}</strong>
+                    <small>{receipt.transaction_reference}</small>
+                  </div>
+                  <StatusPill
+                    status={receipt.payment_status}
+                    label={receipt.payment_status === 'paid' ? 'Paid in full' : 'Partial'}
+                  />
+                </div>
+                <div className="payment-receipt-mobile-summary">
+                  <div>
+                    <span>Customer</span>
+                    <strong>{receipt.customer_name}</strong>
+                    <small>{receipt.customer_email || 'No email on file'}</small>
+                  </div>
+                  <div>
+                    <span>Booking</span>
+                    <strong>
+                      {receipt.order_number
+                        ? `Order ${receipt.order_number}`
+                        : `Reservation ${receipt.reservation_reference ?? ''}`}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Payment</span>
+                    <strong>{formatUGX(receipt.amount_ugx)}</strong>
+                    <small>{receipt.method_label}</small>
+                  </div>
+                  <div>
+                    <span>Balance</span>
+                    <strong>{formatUGX(receipt.balance_ugx)} due</strong>
+                    <small>{formatDateTime(receipt.verified_at)}</small>
+                  </div>
+                </div>
+                <div className="payment-receipt-actions">
+                  <button
+                    className="button button-outline button-small"
+                    type="button"
+                    disabled={workingId === receipt.id}
+                    onClick={() => void viewReceipt(receipt)}
+                  >
+                    <ExternalLink size={14} /> View / print
+                  </button>
+                  <button
+                    className="button button-outline button-small"
+                    type="button"
+                    disabled={workingId === receipt.id}
+                    onClick={() => void downloadReceipt(receipt)}
+                  >
+                    <Download size={14} /> Download
+                  </button>
+                  <button
+                    className="button button-outline button-small"
+                    type="button"
+                    disabled={workingId === receipt.id || !receipt.customer_email}
+                    onClick={() => void resendReceipt(receipt)}
+                  >
+                    <Mail size={14} /> Resend
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
           <div className="pagination-controls">
             <button
               type="button"
