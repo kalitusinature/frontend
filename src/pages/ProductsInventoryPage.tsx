@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   PackageMinus,
+  Plus,
   Printer,
   RotateCcw,
   Scale,
@@ -126,6 +127,26 @@ export function ProductsInventoryPage({
   const [error, setError] = useState('')
   const [overview, setOverview] = useState<any>(null)
   const [stock, setStock] = useState<any[]>([])
+  const [stockFilter, setStockFilter] = useState('all')
+  const [stockCategory, setStockCategory] = useState('')
+  const [stockLocation, setStockLocation] = useState('')
+  const [selectedStockItem, setSelectedStockItem] = useState<any>(null)
+  const [stockDetailLoading, setStockDetailLoading] = useState(false)
+  const [stockItemModal, setStockItemModal] = useState(false)
+  const [stockItemDraft, setStockItemDraft] = useState({
+    name: '',
+    sku: '',
+    category: '',
+    description: '',
+    item_type: 'stock',
+    unit: 'each',
+    image_url: '',
+    linked_menu_product: '',
+    minimum: '0',
+    maximum: '0',
+    reorder_quantity: '0',
+    tracking_method: 'standard',
+  })
   const [locations, setLocations] = useState<any[]>([])
   const [movements, setMovements] = useState<any>(null)
   const [movementLoading, setMovementLoading] = useState(false)
@@ -527,9 +548,76 @@ export function ProductsInventoryPage({
     }
   }
 
-  const visibleStock = stock.filter((row) =>
-    `${row.name} ${row.sku}`.toLowerCase().includes(search.toLowerCase()),
-  )
+  const visibleStock = stock.filter((row) => {
+    const matchesSearch = `${row.name} ${row.sku}`.toLowerCase().includes(search.toLowerCase())
+    const matchesCategory = !stockCategory || String(row.category || '').toLowerCase() === stockCategory.toLowerCase()
+    const matchesLocation = !stockLocation || (row.locations ?? []).some(
+      (location: any) => String(location.location_id) === stockLocation,
+    )
+    const matchesFilter =
+      stockFilter === 'all'
+      || (stockFilter === 'ingredients' && /ingredient/i.test(String(row.category)))
+      || (stockFilter === 'sellable' && row.linked_menu_product)
+      || (stockFilter === 'operational' && /clean|laundry|toilet|packag|kitchen|guest|maintenance|operational/i.test(`${row.category} ${row.description}`))
+      || (stockFilter === 'low' && row.status === 'low')
+      || (stockFilter === 'out' && row.status === 'out')
+      || (stockFilter === 'expiring' && (row.expiring_soon || row.expired))
+    return matchesSearch && matchesCategory && matchesLocation && matchesFilter
+  })
+
+  const openStockDetails = async (row: any) => {
+    setStockDetailLoading(true)
+    setSelectedStockItem(row)
+    try {
+      setSelectedStockItem(await api.inventoryStockDetail(token, row.id))
+    } catch (requestError) {
+      notify(requestError instanceof Error ? requestError.message : 'Could not load stock item details.')
+    } finally {
+      setStockDetailLoading(false)
+    }
+  }
+
+  const submitStockItem = async (event: FormEvent) => {
+    event.preventDefault()
+    setSaving(true)
+    setFormError('')
+    try {
+      await api.createInventoryStockItem(token, {
+        ...stockItemDraft,
+        linked_menu_product: stockItemDraft.linked_menu_product
+          ? Number(stockItemDraft.linked_menu_product)
+          : null,
+      })
+      setStockItemModal(false)
+      setRefreshKey((value) => value + 1)
+      notify('Stock item created.')
+    } catch (requestError) {
+      setFormError(requestError instanceof Error ? requestError.message : 'Could not create stock item.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const exportStockManagement = async (format: 'csv' | 'xlsx' | 'pdf') => {
+    try {
+      const blob = await api.downloadInventoryStock(token, {
+        ...(search ? { q: search } : {}),
+        ...(stockCategory ? { category: stockCategory } : {}),
+        ...(stockLocation ? { location: stockLocation } : {}),
+        ...(stockFilter === 'low' ? { status: 'low' } : {}),
+        ...(stockFilter === 'out' ? { status: 'out' } : {}),
+        ...(stockFilter === 'expiring' ? { status: 'expiring' } : {}),
+      }, format)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `stock-management.${format}`
+      anchor.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (requestError) {
+      notify(requestError instanceof Error ? requestError.message : 'Could not export stock management data.')
+    }
+  }
   const reportCategoryOptions = [
     ...categories.map((category) => ({
       value: String(category.id),
@@ -763,11 +851,54 @@ export function ProductsInventoryPage({
 
       {activeTab === 'stock' && (
         <>
-          <div className="toolbar inventory-toolbar">
+          {overview && (
+            <div className="inventory-stat-grid inventory-stock-summary">
+              {metric('Total Stock Items', overview.metrics.total_products)}
+              {metric('Inventory Value', formatUGX(Number(overview.metrics.inventory_value || 0)))}
+              {metric('Low Stock Items', overview.metrics.low_stock)}
+              {metric('Out of Stock Items', overview.metrics.out_of_stock)}
+              {metric('Expiring Items', overview.metrics.expiring_items ?? 0)}
+              {metric('Requiring Reorder', overview.metrics.requiring_reorder ?? 0)}
+            </div>
+          )}
+          <div className="toolbar inventory-toolbar inventory-stock-toolbar">
             <form className="search-form" onSubmit={(event) => event.preventDefault()}>
               <Search size={16} />
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search stock items" />
             </form>
+            <select value={stockFilter} onChange={(event) => setStockFilter(event.target.value)}>
+              <option value="all">All items</option>
+              <option value="ingredients">Ingredients</option>
+              <option value="sellable">Sellable stock</option>
+              <option value="operational">Operational supplies</option>
+              <option value="low">Low stock</option>
+              <option value="out">Out of stock</option>
+              <option value="expiring">Expiring soon</option>
+            </select>
+            <select value={stockCategory} onChange={(event) => setStockCategory(event.target.value)}>
+              <option value="">All categories</option>
+              {Array.from(new Set(stock.map((row) => String(row.category || '').trim()).filter(Boolean))).sort().map((category) =>
+                <option key={category} value={category}>{category}</option>,
+              )}
+            </select>
+            <select value={stockLocation} onChange={(event) => setStockLocation(event.target.value)}>
+              <option value="">All locations</option>
+              {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+            </select>
+            <button type="button" className="button button-primary" onClick={() => {
+              setStockItemDraft({
+                name: '', sku: '', category: '', description: '', item_type: 'stock',
+                unit: 'each', image_url: '', linked_menu_product: '', minimum: '0',
+                maximum: '0', reorder_quantity: '0', tracking_method: 'standard',
+              })
+              setFormError('')
+              setStockItemModal(true)
+            }}>
+              <Plus size={16} /> Add Stock Item
+            </button>
+            <button type="button" className="button button-outline" onClick={() => void exportStockManagement('xlsx')}>
+              <FileSpreadsheet size={15} /> Export
+            </button>
           </div>
           {loading ? <LoadingState label="Loading stock…" /> : visibleStock.length ? (
             <div className="table-shell">
@@ -775,7 +906,18 @@ export function ProductsInventoryPage({
                 <thead><tr><th>Item</th><th>SKU</th><th>Category</th><th>Quantity</th><th>Minimum</th><th>Avg. cost</th><th>Value</th><th>Status</th></tr></thead>
                 <tbody>
                   {visibleStock.map((row) => (
-                    <tr key={row.id}>
+                    <tr
+                      key={row.id}
+                      className="inventory-stock-clickable-row"
+                      tabIndex={0}
+                      onClick={() => void openStockDetails(row)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          void openStockDetails(row)
+                        }
+                      }}
+                    >
                       <td><strong>{row.name}</strong></td>
                       <td>{row.sku || '—'}</td>
                       <td>{row.category || '—'}</td>
@@ -1271,6 +1413,128 @@ export function ProductsInventoryPage({
             </>
           ) : null}
         </section>
+      )}
+
+      {stockItemModal && (
+        <Modal
+          title="Add stock item"
+          subtitle="Create one authoritative inventory item and link it to a menu product only when appropriate."
+          onClose={() => setStockItemModal(false)}
+        >
+          <form className="editor-form" onSubmit={submitStockItem}>
+            {formError && <div className="form-error" role="alert">{formError}</div>}
+            <FormField label="Item name">
+              <input required value={stockItemDraft.name} onChange={(event) => setStockItemDraft({ ...stockItemDraft, name: event.target.value })} />
+            </FormField>
+            <FormField label="SKU / item code">
+              <input value={stockItemDraft.sku} onChange={(event) => setStockItemDraft({ ...stockItemDraft, sku: event.target.value })} />
+            </FormField>
+            <FormField label="Category">
+              <input value={stockItemDraft.category} onChange={(event) => setStockItemDraft({ ...stockItemDraft, category: event.target.value })} />
+            </FormField>
+            <FormField label="Description">
+              <textarea rows={2} value={stockItemDraft.description} onChange={(event) => setStockItemDraft({ ...stockItemDraft, description: event.target.value })} />
+            </FormField>
+            <FormField label="Item type">
+              <select value={stockItemDraft.item_type} onChange={(event) => setStockItemDraft({ ...stockItemDraft, item_type: event.target.value })}>
+                <option value="stock">Inventory item</option>
+                <option value="service">Non-stock service</option>
+              </select>
+            </FormField>
+            <FormField label="Unit of measurement">
+              <select value={stockItemDraft.unit} onChange={(event) => setStockItemDraft({ ...stockItemDraft, unit: event.target.value })}>
+                {['each', 'piece', 'kg', 'g', 'L', 'ml', 'bottle', 'carton', 'packet', 'box', 'bag', 'crate', 'metre'].map((unit) =>
+                  <option key={unit} value={unit}>{unit}</option>,
+                )}
+              </select>
+            </FormField>
+            <FormField label="Image URL">
+              <input type="url" value={stockItemDraft.image_url} onChange={(event) => setStockItemDraft({ ...stockItemDraft, image_url: event.target.value })} />
+            </FormField>
+            <FormField label="Linked sellable menu product">
+              <select value={stockItemDraft.linked_menu_product} onChange={(event) => setStockItemDraft({ ...stockItemDraft, linked_menu_product: event.target.value })}>
+                <option value="">Not linked</option>
+                {menuProducts.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Minimum stock">
+              <input type="number" min="0" step="0.001" value={stockItemDraft.minimum} onChange={(event) => setStockItemDraft({ ...stockItemDraft, minimum: event.target.value })} />
+            </FormField>
+            <FormField label="Maximum stock">
+              <input type="number" min="0" step="0.001" value={stockItemDraft.maximum} onChange={(event) => setStockItemDraft({ ...stockItemDraft, maximum: event.target.value })} />
+            </FormField>
+            <FormField label="Reorder quantity">
+              <input type="number" min="0" step="0.001" value={stockItemDraft.reorder_quantity} onChange={(event) => setStockItemDraft({ ...stockItemDraft, reorder_quantity: event.target.value })} />
+            </FormField>
+            <FormField label="Tracking method">
+              <select value={stockItemDraft.tracking_method} onChange={(event) => setStockItemDraft({ ...stockItemDraft, tracking_method: event.target.value })}>
+                <option value="standard">Standard</option>
+                <option value="batch_expiry">Batch and expiry</option>
+                <option value="serialized">Serialized</option>
+              </select>
+            </FormField>
+            <FormActions onCancel={() => setStockItemModal(false)} saving={saving} submitLabel="Create stock item" />
+          </form>
+        </Modal>
+      )}
+
+      {selectedStockItem && (
+        <Modal
+          title={selectedStockItem.name}
+          subtitle={`${selectedStockItem.sku || 'No SKU'} · ${selectedStockItem.category || 'Uncategorised'}`}
+          onClose={() => setSelectedStockItem(null)}
+        >
+          {stockDetailLoading ? <LoadingState label="Loading stock item…" /> : (
+            <div className="inventory-stock-detail">
+              {selectedStockItem.image_url && <img src={selectedStockItem.image_url} alt={selectedStockItem.name} />}
+              <div className="inventory-movement-detail-grid">
+                <div><span>Available quantity</span><strong>{selectedStockItem.available_quantity ?? selectedStockItem.quantity} {selectedStockItem.unit}</strong></div>
+                <div><span>Reserved quantity</span><strong>{selectedStockItem.reserved_quantity ?? '0.000'}</strong></div>
+                <div><span>Minimum / Maximum</span><strong>{selectedStockItem.minimum} / {selectedStockItem.maximum}</strong></div>
+                <div><span>Reorder quantity</span><strong>{selectedStockItem.reorder_quantity}</strong></div>
+                <div><span>Average unit cost</span><strong>{formatUGX(Number(selectedStockItem.average_cost || 0))}</strong></div>
+                <div><span>Total valuation</span><strong>{formatUGX(Number(selectedStockItem.stock_value || 0))}</strong></div>
+                <div><span>Preferred supplier</span><strong>{selectedStockItem.preferred_supplier || '—'}</strong></div>
+                <div><span>Primary location</span><strong>{selectedStockItem.storage_location || '—'}</strong></div>
+                <div><span>Tracking method</span><strong>{selectedStockItem.tracking_method || 'standard'}</strong></div>
+                <div><span>Linked menu product</span><strong>{selectedStockItem.linked_menu_product_name || '—'}</strong></div>
+              </div>
+              {selectedStockItem.description && <p className="inventory-stock-description">{selectedStockItem.description}</p>}
+              <div className="inventory-movement-detail-actions">
+                <button type="button" className="button button-primary" onClick={() => {
+                  setSelectedStockItem(null)
+                  openMovement('in')
+                }}><ArrowDownToLine size={15} /> Stock In</button>
+                <button type="button" className="button button-outline" onClick={() => {
+                  setSelectedStockItem(null)
+                  openMovement('out')
+                }}><ArrowUpFromLine size={15} /> Stock Out</button>
+                <button type="button" className="button button-outline" onClick={() => {
+                  setSelectedStockItem(null)
+                  openMovement('adjustment')
+                }}><Scale size={15} /> Adjustment</button>
+                <button type="button" className="button button-outline" onClick={() => setActiveTab('movements')}>
+                  View Movement History
+                </button>
+              </div>
+              {selectedStockItem.batches?.length > 0 && (
+                <div className="table-shell">
+                  <table>
+                    <thead><tr><th>Batch</th><th>Location</th><th>Remaining</th><th>Expiry</th><th>Supplier</th></tr></thead>
+                    <tbody>
+                      {selectedStockItem.batches.map((batch: any) => (
+                        <tr key={batch.id}>
+                          <td>{batch.batch_number}</td><td>{batch.location}</td><td>{batch.quantity_remaining}</td>
+                          <td>{batch.expiry_date || '—'}</td><td>{batch.supplier || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </Modal>
       )}
 
       {(dialog === 'in' || dialog === 'out' || dialog === 'adjustment') && (

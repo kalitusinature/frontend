@@ -448,8 +448,58 @@ export const api = {
   inventoryStock(token: string) {
     return request<any[]>('/staff/purchasing/inventory/stock/', token)
   },
+  createInventoryStockItem(token: string, input: Record<string, unknown>) {
+    return request<any>('/staff/purchasing/inventory/stock/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  inventoryStockDetail(token: string, id: number) {
+    return request<any>(`/staff/purchasing/inventory/stock/${id}/`, token)
+  },
+  updateInventoryStockItem(token: string, id: number, input: Record<string, unknown>) {
+    return request<any>(`/staff/purchasing/inventory/stock/${id}/`, token, {
+      method: 'PATCH',
+      body: jsonBody(input),
+    })
+  },
+  async downloadInventoryStock(
+    token: string,
+    filters: Record<string, string | undefined>,
+    format: 'csv' | 'xlsx' | 'pdf',
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value)
+    })
+    params.set('export', format)
+    const response = await fetch(
+      `${API_BASE_URL}/staff/purchasing/inventory/stock/?${params}`,
+      { headers: new Headers({ Accept: '*/*', Authorization: `Token ${token}` }) },
+    )
+    if (!response.ok) throw new ApiError('Could not export stock management data.', response.status)
+    return response.blob()
+  },
   inventoryLocations(token: string) {
     return request<any[]>('/staff/purchasing/inventory/locations/', token)
+  },
+  inventoryUnitConversions(token: string) {
+    return request<any>('/staff/purchasing/inventory/unit-conversions/', token)
+  },
+  inventoryStockTaking(token: string) {
+    return request<any[]>('/staff/purchasing/inventory/stock-taking/', token)
+  },
+  createInventoryStockTaking(token: string, input: Record<string, unknown>) {
+    return request<any>('/staff/purchasing/inventory/stock-taking/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  inventoryStockTakingAction(token: string, id: number, action: 'submit' | 'approve' | 'cancel') {
+    return request<any>(`/staff/purchasing/inventory/stock-taking/${id}/${action}/`, token, {
+      method: 'POST',
+      body: jsonBody({}),
+    })
   },
   inventoryMovements(
     token: string,
