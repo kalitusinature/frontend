@@ -91,6 +91,19 @@
   font-size: 11px;
 }
 
+.purchases-overview-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #738178;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.purchases-overview-filter select {
+  min-width: 130px;
+}
+
 .purchases-metric-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -490,8 +503,18 @@
     width: 100%;
   }
 
-  .purchases-date-controls select {
+  .purchases-overview-filter {
+    flex: 1 1 100%;
+  }
+
+  .purchases-overview-filter select {
     flex: 1;
+    min-width: 0;
+  }
+
+  .purchases-date-controls > input {
+    flex: 1;
+    min-width: 0;
   }
 
   .purchases-overview-grid {

@@ -931,17 +931,20 @@ export function PurchasesPage({
                   <h2>Overview</h2>
                 </div>
                 <div className="purchases-date-controls">
-                  <select value={range} onChange={(event) => {
-                    setLoading(true)
-                    setError('')
-                    setRange(event.target.value)
-                  }} aria-label="Overview date range">
-                    <option value="today">Today</option>
-                    <option value="week">This week</option>
-                    <option value="month">This month</option>
-                    <option value="year">This year</option>
-                    <option value="custom">Custom range</option>
-                  </select>
+                  <label className="purchases-overview-filter">
+                    <span>Filter by date</span>
+                    <select value={range} onChange={(event) => {
+                      setLoading(true)
+                      setError('')
+                      setRange(event.target.value)
+                    }} aria-label="Overview date range">
+                      <option value="today">Today</option>
+                      <option value="week">This week</option>
+                      <option value="month">This month</option>
+                      <option value="year">This year</option>
+                      <option value="custom">Custom range</option>
+                    </select>
+                  </label>
                   {range === 'custom' && (
                     <>
                       <input type="date" value={customStart} onChange={(event) => {
