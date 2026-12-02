@@ -155,6 +155,9 @@
   .inventory-movement-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
+  .inventory-header-stack { gap: 10px; }
+  .inventory-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .inventory-actions .button { min-width: 0; justify-content: center; white-space: nowrap; }
   .inventory-stock-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .inventory-stock-table { min-width: 0; display: block; }
   .inventory-stock-table thead { display: none; }

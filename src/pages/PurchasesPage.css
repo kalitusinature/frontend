@@ -470,11 +470,14 @@
 
   .purchases-heading-actions {
     width: 100%;
+    flex-wrap: nowrap;
   }
 
   .purchases-heading-actions .button {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
     justify-content: center;
+    white-space: nowrap;
   }
 
   .purchases-toolbar,
