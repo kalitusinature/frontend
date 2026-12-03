@@ -1348,7 +1348,11 @@ export function PurchasesPage({
           <form className="editor-form" onSubmit={(event) => void saveItem(event)}>
             <div className="form-grid">
               <FormField label="Item name"><input required value={itemDraft.name} onChange={(event) => setItemDraft({ ...itemDraft, name: event.target.value })} /></FormField>
-              <FormField label="SKU"><input value={itemDraft.sku} onChange={(event) => setItemDraft({ ...itemDraft, sku: event.target.value })} /></FormField>
+              <div className="form-field auto-sku-note">
+                <span>SKU</span>
+                <strong>{editingItem ? itemDraft.sku || 'No SKU assigned' : 'Generated automatically'}</strong>
+                <small>{editingItem ? 'Existing SKU is managed automatically.' : 'A unique code will be assigned when saved.'}</small>
+              </div>
               <FormField label="Category"><input value={itemDraft.category} onChange={(event) => setItemDraft({ ...itemDraft, category: event.target.value })} /></FormField>
               <FormField label="Item type"><select value={itemDraft.item_type} onChange={(event) => setItemDraft({ ...itemDraft, item_type: event.target.value as 'stock' | 'service' })}><option value="stock">Inventory item</option><option value="service">Non-stock service</option></select></FormField>
               <FormField label="Unit of measure"><input required value={itemDraft.unit_of_measure} onChange={(event) => setItemDraft({ ...itemDraft, unit_of_measure: event.target.value })} placeholder="kg, litre, box…" /></FormField>

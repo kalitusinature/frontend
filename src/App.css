@@ -2115,6 +2115,38 @@
   font-size: 13px;
 }
 
+.auto-sku-note {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px dashed #dfe8e1;
+  border-radius: 6px;
+  color: #7a8981;
+  background: #f9fbf9;
+  font-size: 10px;
+}
+
+.auto-sku-note > span {
+  color: #718078;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.auto-sku-note > strong {
+  overflow: hidden;
+  color: #355840;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.auto-sku-note > small {
+  color: #849188;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
 .form-hint {
   margin: 0;
   color: #7a8981;

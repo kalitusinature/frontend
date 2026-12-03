@@ -1625,9 +1625,11 @@ export function ProductsInventoryPage({
             <FormField label="Item name">
               <input required value={stockItemDraft.name} onChange={(event) => setStockItemDraft({ ...stockItemDraft, name: event.target.value })} />
             </FormField>
-            <FormField label="SKU / item code">
-              <input value={stockItemDraft.sku} onChange={(event) => setStockItemDraft({ ...stockItemDraft, sku: event.target.value })} />
-            </FormField>
+            <div className="form-field auto-sku-note">
+              <span>SKU / item code</span>
+              <strong>Generated automatically</strong>
+              <small>A unique code will be assigned when saved.</small>
+            </div>
             <FormField label="Category">
               <input value={stockItemDraft.category} onChange={(event) => setStockItemDraft({ ...stockItemDraft, category: event.target.value })} />
             </FormField>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import {
   BookOpen,
   Copy,
@@ -104,6 +104,31 @@ const emptyDraft = (): RecipeDraft => ({
   auto_unavailable_when_insufficient: false,
   ingredients: [{ item: '', quantity: '', unit: '', wastage_percent: '0', notes: '' }],
 })
+
+function IngredientHistorySection({
+  eyebrow,
+  title,
+  count,
+  children,
+}: {
+  eyebrow: string
+  title: string
+  count: string
+  children: ReactNode
+}) {
+  return (
+    <section className="ingredient-history-section">
+      <div className="ingredient-history-section-heading">
+        <div>
+          <span className="eyebrow">{eyebrow}</span>
+          <h3>{title}</h3>
+        </div>
+        <span className="ingredient-history-count">{count}</span>
+      </div>
+      {children}
+    </section>
+  )
+}
 
 function recipeDraft(recipe: InventoryRecipe): RecipeDraft {
   return {
@@ -383,7 +408,6 @@ export function InventoryRecipesPanel({
     try {
       const saved = await api.createInventoryRecipeIngredient(token, {
         name: quickIngredient.name.trim(),
-        sku: quickIngredient.sku.trim() || null,
         category: quickIngredient.category.trim(),
         item_type: 'stock',
         unit_of_measure: quickIngredient.unit_of_measure.trim(),
@@ -421,7 +445,6 @@ export function InventoryRecipesPanel({
     try {
       const itemInput = new FormData()
       itemInput.append('name', quickIngredient.name.trim())
-      itemInput.append('sku', quickIngredient.sku.trim())
       itemInput.append('category', quickIngredient.category.trim())
       itemInput.append('item_type', 'stock')
       itemInput.append('unit_of_measure', quickIngredient.unit_of_measure.trim())
@@ -572,40 +595,99 @@ export function InventoryRecipesPanel({
             <>
               {dashboard && (
                 <div className="inventory-stat-grid recipe-stat-grid">
-                  <article className="inventory-stat-card"><span>Total Recipes</span><strong>{dashboard.total_recipes}</strong></article>
-                  <article className="inventory-stat-card"><span>Configured Recipes</span><strong>{dashboard.configured_recipes}</strong></article>
-                  <article className="inventory-stat-card"><span>Unconfigured Menu Products</span><strong>{dashboard.unconfigured_products}</strong></article>
-                  <article className="inventory-stat-card"><span>Total Ingredients</span><strong>{dashboard.total_ingredients}</strong></article>
-                  <article className="inventory-stat-card"><span>Recipes with Low Stock</span><strong>{dashboard.low_stock_recipes}</strong></article>
-                  <article className="inventory-stat-card"><span>Recipes with Updated Costs</span><strong>{dashboard.updated_costs}</strong></article>
+                  {[
+                    { label: 'Total Recipes', value: dashboard.total_recipes, note: 'Recipe records', tone: 'recipes' },
+                    { label: 'Configured Recipes', value: dashboard.configured_recipes, note: 'Linked to menu products', tone: 'configured' },
+                    { label: 'Unconfigured Menu Products', value: dashboard.unconfigured_products, note: 'Need recipe setup', tone: 'unconfigured' },
+                    { label: 'Total Ingredients', value: dashboard.total_ingredients, note: 'Tracked inventory items', tone: 'ingredients' },
+                    { label: 'Recipes with Low Stock', value: dashboard.low_stock_recipes, note: 'Need stock attention', tone: 'low-stock' },
+                    { label: 'Recipes with Updated Costs', value: dashboard.updated_costs, note: 'Updated costing records', tone: 'costs' },
+                  ].map((stat) => (
+                    <article className={`inventory-stat-card recipe-stat-card ${stat.tone}`} key={stat.label}>
+                      <div className="recipe-stat-card-heading">
+                        <span className="recipe-stat-indicator" />
+                        <span>{stat.label}</span>
+                      </div>
+                      <strong>{stat.value}</strong>
+                      <small>{stat.note}</small>
+                    </article>
+                  ))}
                 </div>
               )}
               <div className="recipe-overview-grid">
                 <section className="panel recipe-panel">
-                  <h3>Recently Updated Recipes</h3>
+                  <div className="recipe-overview-panel-heading">
+                    <div>
+                      <span className="eyebrow">RECIPE ACTIVITY</span>
+                      <h3>Recently Updated Recipes</h3>
+                    </div>
+                    <span className="recipe-overview-count">{dashboard?.recently_updated.length ?? 0}</span>
+                  </div>
                   {dashboard?.recently_updated.length ? (
                     <div className="recipe-overview-list">
                       {dashboard.recently_updated.map((recipe) => (
                         <button type="button" key={recipe.id} onClick={() => void openRecipeDetail(recipe)}>
-                          <span><strong>{recipe.name}</strong><small>{recipe.product} · Updated {new Date(recipe.updated_at).toLocaleDateString()}</small></span>
-                          <b>{formatUGX(Number(recipe.total_cost_ugx))}</b>
+                          <span className="recipe-overview-item-icon"><BookOpen size={16} /></span>
+                          <span className="recipe-overview-item-copy">
+                            <strong>{recipe.name}</strong>
+                            <small>{recipe.product} · Updated {new Date(recipe.updated_at).toLocaleDateString()}</small>
+                          </span>
+                          <span className="recipe-overview-item-cost">{formatUGX(Number(recipe.total_cost_ugx))}</span>
                         </button>
                       ))}
                     </div>
-                  ) : <EmptyState title="No recipes configured" description="Create a recipe and link it to an existing menu product." />}
+                  ) : (
+                    <div className="recipe-overview-empty">
+                      <span className="recipe-overview-empty-icon"><BookOpen size={20} /></span>
+                      <div>
+                        <strong>No recipes configured</strong>
+                        <p>Create a recipe and link it to an existing menu product.</p>
+                      </div>
+                      <button type="button" className="button button-outline" onClick={openNewRecipe}>
+                        <Plus size={14} /> Create recipe
+                      </button>
+                    </div>
+                  )}
                 </section>
                 <section className="panel recipe-panel">
-                  <h3>Ingredients Requiring Replenishment</h3>
+                  <div className="recipe-overview-panel-heading">
+                    <div>
+                      <span className="eyebrow">STOCK ALERTS</span>
+                      <h3>Ingredients Requiring Replenishment</h3>
+                    </div>
+                    <span className="recipe-overview-count alert">
+                      {dashboard?.replenishment_items.length ?? 0}
+                    </span>
+                  </div>
                   {dashboard?.replenishment_items.length ? (
-                    <div className="recipe-overview-list">
+                    <div className="recipe-overview-list recipe-replenishment-list">
                       {dashboard.replenishment_items.map((item) => (
                         <button type="button" key={item.id} onClick={() => setSection('ingredients')}>
-                          <span><strong>{item.name}</strong><small>{item.sku || item.category}</small></span>
-                          <b>{item.quantity} / {item.minimum} {item.unit}</b>
+                          <span className="recipe-replenishment-icon"><UtensilsCrossed size={15} /></span>
+                          <span className="recipe-replenishment-copy">
+                            <strong>{item.name}</strong>
+                            <small>{item.sku ? `SKU ${item.sku}` : item.category || 'Inventory ingredient'}</small>
+                            <span className="recipe-replenishment-progress" aria-hidden="true">
+                              <span style={{
+                                width: `${Number(item.minimum) > 0
+                                  ? Math.min(100, Math.max(0, (Number(item.quantity) / Number(item.minimum)) * 100))
+                                  : 0}%`,
+                              }} />
+                            </span>
+                          </span>
+                          <span className="recipe-replenishment-quantity">
+                            <strong>{item.quantity}</strong>
+                            <small>of {item.minimum} {item.unit}</small>
+                          </span>
                         </button>
                       ))}
                     </div>
-                  ) : <EmptyState title="No replenishment alerts" description="Ingredients below their actual reorder levels appear here." />}
+                  ) : (
+                    <div className="recipe-replenishment-empty">
+                      <span className="recipe-replenishment-empty-icon"><UtensilsCrossed size={17} /></span>
+                      <span><strong>No replenishment alerts</strong><small>Ingredients below their reorder levels will appear here.</small></span>
+                    </div>
+                  )}
                 </section>
               </div>
             </>
@@ -613,12 +695,19 @@ export function InventoryRecipesPanel({
 
           {(section === 'recipes' || section === 'costing') && (
             <>
-              <div className="recipe-toolbar panel">
+              <div className="panel recipe-library-toolbar">
+                <div className="recipe-library-toolbar-heading">
+                  <div>
+                    <span className="eyebrow">PRODUCTION CATALOG</span>
+                    <h3>Recipe library</h3>
+                    <p>Recipes, serving costs and ingredient availability.</p>
+                  </div>
+                  <span className="recipe-library-count"><strong>{filteredRecipes.length}</strong> {filteredRecipes.length === 1 ? 'recipe' : 'recipes'}</span>
+                </div>
                 <label className="recipe-search">
                   <Search size={16} />
-                  <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search recipe, menu product or code" />
+                  <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by recipe, menu product or code" />
                 </label>
-                <span>{filteredRecipes.length} recipes</span>
               </div>
               {filteredRecipes.length ? (
                 <div className="recipe-card-grid">
@@ -642,17 +731,21 @@ export function InventoryRecipesPanel({
                             ? <img src={recipe.product_image} alt="" />
                             : <span className="category-icon"><UtensilsCrossed size={18} /></span>}
                           <div>
+                            <span className="recipe-card-product-label">MENU PRODUCT</span>
                             <h3>{recipe.name}</h3>
                             <p>{recipe.code || recipe.product} · {recipe.preparation_time_minutes} min</p>
                           </div>
                         </div>
                         <div className="recipe-cost-summary">
-                          <div><span>Cost / serving</span><b>{formatUGX(Number(recipe.total_cost_ugx))}</b></div>
+                          <div className="recipe-cost-primary"><span>Cost / serving</span><b>{formatUGX(Number(recipe.total_cost_ugx))}</b></div>
                           <div><span>Selling price</span><b>{formatUGX(Number(recipe.selling_price))}</b></div>
                           <div><span>Gross margin</span><b>{recipe.gross_margin_percent}%</b></div>
                         </div>
                         <div className="recipe-scale-control">
-                          <label htmlFor={`scale-${recipe.id}`}>Preview servings</label>
+                          <label htmlFor={`scale-${recipe.id}`}>
+                            <strong>Batch preview</strong>
+                            <small>Scale ingredient amounts</small>
+                          </label>
                           <input
                             id={`scale-${recipe.id}`}
                             type="number"
@@ -662,24 +755,43 @@ export function InventoryRecipesPanel({
                             onChange={(event) => setScaledServings((current) => ({ ...current, [recipe.id]: event.target.value }))}
                           />
                         </div>
-                        <div className="recipe-ingredient-preview">
-                          {recipe.ingredients.map((ingredient) => {
-                            const quantity = Number(ingredient.quantity) / Number(recipe.serving_size || 1) * scale
-                            return (
-                              <div key={ingredient.item_id}>
-                                <span>{ingredient.item}</span>
-                                <b>{Number.isFinite(quantity) ? quantity.toLocaleString(undefined, { maximumFractionDigits: 3 }) : '—'} {ingredient.unit}</b>
-                              </div>
-                            )
-                          })}
+                        <div className="recipe-card-ingredient-section">
+                          <div className="recipe-card-section-heading">
+                            <strong>Ingredients for batch</strong>
+                            <span>{recipe.ingredients.length} {recipe.ingredients.length === 1 ? 'item' : 'items'}</span>
+                          </div>
+                          {recipe.ingredients.length ? (
+                            <div className="recipe-ingredient-preview">
+                              {recipe.ingredients.map((ingredient) => {
+                                const quantity = Number(ingredient.quantity) / Number(recipe.serving_size || 1) * scale
+                                return (
+                                  <div key={ingredient.item_id}>
+                                    <span>{ingredient.item}</span>
+                                    <b>{Number.isFinite(quantity) ? quantity.toLocaleString(undefined, { maximumFractionDigits: 3 }) : '—'} {ingredient.unit}</b>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          ) : (
+                            <p className="recipe-card-no-ingredients">No ingredients have been added to this recipe.</p>
+                          )}
                         </div>
-                        <p className="recipe-updated">Last updated {new Date(recipe.updated_at).toLocaleDateString()}</p>
+                        <div className="recipe-card-footer">
+                          <span>Last updated {new Date(recipe.updated_at).toLocaleDateString()}</span>
+                        </div>
                       </article>
                     )
                   })}
                 </div>
               ) : (
-                <div className="panel"><EmptyState title="No recipes configured" description="Connect menu products to inventory ingredients to begin." /></div>
+                <div className="panel recipe-library-empty">
+                  <span className="recipe-library-empty-icon"><BookOpen size={22} /></span>
+                  <div>
+                    <h3>{search ? 'No matching recipes' : 'No recipes configured'}</h3>
+                    <p>{search ? 'Try another recipe, product or code.' : 'Create a recipe and link it to an existing menu product.'}</p>
+                  </div>
+                  {!search && <button type="button" className="button button-primary" onClick={openNewRecipe}><Plus size={15} /> Add Recipe</button>}
+                </div>
               )}
             </>
           )}
@@ -709,28 +821,68 @@ export function InventoryRecipesPanel({
               </div>
               {filteredIngredients.length ? (
                 <div className="panel recipe-table-panel">
-                  <div className="table-shell">
-                    <table>
-                      <thead><tr><th>Ingredient</th><th>SKU</th><th>Category</th><th>Current Quantity</th><th>Unit</th><th>Unit Cost</th><th>Stock Value</th><th>Minimum</th><th>Supplier</th><th>Status</th><th>Recipes</th></tr></thead>
+                  <div className="recipe-ingredient-table-heading">
+                    <div>
+                      <span className="eyebrow">STOCK OVERVIEW</span>
+                      <h3>Ingredient inventory</h3>
+                      <p>Balances, costs and recipe usage at a glance.</p>
+                    </div>
+                    <span className="recipe-ingredient-count">
+                      {filteredIngredients.length} {filteredIngredients.length === 1 ? 'ingredient' : 'ingredients'}
+                    </span>
+                  </div>
+                  <div className="table-shell recipe-ingredient-table-shell">
+                    <table className="recipe-ingredient-table">
+                      <thead>
+                        <tr>
+                          <th>Ingredient</th>
+                          <th>On hand</th>
+                          <th>Unit cost</th>
+                          <th>Stock value</th>
+                          <th>Supplier</th>
+                          <th>Recipes</th>
+                          <th>Availability</th>
+                        </tr>
+                      </thead>
                       <tbody>
                         {filteredIngredients.map((ingredient) => (
                           <tr key={ingredient.id} className="recipe-clickable-row" onClick={() => void openIngredientUsage(ingredient)}>
-                            <td><span className="recipe-ingredient-name">
-                              {ingredient.image_url
-                                ? <img src={ingredient.image_url} alt="" />
-                                : <span className="recipe-ingredient-image-fallback"><UtensilsCrossed size={14} /></span>}
-                              <strong>{ingredient.name}</strong>
-                            </span></td>
-                            <td>{ingredient.sku || '—'}</td>
-                            <td>{ingredient.category || '—'}</td>
-                            <td>{ingredient.quantity}</td>
-                            <td>{ingredient.unit}</td>
-                            <td>{formatUGX(Number(ingredient.unit_cost))}</td>
-                            <td>{formatUGX(Number(ingredient.stock_value))}</td>
-                            <td>{ingredient.minimum}</td>
-                            <td>{ingredient.supplier || '—'}</td>
-                            <td><span className={`recipe-availability ${ingredient.status}`}>{ingredient.status === 'in' ? 'In stock' : ingredient.status === 'low' ? 'Low stock' : 'Out of stock'}</span></td>
-                            <td>{ingredient.used_in.length}</td>
+                            <td data-label="Ingredient" className="recipe-ingredient-identity">
+                              <span className="recipe-ingredient-name">
+                                {ingredient.image_url
+                                  ? <img src={ingredient.image_url} alt="" />
+                                  : <span className="recipe-ingredient-image-fallback"><UtensilsCrossed size={15} /></span>}
+                              </span>
+                              <span className="recipe-ingredient-description">
+                                <strong>{ingredient.name}</strong>
+                                <span className="recipe-ingredient-metadata">
+                                  <span>{ingredient.sku ? `SKU ${ingredient.sku}` : 'SKU not set'}</span>
+                                  <span className="recipe-ingredient-category">{ingredient.category || 'Uncategorised'}</span>
+                                </span>
+                              </span>
+                            </td>
+                            <td data-label="On hand" className="recipe-ingredient-on-hand">
+                              <strong>{ingredient.quantity} <small>{ingredient.unit}</small></strong>
+                              <span>Minimum {ingredient.minimum} {ingredient.unit}</span>
+                            </td>
+                            <td data-label="Unit cost">
+                              <strong className="recipe-ingredient-money">{formatUGX(Number(ingredient.unit_cost))}</strong>
+                            </td>
+                            <td data-label="Stock value">
+                              <strong className="recipe-ingredient-money recipe-ingredient-stock-value">{formatUGX(Number(ingredient.stock_value))}</strong>
+                            </td>
+                            <td data-label="Supplier" className="recipe-ingredient-supplier">{ingredient.supplier || 'No supplier linked'}</td>
+                            <td data-label="Recipes">
+                              <span className="recipe-ingredient-recipe-count">
+                                <strong>{ingredient.used_in.length}</strong>
+                                <span>{ingredient.used_in.length === 1 ? 'recipe' : 'recipes'}</span>
+                              </span>
+                            </td>
+                            <td data-label="Availability">
+                              <span className={`recipe-availability ${ingredient.status}`}>
+                                {ingredient.status === 'in' ? 'In stock' : ingredient.status === 'low' ? 'Low stock' : 'Out of stock'}
+                              </span>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -746,6 +898,21 @@ export function InventoryRecipesPanel({
           {section === 'usage' && (
             <>
               <div className="recipe-report-filters panel">
+                <div className="recipe-report-filter-heading">
+                  <div>
+                    <span className="eyebrow">REPORT BUILDER</span>
+                    <strong>Choose a report and refine the results</strong>
+                    <small>Filters are applied to ledger-backed recipe and order records.</small>
+                  </div>
+                  <div className="recipe-report-actions">
+                    <button type="button" className="button button-outline" disabled={Boolean(exporting)} onClick={() => void exportReport('pdf')}>
+                      <Download size={15} /> {exporting === 'pdf' ? 'Preparing…' : 'Export PDF'}
+                    </button>
+                    <button type="button" className="button button-primary" disabled={Boolean(exporting)} onClick={() => void exportReport('xlsx')}>
+                      <FileSpreadsheet size={15} /> {exporting === 'xlsx' ? 'Preparing…' : 'Export Excel'}
+                    </button>
+                  </div>
+                </div>
                 <FormField label="Report">
                   <select value={reportType} onChange={(event) => setReportType(event.target.value)}>
                     {reportOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
@@ -780,24 +947,22 @@ export function InventoryRecipesPanel({
                       .map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                   </select>
                 </FormField>
-                <div className="recipe-report-actions">
-                  <button type="button" className="button button-outline" disabled={Boolean(exporting)} onClick={() => void exportReport('pdf')}>
-                    <Download size={15} /> {exporting === 'pdf' ? 'Preparing…' : 'PDF'}
-                  </button>
-                  <button type="button" className="button button-outline" disabled={Boolean(exporting)} onClick={() => void exportReport('xlsx')}>
-                    <FileSpreadsheet size={15} /> {exporting === 'xlsx' ? 'Preparing…' : 'Excel'}
-                  </button>
-                </div>
               </div>
               {reportError && <ErrorState message={reportError} />}
               <section className="panel recipe-table-panel">
                 <div className="recipe-report-heading">
-                  <div><span className="eyebrow">LEDGER-BASED REPORT</span><h3>{reportOptions.find((option) => option.id === reportType)?.label}</h3></div>
-                  <span>{reportData?.summary.rows ?? 0} rows</span>
+                  <div>
+                    <span className="eyebrow">LEDGER-BASED REPORT</span>
+                    <h3>{reportOptions.find((option) => option.id === reportType)?.label}</h3>
+                    {reportData && <p>{reportData.start} – {reportData.end}</p>}
+                  </div>
+                  <span className="recipe-report-row-count">
+                    <strong>{reportData?.summary.rows ?? 0}</strong> {reportData?.summary.rows === 1 ? 'record' : 'records'}
+                  </span>
                 </div>
                 {reportLoading ? <LoadingState label="Loading recipe report…" /> : reportRows.length ? (
-                  <div className="table-shell">
-                    <table>
+                  <div className="table-shell recipe-report-table-shell">
+                    <table className="recipe-report-table">
                       <thead><tr>{reportData?.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead>
                       <tbody>
                         {reportRows.map((row, index) => (
@@ -928,7 +1093,11 @@ export function InventoryRecipesPanel({
                     <h4>New inventory ingredient</h4>
                     <div className="recipe-form-grid">
                       <FormField label="Name"><input value={quickIngredient.name} onChange={(event) => setQuickIngredient((current) => ({ ...current, name: event.target.value }))} /></FormField>
-                      <FormField label="SKU"><input value={quickIngredient.sku} onChange={(event) => setQuickIngredient((current) => ({ ...current, sku: event.target.value }))} /></FormField>
+                      <div className="auto-sku-note">
+                        <span>SKU</span>
+                        <strong>Generated automatically</strong>
+                        <small>A unique code will be assigned when saved.</small>
+                      </div>
                       <FormField label="Category"><input value={quickIngredient.category} onChange={(event) => setQuickIngredient((current) => ({ ...current, category: event.target.value }))} /></FormField>
                       <FormField label="Stock measurement unit"><input value={quickIngredient.unit_of_measure} onChange={(event) => setQuickIngredient((current) => ({ ...current, unit_of_measure: event.target.value }))} /></FormField>
                       <FormField label="Minimum stock"><input type="number" min="0" step="0.001" value={quickIngredient.reorder_level} onChange={(event) => setQuickIngredient((current) => ({ ...current, reorder_level: event.target.value }))} /></FormField>
@@ -1037,8 +1206,8 @@ export function InventoryRecipesPanel({
       {selectedIngredient && (
         <Modal title={selectedIngredient.name} subtitle={`${selectedIngredient.sku || 'Inventory ingredient'} · ${selectedIngredient.quantity} ${selectedIngredient.unit} on hand`} onClose={() => { setSelectedIngredient(null); setIngredientUsage(null) }} className="recipe-detail-modal">
           {usageLoading ? <LoadingState label="Loading ingredient usage and purchase history…" /> : ingredientUsage ? (
-            <div className="recipe-detail-body">
-              <div className="recipe-detail-actions">
+            <div className="recipe-detail-body ingredient-detail-body">
+              <div className="recipe-detail-actions ingredient-detail-actions">
                 <button
                   type="button"
                   className="button button-primary recipe-restock-button"
@@ -1068,50 +1237,124 @@ export function InventoryRecipesPanel({
                   setShowStandaloneIngredient(true)
                 }}>Edit Ingredient Details</button>
               </div>
-              <div className="recipe-review-grid">
-                <div><span>Total consumed</span><b>{ingredientUsage.total_quantity} {selectedIngredient.unit}</b></div>
-                <div><span>Consumption cost</span><b>{formatUGX(Number(ingredientUsage.total_cost))}</b></div>
-                <div><span>Unit cost</span><b>{formatUGX(Number(selectedIngredient.unit_cost))}</b></div>
-                <div><span>Stock value</span><b>{formatUGX(Number(selectedIngredient.stock_value))}</b></div>
+              <div className="ingredient-detail-context">
+                <div className="ingredient-detail-image">
+                  {selectedIngredient.image_url
+                    ? <img src={selectedIngredient.image_url} alt={selectedIngredient.name} />
+                    : <UtensilsCrossed size={20} />}
+                </div>
+                <div className="ingredient-detail-context-copy">
+                  <span>{selectedIngredient.category || 'Uncategorised ingredient'}</span>
+                  <strong>{selectedIngredient.sku || 'No SKU assigned'}</strong>
+                  <small>Reorder point: {selectedIngredient.minimum} {selectedIngredient.unit}</small>
+                </div>
+                <span className={`recipe-availability ${selectedIngredient.status}`}>
+                  {selectedIngredient.status === 'in' ? 'In stock' : selectedIngredient.status === 'low' ? 'Low stock' : 'Out of stock'}
+                </span>
               </div>
-              <h3>Recipes using this ingredient</h3>
-              {ingredientUsage.recipes.map((recipe: any) => <p key={recipe.id}>{recipe.name} · {recipe.quantity} {recipe.unit}</p>)}
-              <h3>Consumption by menu product</h3>
-              <div className="table-shell"><table><thead><tr><th>Product</th><th>Net Quantity</th><th>Cost</th><th>Order movements</th></tr></thead>
-                <tbody>{ingredientUsage.consumption_by_product.map((row: any) => <tr key={row.product_id}>
-                  <td>{row.product}</td><td>{row.quantity} {selectedIngredient.unit}</td>
-                  <td>{formatUGX(Number(row.cost))}</td><td>{row.transactions}</td>
-                </tr>)}</tbody>
-              </table></div>
-              <h3>Consumption by date</h3>
-              <div className="table-shell"><table><thead><tr><th>Date</th><th>Quantity</th><th>Cost</th></tr></thead>
-                <tbody>{ingredientUsage.consumption_by_date.map((row: any) => <tr key={row.date}>
-                  <td>{row.date}</td><td>{row.quantity} {selectedIngredient.unit}</td><td>{formatUGX(Number(row.cost))}</td>
-                </tr>)}</tbody>
-              </table></div>
-              <h3>Consumption by order</h3>
-              <div className="table-shell"><table><thead><tr><th>Date</th><th>Menu product</th><th>Order</th><th>Type</th><th>Quantity</th><th>Cost</th></tr></thead>
-                <tbody>{ingredientUsage.movements.map((movement: any) => <tr key={movement.movement}>
-                  <td>{new Date(movement.date).toLocaleString()}</td><td>{movement.product}</td><td>{movement.order_id}</td>
-                  <td>{movement.movement_type}</td><td>{movement.quantity} {movement.unit}</td><td>{formatUGX(Number(movement.total_cost))}</td>
-                </tr>)}</tbody>
-              </table></div>
-              <h3>Purchase history</h3>
-              <div className="table-shell"><table><thead><tr><th>Date</th><th>Supplier</th><th>Receipt</th><th>Quantity</th><th>Unit Cost</th><th>Total</th></tr></thead>
-                <tbody>{ingredientUsage.purchase_history.map((movement: any) => <tr key={movement.movement}>
-                  <td>{new Date(movement.date).toLocaleDateString()}</td><td>{movement.supplier || '—'}</td>
-                  <td>{movement.transaction || movement.movement}</td><td>{movement.quantity} {selectedIngredient.unit}</td>
-                  <td>{formatUGX(Number(movement.unit_cost))}</td><td>{formatUGX(Number(movement.total_cost))}</td>
-                </tr>)}</tbody>
-              </table></div>
-              <h3>Movement history</h3>
-              <div className="table-shell"><table><thead><tr><th>Date</th><th>Reference</th><th>Type</th><th>In</th><th>Out</th><th>Reason</th></tr></thead>
-                <tbody>{ingredientUsage.movement_history.map((movement: any) => <tr key={movement.movement}>
-                  <td>{new Date(movement.date).toLocaleDateString()}</td><td>{movement.movement}</td>
-                  <td>{movement.movement_type}</td><td>{movement.quantity_in}</td>
-                  <td>{movement.quantity_out}</td><td>{movement.reason || '—'}</td>
-                </tr>)}</tbody>
-              </table></div>
+              <div className="ingredient-detail-metrics">
+                <div><span>Total consumed</span><strong>{ingredientUsage.total_quantity} <small>{selectedIngredient.unit}</small></strong></div>
+                <div><span>Consumption cost</span><strong>{formatUGX(Number(ingredientUsage.total_cost))}</strong></div>
+                <div><span>Unit cost</span><strong>{formatUGX(Number(selectedIngredient.unit_cost))}</strong></div>
+                <div><span>Stock value</span><strong>{formatUGX(Number(selectedIngredient.stock_value))}</strong></div>
+              </div>
+              <IngredientHistorySection
+                eyebrow="RECIPE LINKS"
+                title="Recipes using this ingredient"
+                count={`${ingredientUsage.recipes.length} ${ingredientUsage.recipes.length === 1 ? 'recipe' : 'recipes'}`}
+              >
+                {ingredientUsage.recipes.length ? (
+                  <div className="ingredient-recipe-list">
+                    {ingredientUsage.recipes.map((recipe: any) => (
+                      <div key={recipe.id}>
+                        <span className="ingredient-recipe-icon"><BookOpen size={15} /></span>
+                        <strong>{recipe.name}</strong>
+                        <span>{recipe.quantity} {recipe.unit}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="ingredient-detail-empty">This ingredient is not currently linked to a recipe.</div>
+                )}
+              </IngredientHistorySection>
+              <IngredientHistorySection
+                eyebrow="CONSUMPTION"
+                title="By menu product"
+                count={`${ingredientUsage.consumption_by_product.length} ${ingredientUsage.consumption_by_product.length === 1 ? 'product' : 'products'}`}
+              >
+                {ingredientUsage.consumption_by_product.length ? (
+                  <div className="table-shell ingredient-history-table-shell"><table className="ingredient-history-table">
+                    <thead><tr><th>Product</th><th>Net quantity</th><th>Cost</th><th>Order movements</th></tr></thead>
+                    <tbody>{ingredientUsage.consumption_by_product.map((row: any) => <tr key={row.product_id}>
+                      <td>{row.product}</td><td>{row.quantity} {selectedIngredient.unit}</td>
+                      <td>{formatUGX(Number(row.cost))}</td><td>{row.transactions}</td>
+                    </tr>)}</tbody>
+                  </table></div>
+                ) : <div className="ingredient-detail-empty">No order consumption by menu product has been recorded.</div>}
+              </IngredientHistorySection>
+              <IngredientHistorySection
+                eyebrow="CONSUMPTION"
+                title="By date"
+                count={`${ingredientUsage.consumption_by_date.length} ${ingredientUsage.consumption_by_date.length === 1 ? 'day' : 'days'}`}
+              >
+                {ingredientUsage.consumption_by_date.length ? (
+                  <div className="table-shell ingredient-history-table-shell"><table className="ingredient-history-table">
+                    <thead><tr><th>Date</th><th>Quantity</th><th>Cost</th></tr></thead>
+                    <tbody>{ingredientUsage.consumption_by_date.map((row: any) => <tr key={row.date}>
+                      <td>{row.date}</td><td>{row.quantity} {selectedIngredient.unit}</td><td>{formatUGX(Number(row.cost))}</td>
+                    </tr>)}</tbody>
+                  </table></div>
+                ) : <div className="ingredient-detail-empty">No consumption has been recorded by date.</div>}
+              </IngredientHistorySection>
+              <IngredientHistorySection
+                eyebrow="ORDER ACTIVITY"
+                title="Consumption by order"
+                count={`${ingredientUsage.movements.length} ${ingredientUsage.movements.length === 1 ? 'order' : 'orders'}`}
+              >
+                {ingredientUsage.movements.length ? (
+                  <div className="table-shell ingredient-history-table-shell"><table className="ingredient-history-table">
+                    <thead><tr><th>Date</th><th>Menu product</th><th>Order</th><th>Type</th><th>Quantity</th><th>Cost</th></tr></thead>
+                    <tbody>{ingredientUsage.movements.map((movement: any) => <tr key={movement.movement}>
+                      <td>{new Date(movement.date).toLocaleString()}</td><td>{movement.product || '—'}</td><td>{movement.order_id || '—'}</td>
+                      <td><span className="ingredient-movement-type">{String(movement.movement_type || 'movement').replace(/_/g, ' ')}</span></td>
+                      <td>{movement.quantity} {movement.unit}</td><td>{formatUGX(Number(movement.total_cost))}</td>
+                    </tr>)}</tbody>
+                  </table></div>
+                ) : <div className="ingredient-detail-empty">No order-linked consumption has been recorded.</div>}
+              </IngredientHistorySection>
+              <IngredientHistorySection
+                eyebrow="PURCHASING"
+                title="Purchase history"
+                count={`${ingredientUsage.purchase_history.length} ${ingredientUsage.purchase_history.length === 1 ? 'receipt' : 'receipts'}`}
+              >
+                {ingredientUsage.purchase_history.length ? (
+                  <div className="table-shell ingredient-history-table-shell"><table className="ingredient-history-table">
+                    <thead><tr><th>Date</th><th>Supplier</th><th>Receipt</th><th>Quantity</th><th>Unit cost</th><th>Total</th></tr></thead>
+                    <tbody>{ingredientUsage.purchase_history.map((movement: any) => <tr key={movement.movement}>
+                      <td>{new Date(movement.date).toLocaleDateString()}</td><td>{movement.supplier || '—'}</td>
+                      <td>{movement.transaction || movement.movement}</td><td>{movement.quantity} {selectedIngredient.unit}</td>
+                      <td>{formatUGX(Number(movement.unit_cost))}</td><td>{formatUGX(Number(movement.total_cost))}</td>
+                    </tr>)}</tbody>
+                  </table></div>
+                ) : <div className="ingredient-detail-empty">No purchase receipts have been recorded for this ingredient.</div>}
+              </IngredientHistorySection>
+              <IngredientHistorySection
+                eyebrow="INVENTORY LEDGER"
+                title="Movement history"
+                count={`${ingredientUsage.movement_history.length} ${ingredientUsage.movement_history.length === 1 ? 'movement' : 'movements'}`}
+              >
+                {ingredientUsage.movement_history.length ? (
+                  <div className="table-shell ingredient-history-table-shell"><table className="ingredient-history-table">
+                    <thead><tr><th>Date</th><th>Reference</th><th>Type</th><th>In</th><th>Out</th><th>Reason</th></tr></thead>
+                    <tbody>{ingredientUsage.movement_history.map((movement: any) => <tr key={movement.movement}>
+                      <td>{new Date(movement.date).toLocaleDateString()}</td><td>{movement.movement}</td>
+                      <td><span className="ingredient-movement-type">{String(movement.movement_type || 'movement').replace(/_/g, ' ')}</span></td>
+                      <td>{movement.quantity_in} {selectedIngredient.unit}</td>
+                      <td>{movement.quantity_out} {selectedIngredient.unit}</td><td>{movement.reason || '—'}</td>
+                    </tr>)}</tbody>
+                  </table></div>
+                ) : <div className="ingredient-detail-empty">No stock movements have been posted for this ingredient.</div>}
+              </IngredientHistorySection>
             </div>
           ) : <EmptyState title="No usage history" description="Recipe consumption and purchase records appear as they are posted." />}
         </Modal>
@@ -1125,7 +1368,11 @@ export function InventoryRecipesPanel({
         >
           <div className="recipe-form-grid">
             <FormField label="Name (required)"><input value={quickIngredient.name} onChange={(event) => setQuickIngredient((current) => ({ ...current, name: event.target.value }))} required /></FormField>
-            <FormField label="SKU"><input value={quickIngredient.sku} onChange={(event) => setQuickIngredient((current) => ({ ...current, sku: event.target.value }))} /></FormField>
+            <div className="auto-sku-note">
+              <span>SKU</span>
+              <strong>{editingIngredientId ? quickIngredient.sku || 'No SKU assigned' : 'Generated automatically'}</strong>
+              <small>{editingIngredientId ? 'Existing SKU is managed automatically.' : 'A unique code will be assigned when saved.'}</small>
+            </div>
             <FormField label="Category"><input value={quickIngredient.category} onChange={(event) => setQuickIngredient((current) => ({ ...current, category: event.target.value }))} /></FormField>
             <FormField label="Unit (required)"><input value={quickIngredient.unit_of_measure} onChange={(event) => setQuickIngredient((current) => ({ ...current, unit_of_measure: event.target.value }))} required /></FormField>
             <FormField label="Minimum stock"><input type="number" min="0" step="0.001" value={quickIngredient.reorder_level} onChange={(event) => setQuickIngredient((current) => ({ ...current, reorder_level: event.target.value }))} /></FormField>
