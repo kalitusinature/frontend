@@ -115,6 +115,13 @@
 .inventory-report-clickable-row:focus-visible { outline: 2px solid #5b9272; outline-offset: -2px; }
 .inventory-report-detail-table { max-height: 65vh; }
 .inventory-movement-centre { display: grid; gap: 14px; min-width: 0; }
+.inventory-location-customizer { display: grid; justify-items: start; gap: 9px; margin-top: -4px; }
+.inventory-location-custom-form { display: grid; gap: 12px; width: 100%; padding: 12px; border: 1px solid #e4e9e6; border-radius: 3px; background: #f9fbf9; }
+.inventory-location-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.inventory-location-suggestions > span { flex-basis: 100%; color: #718078; font-size: 11px; font-weight: 700; }
+.inventory-location-suggestions .button { min-height: 32px; }
+.inventory-location-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.inventory-location-custom-form .form-error { margin: 0; }
 .inventory-movement-summary { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .inventory-movement-filters { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 12px; align-items: end; padding: 16px; }
 .inventory-movement-filters .form-field { min-width: 0; }
@@ -200,6 +207,7 @@
   .inventory-report-section-heading { align-items: flex-start; flex-direction: column; }
   .inventory-chart-row { grid-template-columns: minmax(75px, 1fr) minmax(60px, 2fr) minmax(45px, auto); gap: 6px; }
   .inventory-movement-summary, .inventory-movement-filters, .inventory-movement-detail-grid { grid-template-columns: 1fr; }
+  .inventory-location-fields { grid-template-columns: 1fr; }
   .inventory-movement-filter-actions { align-items: stretch; }
   .inventory-movement-filter-actions .button { flex: 1 1 auto; justify-content: center; }
   .inventory-movement-pagination { justify-content: space-between; }
@@ -262,23 +270,39 @@
 .recipe-ingredient-name { display: inline-flex; align-items: center; gap: 8px; min-width: 150px; }
 .recipe-ingredient-name img, .recipe-ingredient-image-fallback { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 7px; object-fit: cover; }
 .recipe-ingredient-image-fallback { display: inline-flex; align-items: center; justify-content: center; color: #63816c; background: #edf4ee; }
-.recipe-detail-actions { display: flex; justify-content: flex-end; }
+.recipe-detail-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .recipe-report-filters { display: grid; grid-template-columns: repeat(4, minmax(130px, 1fr)); gap: 12px; align-items: end; padding: 16px; }
 .recipe-report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .recipe-report-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .recipe-report-heading h3 { margin: 5px 0 0; }
 .recipe-report-heading > span { color: #839089; font-size: 11px; }
-.recipe-edit-modal, .recipe-detail-modal { width: min(900px, calc(100vw - 28px)); max-height: min(88vh, 900px); overflow: auto; }
+.recipe-edit-modal { width: min(1100px, calc(100vw - 48px)); max-height: min(88vh, 900px); overflow: auto; }
+.recipe-detail-modal { width: min(900px, calc(100vw - 28px)); max-height: min(88vh, 900px); overflow: auto; }
 .recipe-edit-form, .recipe-detail-body { display: grid; gap: 15px; }
 .recipe-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .recipe-form-grid .form-field { min-width: 0; }
+.recipe-image-field { grid-column: 1 / -1; }
+.recipe-image-upload { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 11px; border: 1px solid #e4ebe6; border-radius: 10px; background: #fafcfb; }
+.recipe-image-preview { display: grid; width: 76px; height: 68px; flex: 0 0 auto; place-items: center; overflow: hidden; border: 1px dashed #d7e1da; border-radius: 8px; background: #fff; color: #829188; }
+.recipe-image-preview img { width: 100%; height: 100%; object-fit: cover; }
+.recipe-image-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.recipe-image-controls small { flex: 1 1 100%; color: #7e8d85; font-size: 10px; }
+.recipe-image-choice { position: relative; overflow: hidden; }
+.recipe-image-choice input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; }
 .recipe-form-grid textarea { resize: vertical; }
 .recipe-check-field { display: flex; align-items: flex-start; gap: 9px; grid-column: 1 / -1; color: #485a50; font-size: 12px; }
 .recipe-check-field input { margin-top: 2px; }
 .recipe-ingredient-editor { display: grid; gap: 12px; }
 .recipe-ingredient-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .recipe-ingredient-editor-heading p { margin: 0; color: #718078; font-size: 12px; }
-.recipe-ingredient-editor-row { display: grid; grid-template-columns: minmax(150px, 1.5fr) minmax(85px, .7fr) minmax(80px, .65fr) minmax(78px, .6fr) minmax(120px, 1fr) auto; align-items: end; gap: 8px; padding: 12px; border: 1px solid #e7ede8; border-radius: 10px; }
+.recipe-edit-modal .button-primary { border-color: #f36b21; background: #f36b21; color: #fff; box-shadow: 0 4px 10px rgba(243, 107, 33, .18); font-weight: 700; }
+.recipe-edit-modal .button-primary:hover:not(:disabled) { border-color: #dc5710; background: #dc5710; box-shadow: 0 6px 13px rgba(220, 87, 16, .2); }
+.recipe-edit-modal .recipe-create-ingredient,
+.recipe-edit-modal .recipe-add-row { border-color: #f0a273; background: #fff8f3; color: #b94b0a; font-weight: 700; }
+.recipe-edit-modal .recipe-create-ingredient:hover:not(:disabled),
+.recipe-edit-modal .recipe-add-row:hover:not(:disabled) { border-color: #e85f15; background: #fff1e7; color: #b94b0a; }
+.recipe-edit-modal .recipe-add-row { justify-self: start; }
+.recipe-ingredient-editor-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; padding: 12px; border: 1px solid #e7ede8; border-radius: 10px; }
 .recipe-ingredient-editor-row .form-field { min-width: 0; }
 .recipe-ingredient-editor-row small { display: block; margin-top: 4px; color: #7e8d85; font-size: 10px; }
 .recipe-remove-ingredient { white-space: nowrap; }

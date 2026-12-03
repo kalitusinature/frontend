@@ -412,16 +412,75 @@
   line-height: 1.5;
 }
 
-.settings-role-select {
-  display: block;
+.settings-role-picker {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  min-width: 150px;
+}
+
+.settings-role-picker > select {
   width: min(230px, 100%);
-  min-height: 68px;
-  padding: 5px;
+  min-height: 36px;
+  padding: 7px 30px 7px 9px;
   border: 1px solid #dfe7e2;
   border-radius: 8px;
+  background: #fff;
   color: #394b41;
   font: inherit;
   font-size: 11px;
+}
+
+.settings-role-picker > select:focus {
+  border-color: #ef752e;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(239, 117, 46, .13);
+}
+
+.settings-role-picker > select:disabled {
+  background: #f5f7f5;
+  cursor: not-allowed;
+}
+
+.settings-role-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-width: 260px;
+}
+
+.settings-role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 5px 4px 8px;
+  border: 1px solid #f3dece;
+  border-radius: 16px;
+  background: #fff7f0;
+  color: #9e4c1c;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.settings-role-chip button {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.settings-role-chip button:hover:not(:disabled) {
+  background: rgba(190, 83, 22, .1);
+}
+
+.settings-role-chip button:disabled {
+  cursor: not-allowed;
 }
 
 .settings-table-wrap {

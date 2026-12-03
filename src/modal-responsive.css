@@ -46,9 +46,22 @@
   }
 
   .modal-card .recipe-ingredient-editor-row {
-    grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 0.6fr)) minmax(0, 1fr) auto;
-    gap: 4px;
-    padding: 7px 4px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .modal-card .recipe-ingredient-editor,
+  .modal-card .recipe-ingredient-editor-row,
+  .modal-card .recipe-ingredient-editor-row > * {
+    min-width: 0;
+  }
+
+  .modal-card .recipe-ingredient-editor-row .form-field input,
+  .modal-card .recipe-ingredient-editor-row .form-field select,
+  .modal-card .recipe-ingredient-editor-row .form-field textarea {
+    width: 100%;
+    min-width: 0;
   }
 
   .modal-card .purchases-line-editor {
@@ -108,5 +121,48 @@
     padding-left: 7px;
     font-size: 9px;
     white-space: normal;
+  }
+}
+
+@media (max-width: 560px) {
+  .modal-card .recipe-ingredient-editor-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .modal-card.recipe-edit-modal {
+    max-height: calc(100dvh - 12px);
+    padding: 10px;
+  }
+
+  .modal-card.recipe-edit-modal .modal-heading {
+    margin-bottom: 8px;
+  }
+
+  .modal-card.recipe-edit-modal .modal-heading h2 {
+    font-size: 16px;
+  }
+
+  .modal-card.recipe-edit-modal .modal-heading p,
+  .modal-card.recipe-edit-modal .recipe-ingredient-editor-heading p {
+    font-size: 9px;
+    line-height: 1.35;
+  }
+
+  .modal-card.recipe-edit-modal .recipe-ingredient-editor {
+    gap: 8px;
+  }
+
+  .modal-card .recipe-modal-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .modal-card .recipe-ingredient-editor-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

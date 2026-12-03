@@ -74,6 +74,12 @@ const reportOptions = [
   { id: 'product_profitability', label: 'Product Profitability Report' },
 ]
 
+const inventoryLocationSuggestions = [
+  { name: 'Main Store', locationType: 'store' },
+  { name: 'Kitchen', locationType: 'kitchen' },
+  { name: 'Bar', locationType: 'department' },
+]
+
 const currentDate = () => {
   const date = new Date()
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
@@ -157,6 +163,11 @@ export function ProductsInventoryPage({
   const stockImageRequestId = useRef(0)
   const stockImageObjectUrl = useRef('')
   const [locations, setLocations] = useState<any[]>([])
+  const [locationFormOpen, setLocationFormOpen] = useState(false)
+  const [locationNameDraft, setLocationNameDraft] = useState('')
+  const [locationTypeDraft, setLocationTypeDraft] = useState('store')
+  const [locationSaving, setLocationSaving] = useState(false)
+  const [locationError, setLocationError] = useState('')
   const [movements, setMovements] = useState<any>(null)
   const [movementLoading, setMovementLoading] = useState(false)
   const [movementError, setMovementError] = useState('')
@@ -347,21 +358,78 @@ export function ProductsInventoryPage({
     reportSearch,
   ])
 
-  const openMovement = (operation: 'in' | 'out' | 'adjustment') => {
+  const openMovement = (operation: 'in' | 'out' | 'adjustment', itemId?: number) => {
+    setLocationFormOpen(false)
+    setLocationNameDraft('')
+    setLocationTypeDraft('store')
+    setLocationError('')
     setMovementDraft({
       operation,
-      item: '',
+      item: itemId ? String(itemId) : '',
       location: locations[0]?.id ? String(locations[0].id) : '',
       quantity: '',
       actual_quantity: '',
       unit_cost: '',
-      reason: operation === 'adjustment' ? 'Physical stock correction' : '',
+      reason: operation === 'adjustment'
+        ? 'Physical stock correction'
+        : operation === 'in' && itemId
+          ? 'Ingredient restock'
+          : '',
       department: '',
       idempotency_key: crypto.randomUUID(),
       batch: '',
     })
     setFormError('')
     setDialog(operation)
+  }
+
+  const createInventoryLocation = async () => {
+    const name = locationNameDraft.trim()
+    if (!name) {
+      setLocationError('Enter a location name.')
+      return
+    }
+    if (locations.some((location) => location.name.trim().toLowerCase() === name.toLowerCase())) {
+      setLocationError('That location already exists. Select it from the list.')
+      return
+    }
+
+    const codePrefix = name
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 23) || 'LOCATION'
+    const code = `${codePrefix}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
+
+    setLocationSaving(true)
+    setLocationError('')
+    try {
+      const created = await api.createInventoryLocation(token, {
+        name,
+        code,
+        location_type: locationTypeDraft,
+      })
+      setLocations((current) =>
+        [...current, created].sort((left, right) => left.name.localeCompare(right.name)),
+      )
+      setMovementDraft((current) => ({
+        ...current,
+        location: String(created.id),
+        batch: '',
+      }))
+      setLocationNameDraft('')
+      setLocationTypeDraft('store')
+      setLocationFormOpen(false)
+      notify(`${created.name} added as an inventory location.`)
+    } catch (requestError) {
+      setLocationError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Could not add this inventory location.',
+      )
+    } finally {
+      setLocationSaving(false)
+    }
   }
 
   const openLoss = () => {
@@ -1006,6 +1074,7 @@ export function ProductsInventoryPage({
           products={menuProducts}
           refreshKey={refreshKey}
           onRefresh={() => setRefreshKey((value) => value + 1)}
+          onStockIn={(itemId) => openMovement('in', itemId)}
           notify={notify}
         />
       )}
@@ -1633,15 +1702,15 @@ export function ProductsInventoryPage({
               <div className="inventory-movement-detail-actions">
                 <button type="button" className="button button-primary" onClick={() => {
                   setSelectedStockItem(null)
-                  openMovement('in')
+                  openMovement('in', selectedStockItem.id)
                 }}><ArrowDownToLine size={15} /> Stock In</button>
                 <button type="button" className="button button-outline" onClick={() => {
                   setSelectedStockItem(null)
-                  openMovement('out')
+                  openMovement('out', selectedStockItem.id)
                 }}><ArrowUpFromLine size={15} /> Stock Out</button>
                 <button type="button" className="button button-outline" onClick={() => {
                   setSelectedStockItem(null)
-                  openMovement('adjustment')
+                  openMovement('adjustment', selectedStockItem.id)
                 }}><Scale size={15} /> Adjustment</button>
                 <button type="button" className="button button-outline" onClick={() => setActiveTab('movements')}>
                   View Movement History
@@ -1687,6 +1756,79 @@ export function ProductsInventoryPage({
                 {locations.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
               </select>
             </FormField>
+            <div className="inventory-location-customizer">
+              <button
+                type="button"
+                className="button button-outline"
+                aria-expanded={locationFormOpen}
+                onClick={() => {
+                  setLocationFormOpen((open) => !open)
+                  setLocationError('')
+                }}
+              >
+                {locationFormOpen ? 'Cancel adding location' : 'Add custom location'}
+              </button>
+              {locationFormOpen && (
+                <div className="inventory-location-custom-form">
+                  <div className="inventory-location-suggestions">
+                    <span>Suggestions</span>
+                    {inventoryLocationSuggestions.map((suggestion) => {
+                      const exists = locations.some(
+                        (location) => location.name.toLowerCase() === suggestion.name.toLowerCase(),
+                      )
+                      return (
+                        <button
+                          key={suggestion.name}
+                          type="button"
+                          className="button button-outline"
+                          disabled={exists || locationSaving}
+                          onClick={() => {
+                            setLocationNameDraft(suggestion.name)
+                            setLocationTypeDraft(suggestion.locationType)
+                            setLocationError('')
+                          }}
+                        >
+                          {suggestion.name}{exists ? ' · Added' : ''}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div className="inventory-location-fields">
+                    <FormField label="Location name">
+                      <input
+                        maxLength={120}
+                        value={locationNameDraft}
+                        onChange={(event) => {
+                          setLocationNameDraft(event.target.value)
+                          setLocationError('')
+                        }}
+                        placeholder="Enter your own location"
+                      />
+                    </FormField>
+                    <FormField label="Location type">
+                      <select
+                        value={locationTypeDraft}
+                        onChange={(event) => setLocationTypeDraft(event.target.value)}
+                      >
+                        <option value="store">Main store</option>
+                        <option value="kitchen">Kitchen</option>
+                        <option value="restaurant">Restaurant</option>
+                        <option value="department">Department</option>
+                      </select>
+                    </FormField>
+                  </div>
+                  {locationError && <p className="form-error" role="alert">{locationError}</p>}
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    disabled={locationSaving || !locationNameDraft.trim()}
+                    onClick={() => void createInventoryLocation()}
+                  >
+                    {locationSaving ? 'Adding…' : 'Add location'}
+                  </button>
+                </div>
+              )}
+            </div>
             {dialog === 'out' && (
               <FormField label="Batch (optional)">
                 <select value={movementDraft.batch} onChange={(event) => setMovementDraft({ ...movementDraft, batch: event.target.value })}>

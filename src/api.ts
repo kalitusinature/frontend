@@ -674,6 +674,21 @@ export const api = {
   inventoryLocations(token: string) {
     return request<any[]>('/staff/purchasing/inventory/locations/', token)
   },
+  createInventoryLocation(
+    token: string,
+    input: { name: string; code: string; location_type: string },
+  ) {
+    return request<{
+      id: number
+      name: string
+      code: string
+      location_type: string
+      is_active: boolean
+    }>('/staff/purchasing/inventory/locations/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
   inventoryUnitConversions(token: string) {
     return request<any>('/staff/purchasing/inventory/unit-conversions/', token)
   },
@@ -809,14 +824,14 @@ export const api = {
   },
   createInventoryRecipeIngredient(
     token: string,
-    input: Partial<PurchasingItem>,
+    input: Partial<PurchasingItem> | FormData,
   ) {
     return request<PurchasingItem>(
       '/staff/purchasing/inventory/recipes/ingredients/',
       token,
       {
         method: 'POST',
-        body: jsonBody(input),
+        body: input instanceof FormData ? input : jsonBody(input),
       },
     )
   },
@@ -1097,13 +1112,17 @@ export const api = {
       token,
     )
   },
-  savePurchasingItem(token: string, input: Partial<PurchasingItem>, id?: number) {
+  savePurchasingItem(
+    token: string,
+    input: Partial<PurchasingItem> | FormData,
+    id?: number,
+  ) {
     return request<PurchasingItem>(
       `/staff/purchasing/items/${id ? `${id}/` : ''}`,
       token,
       {
         method: id ? 'PATCH' : 'POST',
-        body: jsonBody(input),
+        body: input instanceof FormData ? input : jsonBody(input),
       },
     )
   },

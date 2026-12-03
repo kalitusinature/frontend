@@ -9,6 +9,7 @@ import {
   Settings2,
   Shield,
   UsersRound,
+  X,
 } from 'lucide-react'
 import { api } from '../api'
 import type {
@@ -585,9 +586,12 @@ function SettingsPage({
                   <label className="settings-field"><span>Last name</span><input value={newUser.last_name} onChange={(event) => setNewUser({ ...newUser, last_name: event.target.value })} /></label>
                   <label className="settings-field wide">
                     <span>Roles</span>
-                    <select multiple value={newUser.roles} onChange={(event) => setNewUser({ ...newUser, roles: Array.from(event.target.selectedOptions, (option) => option.value) })}>
-                      {roleNames.map((name) => <option value={name} key={name}>{name}</option>)}
-                    </select>
+                    <RolePicker
+                      availableRoles={roleNames}
+                      selectedRoles={newUser.roles}
+                      ariaLabel="Assign roles to new staff account"
+                      onChange={(roles) => setNewUser({ ...newUser, roles })}
+                    />
                   </label>
                 </div>
                 <div className="settings-form-footer">
@@ -621,19 +625,16 @@ function SettingsPage({
                           <td><strong>{user.first_name || user.username} {user.last_name}</strong><small>{user.username} · {user.email || 'No email'}</small></td>
                           <td><span className={user.is_active ? 'settings-status active' : 'settings-status'}>{user.is_active ? 'Active' : 'Inactive'}</span></td>
                           <td>
-                            <select
-                              multiple
-                              className="settings-role-select"
-                              aria-label={`Roles for ${user.username}`}
-                              value={roleDrafts[user.id] ?? user.roles}
+                            <RolePicker
+                              availableRoles={roleNames}
+                              selectedRoles={roleDrafts[user.id] ?? user.roles}
+                              ariaLabel={`Roles for ${user.username}`}
                               disabled={user.is_superuser}
-                              onChange={(event) => setRoleDrafts((current) => ({
+                              onChange={(nextRoles) => setRoleDrafts((current) => ({
                                 ...current,
-                                [user.id]: Array.from(event.target.selectedOptions, (option) => option.value),
+                                [user.id]: nextRoles,
                               }))}
-                            >
-                              {roleNames.map((name) => <option value={name} key={name}>{name}</option>)}
-                            </select>
+                            />
                             <button
                               type="button"
                               className="settings-text-button"
@@ -662,7 +663,9 @@ function SettingsPage({
                     <div className="settings-role-card" key={role.id}>
                       <strong>{role.name}</strong>
                       <span>{role.user_count} account{role.user_count === 1 ? '' : 's'}</span>
-                      <small>{role.permission_count} Django permission{role.permission_count === 1 ? '' : 's'}</small>
+                      {role.permission_count > 0 && (
+                        <small>{role.permission_count} Django permission{role.permission_count === 1 ? '' : 's'}</small>
+                      )}
                     </div>
                   ))}
                   {roles.length === 0 && <p className="settings-empty">No application roles are configured.</p>}
@@ -740,6 +743,59 @@ function PermissionMessage({ message }: { message: string }) {
     <div className="settings-permission-message">
       <Shield size={21} />
       <div><strong>Restricted settings</strong><span>{message}</span></div>
+    </div>
+  )
+}
+
+function RolePicker({
+  availableRoles,
+  selectedRoles,
+  ariaLabel,
+  disabled = false,
+  onChange,
+}: {
+  availableRoles: string[]
+  selectedRoles: string[]
+  ariaLabel: string
+  disabled?: boolean
+  onChange: (roles: string[]) => void
+}) {
+  return (
+    <div className="settings-role-picker">
+      <select
+        aria-label={ariaLabel}
+        value=""
+        disabled={disabled}
+        onChange={(event) => {
+          const role = event.target.value
+          if (role && !selectedRoles.includes(role)) {
+            onChange([...selectedRoles, role])
+          }
+        }}
+      >
+        <option value="">Select a role…</option>
+        {availableRoles
+          .filter((role) => !selectedRoles.includes(role))
+          .map((role) => <option value={role} key={role}>{role}</option>)}
+      </select>
+      {selectedRoles.length > 0 && (
+        <div className="settings-role-chips">
+          {selectedRoles.map((role) => (
+            <span className="settings-role-chip" key={role}>
+              {role}
+              <button
+                type="button"
+                aria-label={`Remove ${role}`}
+                title={`Remove ${role}`}
+                disabled={disabled}
+                onClick={() => onChange(selectedRoles.filter((item) => item !== role))}
+              >
+                <X size={12} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

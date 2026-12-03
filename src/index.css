@@ -50,6 +50,14 @@ button:disabled {
   opacity: 0.65;
 }
 
+button,
+.button,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+select,
+textarea {
+  border-radius: 3px !important;
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,

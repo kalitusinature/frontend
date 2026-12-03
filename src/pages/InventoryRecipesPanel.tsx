@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import {
   BookOpen,
   Copy,
@@ -133,12 +133,14 @@ export function InventoryRecipesPanel({
   products,
   refreshKey,
   onRefresh,
+  onStockIn,
   notify,
 }: {
   token: string
   products: Product[]
   refreshKey: number
   onRefresh: () => void
+  onStockIn: (itemId: number) => void
   notify: (message: string) => void
 }) {
   const [section, setSection] = useState<RecipeSection>('overview')
@@ -157,6 +159,8 @@ export function InventoryRecipesPanel({
   const [showStandaloneIngredient, setShowStandaloneIngredient] = useState(false)
   const [editingIngredientId, setEditingIngredientId] = useState<number | null>(null)
   const [quickIngredient, setQuickIngredient] = useState(emptyNewIngredient)
+  const [ingredientImageFile, setIngredientImageFile] = useState<File | null>(null)
+  const [removeIngredientImage, setRemoveIngredientImage] = useState(false)
   const [ingredientSaving, setIngredientSaving] = useState(false)
   const [standaloneError, setStandaloneError] = useState('')
   const [selectedRecipe, setSelectedRecipe] = useState<InventoryRecipe | null>(null)
@@ -174,6 +178,18 @@ export function InventoryRecipesPanel({
   const [reportLoading, setReportLoading] = useState(false)
   const [reportError, setReportError] = useState('')
   const [exporting, setExporting] = useState('')
+  const [ingredientImagePreview, setIngredientImagePreview] = useState('')
+
+  useEffect(() => {
+    if (!ingredientImageFile) {
+      setIngredientImagePreview('')
+      return
+    }
+
+    const previewUrl = URL.createObjectURL(ingredientImageFile)
+    setIngredientImagePreview(previewUrl)
+    return () => URL.revokeObjectURL(previewUrl)
+  }, [ingredientImageFile])
 
   const menuProducts = useMemo(
     () => products.filter(
@@ -403,16 +419,21 @@ export function InventoryRecipesPanel({
     setIngredientSaving(true)
     setStandaloneError('')
     try {
-      const itemInput = {
-        name: quickIngredient.name.trim(),
-        sku: quickIngredient.sku.trim() || null,
-        category: quickIngredient.category.trim(),
-        item_type: 'stock',
-        unit_of_measure: quickIngredient.unit_of_measure.trim(),
-        reorder_level: quickIngredient.reorder_level || '0',
-        image_url: quickIngredient.image_url.trim(),
-        is_active: true,
-      } as const
+      const itemInput = new FormData()
+      itemInput.append('name', quickIngredient.name.trim())
+      itemInput.append('sku', quickIngredient.sku.trim())
+      itemInput.append('category', quickIngredient.category.trim())
+      itemInput.append('item_type', 'stock')
+      itemInput.append('unit_of_measure', quickIngredient.unit_of_measure.trim())
+      itemInput.append('reorder_level', quickIngredient.reorder_level || '0')
+      itemInput.append('is_active', 'true')
+      if (ingredientImageFile) {
+        itemInput.append('image_file', ingredientImageFile)
+      } else if (removeIngredientImage) {
+        itemInput.append('remove_image', 'true')
+      } else if (quickIngredient.image_url) {
+        itemInput.append('image_url', quickIngredient.image_url)
+      }
       if (editingIngredientId) {
         await api.savePurchasingItem(token, itemInput, editingIngredientId)
       } else {
@@ -422,6 +443,8 @@ export function InventoryRecipesPanel({
       setEditingIngredientId(null)
       setShowStandaloneIngredient(false)
       setQuickIngredient(emptyNewIngredient())
+      setIngredientImageFile(null)
+      setRemoveIngredientImage(false)
       await loadData()
       onRefresh()
       notify(wasEditing ? 'Inventory ingredient updated.' : 'Inventory ingredient created.')
@@ -673,6 +696,8 @@ export function InventoryRecipesPanel({
                   className="button button-primary"
                   onClick={() => {
                     setQuickIngredient(emptyNewIngredient())
+                    setIngredientImageFile(null)
+                    setRemoveIngredientImage(false)
                     setEditingIngredientId(null)
                     setStandaloneError('')
                     setSelectedIngredient(null)
@@ -797,7 +822,7 @@ export function InventoryRecipesPanel({
       {modalDraft && (
         <Modal
           title={modalDraft.id ? 'Edit Recipe' : modalDraft.duplicate_from ? 'Duplicate Recipe' : 'Add Recipe'}
-          subtitle={`Step ${recipeStep + 1} of 3 · recipe and ingredient records are saved to inventory`}
+          subtitle={`Step ${recipeStep + 1} of 3 · ${recipeStep === 1 ? 'Ingredients & quantities' : recipeStep === 2 ? 'Review recipe' : 'Recipe details'}`}
           onClose={() => setModalDraft(null)}
           className="recipe-edit-modal"
         >
@@ -850,19 +875,19 @@ export function InventoryRecipesPanel({
             {recipeStep === 1 && (
               <div className="recipe-ingredient-editor">
                 <div className="recipe-ingredient-editor-heading">
-                  <p>Select existing inventory items; recipe ingredients use the existing inventory balance.</p>
-                  <button type="button" className="button button-outline" onClick={() => setShowQuickIngredient((value) => !value)}>
+                  <p>Add each ingredient and the quantity used for one full batch.</p>
+                  <button type="button" className="button button-outline recipe-create-ingredient" onClick={() => setShowQuickIngredient((value) => !value)}>
                     <Plus size={15} /> Create Ingredient
                   </button>
                 </div>
-                <FormField label="Search inventory items">
+                <FormField label="Search ingredients">
                   <input value={ingredientSearch} onChange={(event) => setIngredientSearch(event.target.value)} placeholder="Name, SKU or category" />
                 </FormField>
                 {modalDraft.ingredients.map((ingredient, index) => {
                   const selectedItem = ingredients.find((row) => String(row.id) === ingredient.item)
                   return (
                     <div className="recipe-ingredient-editor-row" key={`ingredient-${index}`}>
-                      <FormField label="Inventory item">
+                      <FormField label="Ingredient">
                         <select value={ingredient.item} onChange={(event) => updateIngredient(index, 'item', event.target.value)} required>
                           <option value="">Select ingredient</option>
                           {ingredients
@@ -884,7 +909,7 @@ export function InventoryRecipesPanel({
                       <FormField label="Wastage %">
                         <input type="number" min="0" max="100" step="0.01" value={ingredient.wastage_percent} onChange={(event) => updateIngredient(index, 'wastage_percent', event.target.value)} />
                       </FormField>
-                      <FormField label="Ingredient notes">
+                      <FormField label="Notes">
                         <input value={ingredient.notes} onChange={(event) => updateIngredient(index, 'notes', event.target.value)} maxLength={240} />
                       </FormField>
                       <button type="button" className="button button-outline recipe-remove-ingredient" onClick={() => removeIngredient(index)} disabled={modalDraft.ingredients.length <= 1}>Remove</button>
@@ -893,7 +918,7 @@ export function InventoryRecipesPanel({
                 })}
                 <button
                   type="button"
-                  className="button button-outline"
+                  className="button button-outline recipe-add-row"
                   onClick={() => updateRecipeField('ingredients', [...modalDraft.ingredients, { item: '', quantity: '', unit: '', wastage_percent: '0', notes: '' }])}
                 >
                   <Plus size={15} /> Add another ingredient
@@ -1014,6 +1039,18 @@ export function InventoryRecipesPanel({
           {usageLoading ? <LoadingState label="Loading ingredient usage and purchase history…" /> : ingredientUsage ? (
             <div className="recipe-detail-body">
               <div className="recipe-detail-actions">
+                <button
+                  type="button"
+                  className="button button-primary recipe-restock-button"
+                  onClick={() => {
+                    const itemId = selectedIngredient.id
+                    setSelectedIngredient(null)
+                    setIngredientUsage(null)
+                    onStockIn(itemId)
+                  }}
+                >
+                  <Plus size={15} /> Restock
+                </button>
                 <button type="button" className="button button-outline" onClick={() => {
                   setQuickIngredient({
                     name: selectedIngredient.name,
@@ -1023,6 +1060,8 @@ export function InventoryRecipesPanel({
                     reorder_level: selectedIngredient.minimum,
                     image_url: selectedIngredient.image_url ?? '',
                   })
+                  setIngredientImageFile(null)
+                  setRemoveIngredientImage(false)
                   setEditingIngredientId(selectedIngredient.id)
                   setSelectedIngredient(null)
                   setIngredientUsage(null)
@@ -1090,7 +1129,49 @@ export function InventoryRecipesPanel({
             <FormField label="Category"><input value={quickIngredient.category} onChange={(event) => setQuickIngredient((current) => ({ ...current, category: event.target.value }))} /></FormField>
             <FormField label="Unit (required)"><input value={quickIngredient.unit_of_measure} onChange={(event) => setQuickIngredient((current) => ({ ...current, unit_of_measure: event.target.value }))} required /></FormField>
             <FormField label="Minimum stock"><input type="number" min="0" step="0.001" value={quickIngredient.reorder_level} onChange={(event) => setQuickIngredient((current) => ({ ...current, reorder_level: event.target.value }))} /></FormField>
-            <FormField label="Ingredient image URL"><input type="url" value={quickIngredient.image_url} onChange={(event) => setQuickIngredient((current) => ({ ...current, image_url: event.target.value }))} /></FormField>
+            <div className="form-field recipe-image-field">
+              <span>Ingredient image</span>
+              <div className="recipe-image-upload">
+                <div className="recipe-image-preview">
+                  {ingredientImagePreview ? (
+                    <img src={ingredientImagePreview} alt="Selected ingredient preview" />
+                  ) : quickIngredient.image_url && !removeIngredientImage ? (
+                    <img src={quickIngredient.image_url} alt="Current ingredient" />
+                  ) : (
+                    <UtensilsCrossed size={20} />
+                  )}
+                </div>
+                <div className="recipe-image-controls">
+                  <label className="button button-outline recipe-image-choice">
+                    Choose image
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                        const file = event.currentTarget.files?.[0] ?? null
+                        setIngredientImageFile(file)
+                        setRemoveIngredientImage(false)
+                        event.currentTarget.value = ''
+                      }}
+                    />
+                  </label>
+                  {ingredientImageFile ? (
+                    <button type="button" className="button button-outline" onClick={() => setIngredientImageFile(null)}>
+                      Remove selection
+                    </button>
+                  ) : quickIngredient.image_url && !removeIngredientImage ? (
+                    <button type="button" className="button button-outline" onClick={() => setRemoveIngredientImage(true)}>
+                      Remove current image
+                    </button>
+                  ) : removeIngredientImage ? (
+                    <button type="button" className="button button-outline" onClick={() => setRemoveIngredientImage(false)}>
+                      Keep current image
+                    </button>
+                  ) : null}
+                  <small>PNG, JPEG or WebP. Maximum 1.5 MB.</small>
+                </div>
+              </div>
+            </div>
           </div>
           {standaloneError && <p className="recipe-form-error" role="alert">{standaloneError}</p>}
           <div className="recipe-modal-actions">
