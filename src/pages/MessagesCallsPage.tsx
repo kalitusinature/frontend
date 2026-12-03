@@ -548,6 +548,7 @@ export function MessagesCallsPage({
                     <StaffAvatar user={conversation.user} />
                     <span className="communication-conversation-copy">
                       <strong>{conversation.user.name}</strong>
+                      <small>@{conversation.user.username}</small>
                       <small>{conversation.last_message?.content ?? (conversation.user.department || 'Start a conversation')}</small>
                     </span>
                     {conversation.unread_count > 0 && <span className="communication-unread">{conversation.unread_count > 99 ? '99+' : conversation.unread_count}</span>}
@@ -567,6 +568,7 @@ export function MessagesCallsPage({
                   <StaffAvatar user={user} />
                   <span className="communication-directory-copy">
                     <strong>{user.name}</strong>
+                    <small>@{user.username}</small>
                     <small>{user.department || user.position || user.status}</small>
                     <em className={user.is_online ? 'online' : ''}>{user.is_online ? user.status.replaceAll('_', ' ') : 'Offline'}</em>
                   </span>
@@ -576,7 +578,7 @@ export function MessagesCallsPage({
                   </div>
                 </article>
               ))}
-              {directory.length === 0 && <p className="communication-list-note">No linked staff accounts found.</p>}
+              {directory.length === 0 && <p className="communication-list-note">No other active staff accounts found.</p>}
             </div>
           </section>
         </aside>
@@ -586,7 +588,7 @@ export function MessagesCallsPage({
             <>
               <header className="communication-thread-header">
                 <StaffAvatar user={selectedConversation.user} />
-                <div><strong>{selectedConversation.user.name}</strong><small>{selectedConversation.user.department || selectedConversation.user.position || 'Staff member'} · {selectedConversation.user.is_online ? selectedConversation.user.status.replaceAll('_', ' ') : 'Offline'}</small></div>
+                <div><strong>{selectedConversation.user.name}</strong><small>@{selectedConversation.user.username}</small><small>{selectedConversation.user.department || selectedConversation.user.position || 'Staff member'} · {selectedConversation.user.is_online ? selectedConversation.user.status.replaceAll('_', ' ') : 'Offline'}</small></div>
                 <button type="button" className="communication-icon-button" disabled={!settings.voice_available} title="Start voice call" onClick={() => void startCall(selectedConversation.user)}><PhoneCall size={18} /></button>
               </header>
               <div className="communication-message-list">
