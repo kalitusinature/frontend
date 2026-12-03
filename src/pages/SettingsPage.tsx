@@ -413,7 +413,7 @@ function SettingsPage({
                 </div>
                 <div className="settings-logo-copy">
                   <strong>Business logo</strong>
-                  <span>PNG, JPEG or WebP. Maximum 1.5 MB.</span>
+                  <span>PNG, JPEG or WebP. Maximum 10 MB.</span>
                   <div className="settings-inline-actions">
                     <label className="settings-button secondary">
                       Choose image

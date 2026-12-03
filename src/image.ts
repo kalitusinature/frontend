@@ -1,4 +1,4 @@
-const MAX_SOURCE_IMAGE_BYTES = 15 * 1024 * 1024
+const MAX_SOURCE_IMAGE_BYTES = 10 * 1024 * 1024
 const MAX_STORED_IMAGE_BYTES = 1.5 * 1024 * 1024
 const MAX_IMAGE_DIMENSION = 1400
 
@@ -7,7 +7,7 @@ export async function optimizeImage(file: File, fileName: string): Promise<File>
     throw new Error('Choose an image file.')
   }
   if (file.size > MAX_SOURCE_IMAGE_BYTES) {
-    throw new Error('Choose an image smaller than 15 MB.')
+    throw new Error('Choose an image 10 MB or smaller.')
   }
 
   const objectUrl = URL.createObjectURL(file)

@@ -1367,15 +1367,6 @@ export function InventoryRecipesPanel({
           onClose={() => setShowStandaloneIngredient(false)}
         >
           <div className="recipe-form-grid">
-            <FormField label="Name (required)"><input value={quickIngredient.name} onChange={(event) => setQuickIngredient((current) => ({ ...current, name: event.target.value }))} required /></FormField>
-            <div className="auto-sku-note">
-              <span>SKU</span>
-              <strong>{editingIngredientId ? quickIngredient.sku || 'No SKU assigned' : 'Generated automatically'}</strong>
-              <small>{editingIngredientId ? 'Existing SKU is managed automatically.' : 'A unique code will be assigned when saved.'}</small>
-            </div>
-            <FormField label="Category"><input value={quickIngredient.category} onChange={(event) => setQuickIngredient((current) => ({ ...current, category: event.target.value }))} /></FormField>
-            <FormField label="Unit (required)"><input value={quickIngredient.unit_of_measure} onChange={(event) => setQuickIngredient((current) => ({ ...current, unit_of_measure: event.target.value }))} required /></FormField>
-            <FormField label="Minimum stock"><input type="number" min="0" step="0.001" value={quickIngredient.reorder_level} onChange={(event) => setQuickIngredient((current) => ({ ...current, reorder_level: event.target.value }))} /></FormField>
             <div className="form-field recipe-image-field">
               <span>Ingredient image</span>
               <div className="recipe-image-upload">
@@ -1415,10 +1406,19 @@ export function InventoryRecipesPanel({
                       Keep current image
                     </button>
                   ) : null}
-                  <small>PNG, JPEG or WebP. Maximum 1.5 MB.</small>
+                  <small>PNG, JPEG or WebP. Maximum 10 MB.</small>
                 </div>
               </div>
             </div>
+            <FormField label="Name (required)"><input value={quickIngredient.name} onChange={(event) => setQuickIngredient((current) => ({ ...current, name: event.target.value }))} required /></FormField>
+            <div className="auto-sku-note">
+              <span>SKU</span>
+              <strong>{editingIngredientId ? quickIngredient.sku || 'No SKU assigned' : 'Generated automatically'}</strong>
+              <small>{editingIngredientId ? 'Existing SKU is managed automatically.' : 'A unique code will be assigned when saved.'}</small>
+            </div>
+            <FormField label="Category"><input value={quickIngredient.category} onChange={(event) => setQuickIngredient((current) => ({ ...current, category: event.target.value }))} /></FormField>
+            <FormField label="Unit (required)"><input value={quickIngredient.unit_of_measure} onChange={(event) => setQuickIngredient((current) => ({ ...current, unit_of_measure: event.target.value }))} required /></FormField>
+            <FormField label="Minimum stock"><input type="number" min="0" step="0.001" value={quickIngredient.reorder_level} onChange={(event) => setQuickIngredient((current) => ({ ...current, reorder_level: event.target.value }))} /></FormField>
           </div>
           {standaloneError && <p className="recipe-form-error" role="alert">{standaloneError}</p>}
           <div className="recipe-modal-actions">
