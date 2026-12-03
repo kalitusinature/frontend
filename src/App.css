@@ -5099,6 +5099,18 @@
   color: #805d00;
 }
 
+.brand-lockup > div:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+
+.brand-lockup strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .payment-paid {
   color: #166534;
 }

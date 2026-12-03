@@ -29,6 +29,10 @@ import type {
   StaffAccount,
   StaffCreateInput,
   StaffUser,
+  StaffRole,
+  SystemConfiguration,
+  SystemConfigurationResponse,
+  SettingsAuditEntry,
   SupportTicket,
   TemporaryPasswordResponse,
 } from './types'
@@ -287,6 +291,9 @@ export const api = {
   staffUsers(token: string) {
     return request<StaffUser[]>('/staff/accounts/', token)
   },
+  staffAccountRoles(token: string) {
+    return request<StaffRole[]>('/staff/account-roles/', token)
+  },
   createStaffUser(token: string, input: StaffCreateInput) {
     return request<TemporaryPasswordResponse>('/staff/accounts/', token, {
       method: 'POST',
@@ -299,12 +306,38 @@ export const api = {
       body: jsonBody({ is_active: isActive }),
     })
   },
+  updateStaffUser(
+    token: string,
+    id: number,
+    updates: Partial<Pick<StaffUser, 'is_active' | 'roles'>>,
+  ) {
+    return request<StaffUser>(`/staff/accounts/${id}/`, token, {
+      method: 'PATCH',
+      body: jsonBody(updates),
+    })
+  },
   resetStaffUserPassword(token: string, id: number) {
     return request<TemporaryPasswordResponse>(
       `/staff/accounts/${id}/reset-password/`,
       token,
       { method: 'POST' },
     )
+  },
+  systemSettings(token: string) {
+    return request<SystemConfigurationResponse>('/staff/settings/', token)
+  },
+  saveSystemSettings(
+    token: string,
+    updates: Partial<SystemConfiguration> | FormData,
+  ) {
+    return request<SystemConfigurationResponse>('/staff/settings/', token, {
+      method: 'PATCH',
+      body: updates instanceof FormData ? updates : jsonBody(updates),
+    })
+  },
+  systemSettingsAudit(token: string, category?: string) {
+    const query = category ? `?category=${encodeURIComponent(category)}` : ''
+    return request<SettingsAuditEntry[]>(`/staff/settings/audit/${query}`, token)
   },
   dashboard(token: string) {
     return request<DashboardData>('/staff/dashboard/', token)

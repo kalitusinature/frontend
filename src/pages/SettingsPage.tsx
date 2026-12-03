@@ -1,0 +1,789 @@
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import {
+  Building2,
+  Check,
+  Clock3,
+  KeyRound,
+  LoaderCircle,
+  Save,
+  Settings2,
+  Shield,
+  UsersRound,
+} from 'lucide-react'
+import { api } from '../api'
+import type {
+  SettingsAuditEntry,
+  SettingsCapabilities,
+  StaffRole,
+  StaffUser,
+  SystemConfiguration,
+  SystemConfigurationResponse,
+  TemporaryPasswordResponse,
+} from '../types'
+import type {
+  FinanceAccount,
+  PurchasingSettings,
+} from '../purchasingTypes'
+import { formatDateTime } from '../utils'
+import { ErrorState, LoadingState, PageHeading } from '../components/ui'
+import './SettingsPage.css'
+
+type SettingsTab = 'business' | 'general' | 'users' | 'accounting'
+
+const settingsTabs: Array<{
+  id: SettingsTab
+  label: string
+  icon: typeof Building2
+}> = [
+  { id: 'business', label: 'Business information', icon: Building2 },
+  { id: 'general', label: 'General preferences', icon: Settings2 },
+  { id: 'users', label: 'Users & permissions', icon: UsersRound },
+  { id: 'accounting', label: 'Accounting settings', icon: Shield },
+]
+
+const businessFields: Array<{
+  key: keyof SystemConfiguration
+  label: string
+  type?: string
+  wide?: boolean
+}> = [
+  { key: 'business_name', label: 'Legal business name' },
+  { key: 'trading_name', label: 'Trading name' },
+  { key: 'business_phone', label: 'Business phone', type: 'tel' },
+  { key: 'business_email', label: 'Business email', type: 'email' },
+  { key: 'website', label: 'Website', type: 'url' },
+  { key: 'authorized_representative', label: 'Authorized representative' },
+  { key: 'registration_number', label: 'Registration number' },
+  { key: 'tax_identification_number', label: 'Tax identification number' },
+  { key: 'business_address', label: 'Street address', wide: true },
+  { key: 'city', label: 'City' },
+  { key: 'district', label: 'District' },
+  { key: 'country', label: 'Country' },
+  { key: 'business_description', label: 'Business description', wide: true },
+]
+
+const monthNames = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+]
+
+const accountingMappings: Array<{
+  key: keyof Omit<PurchasingSettings, 'approval_threshold_ugx'>
+  label: string
+  accountType: FinanceAccount['account_type']
+  optional?: boolean
+}> = [
+  { key: 'inventory_account', label: 'Inventory asset', accountType: 'asset' },
+  { key: 'grni_account', label: 'Goods received not invoiced', accountType: 'liability' },
+  { key: 'payable_account', label: 'Accounts payable', accountType: 'liability' },
+  { key: 'cash_account', label: 'Cash', accountType: 'asset' },
+  { key: 'bank_account', label: 'Bank', accountType: 'asset' },
+  { key: 'expense_account', label: 'Purchasing expense', accountType: 'expense' },
+  { key: 'tax_asset_account', label: 'Recoverable tax', accountType: 'asset' },
+  { key: 'sales_revenue_account', label: 'Sales revenue', accountType: 'income', optional: true },
+  { key: 'accounts_receivable_account', label: 'Accounts receivable', accountType: 'asset', optional: true },
+  { key: 'sales_tax_liability_account', label: 'Sales tax liability', accountType: 'liability', optional: true },
+  { key: 'cogs_account', label: 'Cost of goods sold', accountType: 'expense', optional: true },
+]
+
+interface SettingsPageProps {
+  token: string
+  notify: (message: string) => void
+  onConfigurationChange: (configuration: SystemConfiguration) => void
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
+
+function SettingsPage({
+  token,
+  notify,
+  onConfigurationChange,
+}: SettingsPageProps) {
+  const [activeTab, setActiveTab] = useState<SettingsTab>('business')
+  const [configuration, setConfiguration] = useState<SystemConfiguration | null>(null)
+  const [capabilities, setCapabilities] = useState<SettingsCapabilities | null>(null)
+  const [users, setUsers] = useState<StaffUser[]>([])
+  const [roles, setRoles] = useState<StaffRole[]>([])
+  const [accounting, setAccounting] = useState<PurchasingSettings | null>(null)
+  const [accounts, setAccounts] = useState<FinanceAccount[]>([])
+  const [auditEntries, setAuditEntries] = useState<SettingsAuditEntry[]>([])
+  const [roleDrafts, setRoleDrafts] = useState<Record<number, string[]>>({})
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [removeLogo, setRemoveLogo] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [loadWarnings, setLoadWarnings] = useState<Record<string, string>>({})
+  const [newUser, setNewUser] = useState({
+    username: '',
+    email: '',
+    first_name: '',
+    last_name: '',
+    roles: [] as string[],
+  })
+  const [temporaryPassword, setTemporaryPassword] = useState('')
+  const logoPreviewUrl = useMemo(
+    () => logoFile ? URL.createObjectURL(logoFile) : '',
+    [logoFile],
+  )
+
+  useEffect(() => {
+    return () => {
+      if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl)
+    }
+  }, [logoPreviewUrl])
+
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      try {
+        const response = await api.systemSettings(token)
+        if (!active) return
+        setConfiguration(response.configuration)
+        setCapabilities(response.capabilities)
+        onConfigurationChange(response.configuration)
+
+        const warnings: Record<string, string> = {}
+        const [userData, accountingData, accountData, auditData] = await Promise.all([
+          response.capabilities.can_manage_users
+            ? Promise.all([api.staffUsers(token), api.staffAccountRoles(token)])
+                .then(([loadedUsers, loadedRoles]) => ({ loadedUsers, loadedRoles }))
+                .catch((cause: unknown) => {
+                  warnings.users = getErrorMessage(cause, 'User management could not be loaded.')
+                  return null
+                })
+            : Promise.resolve(null),
+          response.capabilities.can_manage_accounting
+            ? api.purchasingSettings(token).catch((cause: unknown) => {
+                warnings.accounting = getErrorMessage(cause, 'Accounting settings could not be loaded.')
+                return null
+              })
+            : Promise.resolve(null),
+          response.capabilities.can_manage_accounting
+            ? api.financeAccounts(token).catch((cause: unknown) => {
+                warnings.accounts = getErrorMessage(cause, 'Finance accounts could not be loaded.')
+                return null
+              })
+            : Promise.resolve(null),
+          response.capabilities.can_manage_business
+            ? api.systemSettingsAudit(token).catch((cause: unknown) => {
+                warnings.audit = getErrorMessage(cause, 'Settings audit history could not be loaded.')
+                return null
+              })
+            : Promise.resolve(null),
+        ])
+
+        if (!active) return
+        if (userData) {
+          setUsers(userData.loadedUsers)
+          setRoles(userData.loadedRoles)
+          setRoleDrafts(
+            Object.fromEntries(
+              userData.loadedUsers.map((user) => [user.id, user.roles]),
+            ),
+          )
+        }
+        setAccounting(accountingData)
+        setAccounts(accountData ?? [])
+        setAuditEntries(auditData ?? [])
+        setLoadWarnings(warnings)
+      } catch (cause: unknown) {
+        if (active) setError(getErrorMessage(cause, 'Settings could not be loaded.'))
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    void load()
+    return () => {
+      active = false
+    }
+  }, [onConfigurationChange, token])
+
+  const roleNames = useMemo(() => roles.map((role) => role.name), [roles])
+
+  const updateConfiguration = <K extends keyof SystemConfiguration>(
+    key: K,
+    value: SystemConfiguration[K],
+  ) => {
+    setConfiguration((current) => current ? { ...current, [key]: value } : current)
+  }
+
+  const commitConfiguration = (response: SystemConfigurationResponse) => {
+    setConfiguration(response.configuration)
+    onConfigurationChange(response.configuration)
+  }
+
+  const saveBusiness = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!configuration) return
+    setBusy(true)
+    try {
+      const form = new FormData()
+      for (const field of businessFields) {
+        form.append(field.key, String(configuration[field.key] ?? ''))
+      }
+      if (logoFile) form.append('image_file', logoFile)
+      if (removeLogo) form.append('remove_logo', 'true')
+      const response = await api.saveSystemSettings(token, form)
+      commitConfiguration(response)
+      setLogoFile(null)
+      setRemoveLogo(false)
+      notify('Business information saved.')
+    } catch (cause: unknown) {
+      notify(`Business information could not be saved. ${getErrorMessage(cause, 'Try again.')}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveGeneral = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!configuration) return
+    setBusy(true)
+    try {
+      const response = await api.saveSystemSettings(token, {
+        default_currency: configuration.default_currency,
+        date_format: configuration.date_format,
+        time_format: configuration.time_format,
+        time_zone: configuration.time_zone,
+        financial_year_start_month: configuration.financial_year_start_month,
+        number_locale: configuration.number_locale,
+      })
+      commitConfiguration(response)
+      notify('General preferences saved.')
+    } catch (cause: unknown) {
+      notify(`General preferences could not be saved. ${getErrorMessage(cause, 'Try again.')}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveAccounting = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!accounting) return
+    setBusy(true)
+    try {
+      const saved = await api.savePurchasingSettings(token, accounting)
+      setAccounting(saved)
+      notify('Accounting settings saved.')
+    } catch (cause: unknown) {
+      notify(`Accounting settings could not be saved. ${getErrorMessage(cause, 'Try again.')}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const createUser = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      const result = await api.createStaffUser(token, newUser)
+      setUsers((current) => [...current, result.staff].sort((a, b) => a.username.localeCompare(b.username)))
+      setRoleDrafts((current) => ({ ...current, [result.staff.id]: result.staff.roles }))
+      setTemporaryPassword(result.temporary_password)
+      setNewUser({ username: '', email: '', first_name: '', last_name: '', roles: [] })
+      notify('Staff account created. Copy the temporary password before closing this page.')
+    } catch (cause: unknown) {
+      notify(`Staff account could not be created. ${getErrorMessage(cause, 'Try again.')}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const updateUser = async (
+    user: StaffUser,
+    updates: { is_active?: boolean; roles?: string[] },
+  ) => {
+    setBusy(true)
+    try {
+      const updated = await api.updateStaffUser(token, user.id, updates)
+      setUsers((current) => current.map((entry) => entry.id === updated.id ? updated : entry))
+      setRoleDrafts((current) => ({ ...current, [updated.id]: updated.roles }))
+      notify('Staff account updated.')
+    } catch (cause: unknown) {
+      notify(`Staff account could not be updated. ${getErrorMessage(cause, 'Try again.')}`)
+      setRoleDrafts((current) => ({ ...current, [user.id]: user.roles }))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const resetPassword = async (user: StaffUser) => {
+    setBusy(true)
+    try {
+      const result: TemporaryPasswordResponse = await api.resetStaffUserPassword(token, user.id)
+      setUsers((current) => current.map((entry) => entry.id === result.staff.id ? result.staff : entry))
+      setTemporaryPassword(result.temporary_password)
+      notify('A temporary password was generated. Copy it before closing this page.')
+    } catch (cause: unknown) {
+      notify(`Password could not be reset. ${getErrorMessage(cause, 'Try again.')}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const copyTemporaryPassword = async () => {
+    try {
+      await navigator.clipboard.writeText(temporaryPassword)
+      notify('Temporary password copied.')
+    } catch (cause: unknown) {
+      notify(`Password could not be copied. ${getErrorMessage(cause, 'Copy it manually.')}`)
+    }
+  }
+
+  const onLogoSelected = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null
+    setLogoFile(file)
+    setRemoveLogo(false)
+  }
+
+  if (loading) return <LoadingState label="Loading system settings…" />
+  if (error || !configuration || !capabilities) {
+    return <ErrorState message={error || 'System settings are unavailable.'} />
+  }
+
+  const currentTab = settingsTabs.find((tab) => tab.id === activeTab) ?? settingsTabs[0]
+  const TabIcon = currentTab.icon
+
+  return (
+    <section className="settings-page">
+      <PageHeading
+        eyebrow="SYSTEM ADMINISTRATION"
+        title="Settings"
+        description="Manage business identity, shared preferences, access and accounting mappings."
+      />
+
+      <nav className="settings-tabs" aria-label="Settings categories">
+        {settingsTabs.map(({ id, label, icon: Icon }) => {
+          const restricted =
+            (id === 'business' && !capabilities.can_manage_business)
+            || (id === 'users' && !capabilities.can_manage_users)
+            || (id === 'accounting' && !capabilities.can_manage_accounting)
+          return (
+            <button
+              className={activeTab === id ? 'settings-tab active' : 'settings-tab'}
+              type="button"
+              key={id}
+              onClick={() => setActiveTab(id)}
+              aria-current={activeTab === id ? 'page' : undefined}
+            >
+              <Icon size={17} />
+              <span>{label}</span>
+              {restricted && <span className="settings-tab-lock">Restricted</span>}
+            </button>
+          )
+        })}
+      </nav>
+
+      <div className="settings-workspace">
+        <div className="settings-section-heading">
+          <span className="settings-section-icon"><TabIcon size={20} /></span>
+          <div>
+            <p className="settings-eyebrow">CONFIGURATION</p>
+            <h2>{currentTab.label}</h2>
+          </div>
+          {configuration.updated_at && (
+            <span className="settings-updated">
+              <Clock3 size={14} /> Updated {formatDateTime(configuration.updated_at)}
+            </span>
+          )}
+        </div>
+
+        {activeTab === 'business' && (
+          <>
+            {!capabilities.can_manage_business && (
+              <PermissionMessage message="Only a superuser can change business identity and logo. These details are shown read-only." />
+            )}
+            <form className="settings-form" onSubmit={saveBusiness}>
+              <fieldset
+                className="settings-fieldset"
+                disabled={!capabilities.can_manage_business}
+              >
+              <div className="settings-logo-row">
+                <div className="settings-logo-preview">
+                  {logoPreviewUrl
+                    ? <img src={logoPreviewUrl} alt="Selected business logo preview" />
+                    : configuration.business_logo_url
+                      ? <img src={configuration.business_logo_url} alt="Business logo" />
+                      : <Building2 size={26} />}
+                </div>
+                <div className="settings-logo-copy">
+                  <strong>Business logo</strong>
+                  <span>PNG, JPEG or WebP. Maximum 1.5 MB.</span>
+                  <div className="settings-inline-actions">
+                    <label className="settings-button secondary">
+                      Choose image
+                      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onLogoSelected} />
+                    </label>
+                    {(configuration.business_logo_url || logoFile) && (
+                      <button
+                        type="button"
+                        className="settings-text-button"
+                        onClick={() => {
+                          setLogoFile(null)
+                          setRemoveLogo(true)
+                        }}
+                      >
+                        Remove logo
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div className="settings-form-grid">
+                {businessFields.map(({ key, label, type, wide }) => (
+                  <label className={wide ? 'settings-field wide' : 'settings-field'} key={key}>
+                    <span>{label}</span>
+                    {key === 'business_address' || key === 'business_description' ? (
+                      <textarea
+                        rows={key === 'business_description' ? 3 : 2}
+                        value={String(configuration[key] ?? '')}
+                        onChange={(event) => updateConfiguration(key, event.target.value)}
+                      />
+                    ) : (
+                      <input
+                        type={type ?? 'text'}
+                        value={String(configuration[key] ?? '')}
+                        onChange={(event) => updateConfiguration(key, event.target.value)}
+                      />
+                    )}
+                  </label>
+                ))}
+              </div>
+              <div className="settings-form-footer">
+                <span>Business details appear on supported receipts and invoices.</span>
+                <button
+                  className="settings-button primary"
+                  type="submit"
+                  disabled={busy || !capabilities.can_manage_business}
+                >
+                  {busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}
+                  Save business information
+                </button>
+              </div>
+              </fieldset>
+            </form>
+          </>
+        )}
+
+        {activeTab === 'general' && (
+          <form className="settings-form" onSubmit={saveGeneral}>
+            {!capabilities.can_manage_business && (
+              <PermissionMessage message="Only a superuser can update shared system preferences. Current values are shown read-only." />
+            )}
+            <fieldset
+              className="settings-fieldset"
+              disabled={!capabilities.can_manage_business}
+            >
+            <div className="settings-form-grid">
+              <div className="settings-field settings-readonly-field">
+                <span>Default language</span>
+                <strong>English</strong>
+                <small>Additional application languages are not available.</small>
+              </div>
+              <label className="settings-field">
+                <span>Default currency</span>
+                <select value="UGX" disabled aria-describedby="currency-note">
+                  <option value="UGX">UGX — Ugandan shilling</option>
+                </select>
+                <small id="currency-note">Other currencies require exchange-rate support, which is not enabled.</small>
+              </label>
+              <label className="settings-field">
+                <span>Date format</span>
+                <select
+                  value={configuration.date_format}
+                  onChange={(event) => updateConfiguration('date_format', event.target.value as SystemConfiguration['date_format'])}
+                >
+                  <option value="DMY">DD/MM/YYYY</option>
+                  <option value="MDY">MM/DD/YYYY</option>
+                  <option value="YMD">YYYY-MM-DD</option>
+                </select>
+              </label>
+              <label className="settings-field">
+                <span>Time format</span>
+                <select
+                  value={configuration.time_format}
+                  onChange={(event) => updateConfiguration('time_format', event.target.value as SystemConfiguration['time_format'])}
+                >
+                  <option value="24h">24-hour</option>
+                  <option value="12h">12-hour</option>
+                </select>
+              </label>
+              <label className="settings-field">
+                <span>Time zone</span>
+                <select
+                  value={configuration.time_zone}
+                  onChange={(event) => updateConfiguration('time_zone', event.target.value)}
+                >
+                  <option value="Africa/Kampala">Africa/Kampala (EAT)</option>
+                  <option value="Africa/Nairobi">Africa/Nairobi (EAT)</option>
+                  <option value="UTC">UTC</option>
+                  <option value="Europe/London">Europe/London</option>
+                </select>
+              </label>
+              <label className="settings-field">
+                <span>Financial year starts</span>
+                <select
+                  value={configuration.financial_year_start_month}
+                  onChange={(event) => updateConfiguration('financial_year_start_month', Number(event.target.value))}
+                >
+                  {monthNames.map((month, index) => (
+                    <option value={index + 1} key={month}>{month}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="settings-field">
+                <span>Number format</span>
+                <select
+                  value={configuration.number_locale}
+                  onChange={(event) => updateConfiguration('number_locale', event.target.value)}
+                >
+                  <option value="en-UG">English (Uganda)</option>
+                  <option value="en-US">English (United States)</option>
+                </select>
+              </label>
+            </div>
+            <div className="settings-notice">
+              <Settings2 size={17} />
+              <span>Currency conversion is not enabled. Existing financial records remain denominated in UGX.</span>
+            </div>
+            <div className="settings-form-footer">
+              <span>
+                {capabilities.can_manage_business
+                  ? 'Time zone updates are applied to server-side request dates as well as display formatting.'
+                  : 'Time zone and date preferences are set centrally by a superuser.'}
+              </span>
+              <button
+                className="settings-button primary"
+                type="submit"
+                disabled={busy || !capabilities.can_manage_business}
+              >
+                {busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}
+                Save preferences
+              </button>
+            </div>
+            </fieldset>
+          </form>
+        )}
+
+        {activeTab === 'users' && (
+          capabilities.can_manage_users ? (
+            <div className="settings-stack">
+              {loadWarnings.users && <InlineWarning message={loadWarnings.users} />}
+              <form className="settings-card settings-user-create" onSubmit={createUser}>
+                <div className="settings-card-heading">
+                  <div><h3>Create staff account</h3><p>A one-time password is generated; the new user must change it at first sign-in.</p></div>
+                  <KeyRound size={20} />
+                </div>
+                <div className="settings-form-grid compact">
+                  <label className="settings-field"><span>Username</span><input required value={newUser.username} onChange={(event) => setNewUser({ ...newUser, username: event.target.value })} /></label>
+                  <label className="settings-field"><span>Email</span><input type="email" value={newUser.email} onChange={(event) => setNewUser({ ...newUser, email: event.target.value })} /></label>
+                  <label className="settings-field"><span>First name</span><input value={newUser.first_name} onChange={(event) => setNewUser({ ...newUser, first_name: event.target.value })} /></label>
+                  <label className="settings-field"><span>Last name</span><input value={newUser.last_name} onChange={(event) => setNewUser({ ...newUser, last_name: event.target.value })} /></label>
+                  <label className="settings-field wide">
+                    <span>Roles</span>
+                    <select multiple value={newUser.roles} onChange={(event) => setNewUser({ ...newUser, roles: Array.from(event.target.selectedOptions, (option) => option.value) })}>
+                      {roleNames.map((name) => <option value={name} key={name}>{name}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <div className="settings-form-footer">
+                  <span>Roles are existing application groups; they determine access through current module permissions.</span>
+                  <button className="settings-button primary" type="submit" disabled={busy}>
+                    <UsersRound size={16} /> Create account
+                  </button>
+                </div>
+              </form>
+
+              {temporaryPassword && (
+                <div className="settings-password-reveal" role="status">
+                  <div><strong>Temporary password</strong><span>Share this securely. It is only shown here once.</span></div>
+                  <code>{temporaryPassword}</code>
+                  <button type="button" className="settings-button secondary" onClick={() => void copyTemporaryPassword()}>Copy</button>
+                  <button type="button" className="settings-text-button" onClick={() => setTemporaryPassword('')}>Dismiss</button>
+                </div>
+              )}
+
+              <div className="settings-card">
+                <div className="settings-card-heading">
+                  <div><h3>Staff accounts</h3><p>Assign existing roles, activate or deactivate accounts, and reset passwords.</p></div>
+                  <UsersRound size={20} />
+                </div>
+                <div className="settings-table-wrap">
+                  <table className="settings-table">
+                    <thead><tr><th>Account</th><th>Status</th><th>Roles</th><th>Last sign-in</th><th>Actions</th></tr></thead>
+                    <tbody>
+                      {users.map((user) => (
+                        <tr key={user.id}>
+                          <td><strong>{user.first_name || user.username} {user.last_name}</strong><small>{user.username} · {user.email || 'No email'}</small></td>
+                          <td><span className={user.is_active ? 'settings-status active' : 'settings-status'}>{user.is_active ? 'Active' : 'Inactive'}</span></td>
+                          <td>
+                            <select
+                              multiple
+                              className="settings-role-select"
+                              aria-label={`Roles for ${user.username}`}
+                              value={roleDrafts[user.id] ?? user.roles}
+                              disabled={user.is_superuser}
+                              onChange={(event) => setRoleDrafts((current) => ({
+                                ...current,
+                                [user.id]: Array.from(event.target.selectedOptions, (option) => option.value),
+                              }))}
+                            >
+                              {roleNames.map((name) => <option value={name} key={name}>{name}</option>)}
+                            </select>
+                            <button
+                              type="button"
+                              className="settings-text-button"
+                              disabled={busy || user.is_superuser || JSON.stringify(roleDrafts[user.id] ?? user.roles) === JSON.stringify(user.roles)}
+                              onClick={() => void updateUser(user, { roles: roleDrafts[user.id] ?? [] })}
+                            >Save roles</button>
+                          </td>
+                          <td>{user.last_login ? formatDateTime(user.last_login) : 'Never'}</td>
+                          <td>
+                            <div className="settings-table-actions">
+                              <button type="button" className="settings-button secondary small" disabled={busy || user.is_superuser} onClick={() => void updateUser(user, { is_active: !user.is_active })}>{user.is_active ? 'Deactivate' : 'Activate'}</button>
+                              <button type="button" className="settings-text-button" disabled={busy || user.is_superuser} onClick={() => void resetPassword(user)}>Reset password</button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {users.length === 0 && <tr><td colSpan={5} className="settings-empty">No staff accounts found.</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div className="settings-card">
+                <div className="settings-card-heading"><div><h3>Available roles</h3><p>These are the existing groups referenced by application access checks.</p></div><Shield size={20} /></div>
+                <div className="settings-role-grid">
+                  {roles.map((role) => (
+                    <div className="settings-role-card" key={role.id}>
+                      <strong>{role.name}</strong>
+                      <span>{role.user_count} account{role.user_count === 1 ? '' : 's'}</span>
+                      <small>{role.permission_count} Django permission{role.permission_count === 1 ? '' : 's'}</small>
+                    </div>
+                  ))}
+                  {roles.length === 0 && <p className="settings-empty">No application roles are configured.</p>}
+                </div>
+              </div>
+              {capabilities.can_manage_business && (
+                <AuditHistory entries={auditEntries.filter((entry) => entry.category === 'users')} warning={loadWarnings.audit} />
+              )}
+            </div>
+          ) : (
+            <PermissionMessage message="Only a superuser can view and manage staff accounts and roles." />
+          )
+        )}
+
+        {activeTab === 'accounting' && (
+          capabilities.can_manage_accounting ? (
+            accounting ? (
+              <form className="settings-form" onSubmit={saveAccounting}>
+                {loadWarnings.accounting && <InlineWarning message={loadWarnings.accounting} />}
+                {loadWarnings.accounts && <InlineWarning message={loadWarnings.accounts} />}
+                <div className="settings-notice">
+                  <Check size={17} />
+                  <span>Uses the existing purchasing accounting settings and active-account/type validation. No duplicate configuration is created.</span>
+                </div>
+                <label className="settings-field settings-threshold">
+                  <span>Purchase approval threshold (UGX)</span>
+                  <input type="number" min="0" step="1" value={accounting.approval_threshold_ugx} onChange={(event) => setAccounting({ ...accounting, approval_threshold_ugx: event.target.value })} />
+                </label>
+                <div className="settings-form-grid">
+                  {accountingMappings.map(({ key, label, accountType, optional }) => (
+                    <label className="settings-field" key={key}>
+                      <span>{label}</span>
+                      <select
+                        required={!optional}
+                        value={accounting[key] ?? ''}
+                        onChange={(event) => setAccounting({
+                          ...accounting,
+                          [key]: event.target.value ? Number(event.target.value) : null,
+                        })}
+                      >
+                        {optional && <option value="">Not configured</option>}
+                        {accounts.filter((account) => account.account_type === accountType).map((account) => (
+                          <option value={account.id} key={account.id}>{account.code} — {account.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+                <div className="settings-form-footer">
+                  <span>Account choices are limited to active accounts of the required type.</span>
+                  <button className="settings-button primary" type="submit" disabled={busy || accounts.length === 0}>
+                    {busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}
+                    Save accounting settings
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <InlineWarning message={loadWarnings.accounting ?? 'Accounting settings are not available to this account.'} />
+            )
+          ) : (
+            <PermissionMessage message="Accounting mappings are available to purchasing managers and purchasing accountants. Only those roles can edit them." />
+          )
+        )}
+
+        {capabilities.can_manage_business && activeTab !== 'users' && (
+          <AuditHistory entries={auditEntries.filter((entry) => entry.category === (activeTab === 'accounting' ? 'accounting' : activeTab))} warning={loadWarnings.audit} />
+        )}
+      </div>
+    </section>
+  )
+}
+
+function PermissionMessage({ message }: { message: string }) {
+  return (
+    <div className="settings-permission-message">
+      <Shield size={21} />
+      <div><strong>Restricted settings</strong><span>{message}</span></div>
+    </div>
+  )
+}
+
+function InlineWarning({ message }: { message: string }) {
+  return <div className="settings-inline-warning" role="status">{message}</div>
+}
+
+function AuditHistory({
+  entries,
+  warning,
+}: {
+  entries: SettingsAuditEntry[]
+  warning?: string
+}) {
+  const displayValue = (value: unknown) =>
+    typeof value === 'object' && value !== null
+      ? JSON.stringify(value)
+      : String(value ?? '—')
+
+  return (
+    <div className="settings-card settings-audit">
+      <div className="settings-card-heading">
+        <div><h3>Change history</h3><p>Recent configuration and access changes, with actor and before/after values.</p></div>
+        <Clock3 size={20} />
+      </div>
+      {warning && <InlineWarning message={warning} />}
+      <div className="settings-audit-list">
+        {entries.slice(0, 20).map((entry) => (
+          <article className="settings-audit-entry" key={entry.id}>
+            <span className="settings-audit-dot" />
+            <div>
+              <strong>{entry.actor} <span>{entry.source.replaceAll('_', ' ')}</span></strong>
+              <p>{Object.entries(entry.changes).map(([field, change]) => (
+                `${field.replaceAll('_', ' ')}: ${displayValue(change.old)} → ${displayValue(change.new)}`
+              )).join(' · ') || 'No field-level changes recorded'}</p>
+            </div>
+            <time>{formatDateTime(entry.created_at)}</time>
+          </article>
+        ))}
+        {entries.length === 0 && !warning && <p className="settings-empty">No recent changes recorded.</p>}
+      </div>
+    </div>
+  )
+}
+
+export { SettingsPage }

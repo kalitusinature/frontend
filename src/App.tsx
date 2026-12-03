@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays,
   CreditCard,
@@ -12,6 +12,7 @@ import {
   PackageSearch,
   ReceiptText,
   ShoppingCart,
+  Settings,
   UsersRound,
   TreePalm,
   UserRound,
@@ -31,8 +32,10 @@ import { PurchasesPage } from './pages/PurchasesPage'
 import { FinanceAccountingPage } from './pages/FinanceAccountingPage'
 import { StaffManagementPage } from './pages/StaffManagementPage'
 import { MyAccountPage } from './pages/MyAccountPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { LoginPage } from './pages/LoginPage'
-import type { LoginResponse } from './types'
+import type { LoginResponse, SystemConfiguration } from './types'
+import { configureSystemPreferences, formatTodayLabel } from './utils'
 import { InstallAppButton } from './components/InstallAppButton'
 import { BrowserNotificationsButton } from './components/BrowserNotificationsButton'
 import { PageLoadingScreen } from './components/ui'
@@ -52,6 +55,7 @@ export type PageId =
   | 'purchases'
   | 'staff'
   | 'finance'
+  | 'settings'
   | 'account'
 
 const navigation = [
@@ -67,6 +71,7 @@ const navigation = [
   { id: 'payment-receipts', label: 'Payment receipts', icon: CreditCard },
   { id: 'invoices', label: 'Invoices', icon: FileText },
   { id: 'lodges', label: 'Lodges & cottages', icon: TreePalm },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ] as const
 
 function titleForPage(page: PageId): string {
@@ -106,6 +111,8 @@ function App() {
   const [notice, setNotice] = useState('')
   const [checkingToken, setCheckingToken] = useState(Boolean(token))
   const [authError, setAuthError] = useState('')
+  const [systemConfiguration, setSystemConfiguration] =
+    useState<SystemConfiguration | null>(null)
   const [unreadOrders, setUnreadOrders] = useState(0)
   const [unreadReservations, setUnreadReservations] = useState(0)
   const [unreadChats, setUnreadChats] = useState(0)
@@ -114,12 +121,10 @@ function App() {
   >(() => ('Notification' in window ? Notification.permission : 'unsupported'))
   const previousIncomingCounts = useRef<IncomingCounts | null>(null)
   const activePageRef = useRef<PageId>(activePage)
-  const [todayLabel] = useState(() =>
-    new Intl.DateTimeFormat('en-UG', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    }).format(new Date()),
+  const preferencesToken = useRef('')
+  const todayLabel = useMemo(
+    () => formatTodayLabel(systemConfiguration ?? undefined),
+    [systemConfiguration],
   )
 
   useEffect(() => {
@@ -147,6 +152,34 @@ function App() {
   useEffect(() => {
     window.sessionStorage.setItem('kalitusi-admin-page', activePage)
   }, [activePage])
+
+  useEffect(() => {
+    if (!token || checkingToken || activePage === 'account') return
+    if (preferencesToken.current === token) return
+
+    let active = true
+    preferencesToken.current = token
+    void api.systemSettings(token)
+      .then(({ configuration }) => {
+        if (!active) return
+        configureSystemPreferences(configuration)
+        setSystemConfiguration(configuration)
+      })
+      .catch((error: unknown) => {
+        if (!active || (error instanceof ApiError && [401, 403].includes(error.status))) {
+          return
+        }
+        setNotice(
+          error instanceof Error
+            ? `System preferences could not be loaded. ${error.message}`
+            : 'System preferences could not be loaded.',
+        )
+      })
+
+    return () => {
+      active = false
+    }
+  }, [activePage, checkingToken, token])
 
   useEffect(() => {
     if (!token || !('serviceWorker' in navigator)) return
@@ -276,6 +309,7 @@ function App() {
     window.sessionStorage.setItem('kalitusi-admin-user', result.username)
     setToken(result.token)
     setUsername(result.username)
+    preferencesToken.current = ''
     setAuthError('')
     setUnreadOrders(0)
     setUnreadReservations(0)
@@ -289,6 +323,14 @@ function App() {
     window.sessionStorage.setItem('kalitusi-admin-token', nextToken)
     setToken(nextToken)
   }
+
+  const handleConfigurationChange = useCallback(
+    (configuration: SystemConfiguration) => {
+      configureSystemPreferences(configuration)
+      setSystemConfiguration(configuration)
+    },
+    [],
+  )
 
   const handleLogout = async () => {
     try {
@@ -304,6 +346,9 @@ function App() {
       window.sessionStorage.removeItem('kalitusi-admin-user')
       setToken('')
       setUsername('')
+      setSystemConfiguration(null)
+      preferencesToken.current = ''
+      configureSystemPreferences(null)
       setUnreadOrders(0)
       setUnreadReservations(0)
       setUnreadChats(0)
@@ -322,6 +367,13 @@ function App() {
   }
 
   const pageProps = { token, notify: setNotice }
+  const businessDisplayName =
+    systemConfiguration?.trading_name
+    || systemConfiguration?.business_name
+    || 'Kalitusi'
+  const businessLogo =
+    systemConfiguration?.business_logo_url
+    || `${import.meta.env.BASE_URL}Kalitusi_Nature_Resort_Sunset_Logo.png`
 
   return (
     <div className="admin-shell">
@@ -336,12 +388,12 @@ function App() {
         <div className="brand-lockup">
           <div className="brand-mark">
             <img
-              src={`${import.meta.env.BASE_URL}Kalitusi_Nature_Resort_Sunset_Logo.png`}
-              alt=""
+              src={businessLogo}
+              alt={`${businessDisplayName} logo`}
             />
           </div>
           <div>
-            <strong>Kalitusi</strong>
+            <strong>{businessDisplayName}</strong>
             <span>RESORT OPERATIONS</span>
           </div>
           <button
@@ -516,6 +568,13 @@ function App() {
             <FinanceAccountingPage {...pageProps} />
           )}
           {activePage === 'staff' && <StaffManagementPage {...pageProps} />}
+          {activePage === 'settings' && (
+            <SettingsPage
+              token={token}
+              notify={setNotice}
+              onConfigurationChange={handleConfigurationChange}
+            />
+          )}
           {activePage === 'account' && (
             <MyAccountPage
               token={token}

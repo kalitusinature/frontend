@@ -483,6 +483,7 @@ export interface StaffUser {
   date_joined: string
   last_login: string | null
   must_change_password: boolean
+  roles: string[]
 }
 
 export interface StaffCreateInput {
@@ -490,11 +491,65 @@ export interface StaffCreateInput {
   email: string
   first_name: string
   last_name: string
+  roles?: string[]
 }
 
 export interface TemporaryPasswordResponse {
   staff: StaffUser
   temporary_password: string
+}
+
+export interface SystemConfiguration {
+  business_name: string
+  trading_name: string
+  business_logo_url: string
+  business_address: string
+  district: string
+  city: string
+  country: string
+  business_phone: string
+  business_email: string
+  website: string
+  registration_number: string
+  tax_identification_number: string
+  business_description: string
+  authorized_representative: string
+  default_currency: string
+  date_format: 'DMY' | 'MDY' | 'YMD'
+  time_format: '12h' | '24h'
+  time_zone: string
+  financial_year_start_month: number
+  number_locale: string
+  updated_at: string
+}
+
+export interface SettingsCapabilities {
+  can_manage_business: boolean
+  can_manage_users: boolean
+  can_manage_accounting: boolean
+}
+
+export interface SystemConfigurationResponse {
+  configuration: SystemConfiguration
+  capabilities: SettingsCapabilities
+}
+
+export interface StaffRole {
+  id: number
+  name: string
+  user_count: number
+  permission_count: number
+}
+
+export interface SettingsAuditEntry {
+  id: number
+  category: string
+  target_type: string
+  target_id: string
+  changes: Record<string, { old: unknown; new: unknown }>
+  source: string
+  actor: string
+  created_at: string
 }
 
 export type ProductInput = Omit<
