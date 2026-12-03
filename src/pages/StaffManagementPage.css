@@ -4,9 +4,22 @@
   gap: 18px;
 }
 
+.staff-page > .page-heading {
+  align-items: flex-end;
+  gap: clamp(18px, 3vw, 36px);
+  margin-bottom: 0;
+}
+
+.staff-page > .page-heading > div:first-child {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
 .staff-tabs {
   display: flex;
   min-width: 0;
+  flex: 0 1 auto;
+  justify-content: flex-end;
   gap: 5px;
   overflow-x: auto;
   padding: 5px;
@@ -308,6 +321,21 @@
 }
 
 @media (max-width: 900px) {
+  .staff-page > .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .staff-page > .page-heading > div:first-child {
+    flex-basis: auto;
+  }
+
+  .staff-tabs {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
   .staff-organization {
     grid-template-columns: minmax(0, 1fr);
   }

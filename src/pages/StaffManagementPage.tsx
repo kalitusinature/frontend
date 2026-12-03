@@ -187,20 +187,22 @@ export function StaffManagementPage({
         eyebrow="PEOPLE & OPERATIONS"
         title="Staff Management"
         description="Manage employee records, departments and positions from one workspace."
+        action={
+          <div className="staff-tabs" role="tablist" aria-label="Staff management sections">
+            {staffTabs.map((item) => (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === item.value}
+                key={item.value}
+                onClick={() => setTab(item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        }
       />
-      <div className="staff-tabs" role="tablist" aria-label="Staff management sections">
-        {staffTabs.map((item) => (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === item.value}
-            key={item.value}
-            onClick={() => setTab(item.value)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
       {error && <ErrorState message={error} retry={reload} />}
       {loading ? <LoadingState label="Loading staff records…" /> : (
         <>
