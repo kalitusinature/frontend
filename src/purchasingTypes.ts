@@ -149,6 +149,17 @@ export interface InventoryRecipe {
   }>
 }
 
+export interface StaffEmployeeAssignment {
+  id: number
+  previous_department: string
+  new_department: string
+  previous_position: string
+  new_position: string
+  reason: string
+  actor: string
+  changed_at: string
+}
+
 export interface InventoryRecipeDashboard {
   total_recipes: number
   configured_recipes: number
@@ -561,33 +572,84 @@ export interface StaffEmployee extends FinanceEmployee {
   bank_account_number?: string
   mobile_money_provider?: string
   mobile_money_number?: string
+  assignment_history?: StaffEmployeeAssignment[]
 }
 
 export interface StaffDepartment {
   id: number
   name: string
   code: string
+  description: string
   manager_id: number | null
   manager: string
   is_active: boolean
   employee_count: number
+  active_employee_count: number
   position_count: number
+  active_position_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface StaffDepartmentDetails extends StaffDepartment {
+  employees: Array<{
+    id: number
+    name: string
+    employee_number: string
+    position: string
+    is_active: boolean
+  }>
+  positions: StaffPosition[]
+  history: StaffRecordHistory[]
 }
 
 export interface StaffPosition {
   id: number
   name: string
+  code: string
   department_id: number
   department: string
+  job_description: string
   responsibilities: string
+  reports_to_id: number | null
+  reports_to: string
   is_active: boolean
   employee_count: number
+  active_employee_count: number
+  active_reporting_position_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface StaffPositionDetails extends StaffPosition {
+  employees: Array<{
+    id: number
+    name: string
+    employee_number: string
+    is_active: boolean
+  }>
+  history: StaffRecordHistory[]
+}
+
+export interface StaffRecordHistory {
+  id: number
+  action: string
+  actor: string
+  created_at: string
+  details: Record<string, unknown>
 }
 
 export interface StaffOverviewData {
   total_employees: number
   active_employees: number
   inactive_employees: number
+  total_departments: number
+  active_departments: number
+  total_positions: number
+  active_positions: number
+  employees_assigned: number
+  departments_without_managers: number
+  departments_without_employees: number
   by_department: Array<{
     department_id: number | null
     department: string

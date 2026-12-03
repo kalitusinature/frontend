@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Pencil, Plus, Search, Users } from 'lucide-react'
+import { Eye, Pencil, Plus, Search, Users } from 'lucide-react'
 import { api } from '../api'
 import type {
   StaffDepartment,
   StaffEmployee,
   StaffOverviewData,
   StaffPosition,
+  StaffPositionDetails,
+  StaffDepartmentDetails,
 } from '../purchasingTypes'
 import { EmptyState, ErrorState, FormField, LoadingState, Modal, PageHeading, StatusPill } from '../components/ui'
 import { formatUGX } from '../utils'
@@ -113,6 +115,18 @@ export function StaffManagementPage({
   const [departmentToEdit, setDepartmentToEdit] = useState<StaffDepartment | null>(null)
   const [positionModalOpen, setPositionModalOpen] = useState(false)
   const [positionToEdit, setPositionToEdit] = useState<StaffPosition | null>(null)
+  const [departmentSearch, setDepartmentSearch] = useState('')
+  const [departmentStatusFilter, setDepartmentStatusFilter] = useState('all')
+  const [departmentManagerFilter, setDepartmentManagerFilter] = useState('')
+  const [departmentSort, setDepartmentSort] = useState('name')
+  const [positionSearch, setPositionSearch] = useState('')
+  const [positionDepartmentFilter, setPositionDepartmentFilter] = useState('')
+  const [positionStatusFilter, setPositionStatusFilter] = useState('all')
+  const [positionSort, setPositionSort] = useState('name')
+  const [organizationDetail, setOrganizationDetail] = useState<{
+    kind: 'department' | 'position'
+    id: number
+  } | null>(null)
 
   useEffect(() => {
     let active = true
@@ -156,6 +170,46 @@ export function StaffManagementPage({
     return matchesText && matchesDepartment && matchesStatus
   }), [employees, query, departmentFilter, activeFilter])
 
+  const filteredDepartments = useMemo(() => {
+    const search = departmentSearch.trim().toLowerCase()
+    return departments
+      .filter((department) => !search
+        || department.name.toLowerCase().includes(search)
+        || department.code.toLowerCase().includes(search))
+      .filter((department) => departmentStatusFilter === 'all'
+        || department.is_active === (departmentStatusFilter === 'active'))
+      .filter((department) => !departmentManagerFilter
+        || (departmentManagerFilter === 'none'
+          ? department.manager_id === null
+          : String(department.manager_id) === departmentManagerFilter))
+      .sort((left, right) => departmentSort === 'employee_count' || departmentSort === '-employee_count'
+        ? (departmentSort === '-employee_count'
+          ? right.employee_count - left.employee_count
+          : left.employee_count - right.employee_count) || left.name.localeCompare(right.name)
+        : departmentSort === '-name'
+          ? right.name.localeCompare(left.name)
+          : left.name.localeCompare(right.name))
+  }, [departments, departmentSearch, departmentStatusFilter, departmentManagerFilter, departmentSort])
+
+  const filteredPositions = useMemo(() => {
+    const search = positionSearch.trim().toLowerCase()
+    return positions
+      .filter((position) => !search
+        || position.name.toLowerCase().includes(search)
+        || position.code.toLowerCase().includes(search))
+      .filter((position) => !positionDepartmentFilter
+        || String(position.department_id) === positionDepartmentFilter)
+      .filter((position) => positionStatusFilter === 'all'
+        || position.is_active === (positionStatusFilter === 'active'))
+      .sort((left, right) => positionSort === 'employee_count' || positionSort === '-employee_count'
+        ? (positionSort === '-employee_count'
+          ? right.employee_count - left.employee_count
+          : left.employee_count - right.employee_count) || left.name.localeCompare(right.name)
+        : positionSort === '-name'
+          ? right.name.localeCompare(left.name)
+          : left.name.localeCompare(right.name))
+  }, [positions, positionSearch, positionDepartmentFilter, positionStatusFilter, positionSort])
+
   const closeEmployeeModal = () => {
     setEmployeeModalOpen(false)
     setEmployeeToEdit(null)
@@ -179,6 +233,67 @@ export function StaffManagementPage({
     closePositionModal()
     reload()
     notify(message)
+  }
+  const initializeSuggestedDepartments = async () => {
+    try {
+      const result = await api.initializeStaffDepartments(token)
+      reload()
+      notify(result.created_count
+        ? `${result.created_count} suggested department${result.created_count === 1 ? '' : 's'} added.`
+        : 'Suggested departments are already set up.')
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not initialize suggested departments.')
+    }
+  }
+  const toggleDepartment = async (department: StaffDepartment) => {
+    if (department.is_active) {
+      const warning = `Deactivate ${department.name} (${department.code})?\n\n${department.employee_count} employee(s), including ${department.active_employee_count} active, and ${department.position_count} position(s) are assigned. Active employees must be reassigned first; historical assignments remain intact.`
+      if (department.active_employee_count > 0) {
+        window.alert(warning)
+        return
+      }
+      if (!window.confirm(warning)) return
+    }
+    try {
+      await api.updateStaffDepartment(token, department.id, { is_active: !department.is_active })
+      reload()
+      notify(`Department ${department.is_active ? 'deactivated' : 'activated'}.`)
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not update department status.')
+    }
+  }
+  const togglePosition = async (position: StaffPosition) => {
+    if (position.is_active) {
+      const warning = `Deactivate ${position.name} (${position.code})?\n\n${position.employee_count} employee(s), including ${position.active_employee_count} active, are assigned. Active employees must be reassigned first; historical assignments remain intact.`
+      if (position.active_employee_count > 0) {
+        window.alert(warning)
+        return
+      }
+      if (!window.confirm(warning)) return
+    }
+    try {
+      await api.updateStaffPosition(token, position.id, { is_active: !position.is_active })
+      reload()
+      notify(`Position ${position.is_active ? 'deactivated' : 'activated'}.`)
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not update position status.')
+    }
+  }
+  const editOrganizationDetail = (detail: { kind: 'department' | 'position'; id: number }) => {
+    setOrganizationDetail(null)
+    if (detail.kind === 'department') {
+      const department = departments.find((row) => row.id === detail.id)
+      if (department) {
+        setDepartmentToEdit(department)
+        setDepartmentModalOpen(true)
+      }
+    } else {
+      const position = positions.find((row) => row.id === detail.id)
+      if (position) {
+        setPositionToEdit(position)
+        setPositionModalOpen(true)
+      }
+    }
   }
 
   return (
@@ -309,54 +424,87 @@ export function StaffManagementPage({
           )}
 
           {tab === 'departments' && (
-            <section className="staff-organization">
+            <>
+              {overview && (
+                <div className="staff-metrics staff-organization-metrics">
+                  <article className="staff-metric"><span className="staff-metric-icon"><Users size={17} /></span><div><small>Departments</small><strong>{overview.active_departments} <small>active / {overview.total_departments} total</small></strong></div></article>
+                  <article className="staff-metric"><span className="staff-metric-icon active"><Users size={17} /></span><div><small>Positions</small><strong>{overview.active_positions} <small>active / {overview.total_positions} total</small></strong></div></article>
+                  <article className="staff-metric"><span className="staff-metric-icon"><Users size={17} /></span><div><small>Active employees assigned</small><strong>{overview.employees_assigned}</strong></div></article>
+                  <article className="staff-metric"><span className="staff-metric-icon inactive"><Users size={17} /></span><div><small>Departments without managers</small><strong>{overview.departments_without_managers}</strong><small>{overview.departments_without_employees} departments without employees</small></div></article>
+                </div>
+              )}
+              <section className="staff-organization">
               <section className="staff-panel">
                 <div className="staff-panel-heading">
                   <div><span className="staff-eyebrow">ORGANIZATION</span><h2>Departments</h2></div>
-                  <button type="button" className="button button-primary" onClick={() => setDepartmentModalOpen(true)}><Plus size={15} /> Add department</button>
+                  <div className="staff-row-actions">
+                    <button type="button" className="button button-outline button-small" onClick={() => void initializeSuggestedDepartments()}>Add suggested</button>
+                    <button type="button" className="button button-primary" onClick={() => { setDepartmentToEdit(null); setDepartmentModalOpen(true) }}><Plus size={15} /> Add department</button>
+                  </div>
                 </div>
-                {departments.length ? (
+                <div className="staff-filters organization-filters">
+                  <label className="staff-search"><Search size={16} /><input value={departmentSearch} onChange={(event) => setDepartmentSearch(event.target.value)} placeholder="Search departments or code" /></label>
+                  <select aria-label="Filter departments by status" value={departmentStatusFilter} onChange={(event) => setDepartmentStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+                  <select aria-label="Filter departments by manager" value={departmentManagerFilter} onChange={(event) => setDepartmentManagerFilter(event.target.value)}><option value="">All managers</option><option value="none">No manager</option>{employees.filter((employee) => employee.is_active).map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select>
+                  <select aria-label="Sort departments" value={departmentSort} onChange={(event) => setDepartmentSort(event.target.value)}><option value="name">Name A–Z</option><option value="-name">Name Z–A</option><option value="-employee_count">Most employees</option><option value="employee_count">Fewest employees</option></select>
+                </div>
+                {filteredDepartments.length ? (
                   <div className="table-wrap staff-table-wrap">
                     <table className="data-table staff-table">
                       <thead><tr><th>Department</th><th>Manager</th><th>Employees</th><th>Positions</th><th>Status</th><th>Actions</th></tr></thead>
-                      <tbody>{departments.map((department) => (
+                      <tbody>{filteredDepartments.map((department) => (
                         <tr key={department.id}>
                           <td><strong>{department.name}</strong><small>{department.code}</small></td>
                           <td>{department.manager || '—'}</td>
                           <td>{department.employee_count}</td>
                           <td>{department.position_count}</td>
                           <td><StatusPill status={department.is_active ? 'active' : 'inactive'} /></td>
-                          <td><button type="button" className="button button-outline button-small" onClick={() => { setDepartmentToEdit(department); setDepartmentModalOpen(true) }}><Pencil size={13} /> Edit</button></td>
+                          <td><div className="staff-row-actions">
+                            <button type="button" className="button button-outline button-small" onClick={() => setOrganizationDetail({ kind: 'department', id: department.id })}><Eye size={13} /> View</button>
+                            <button type="button" className="button button-outline button-small" onClick={() => { setDepartmentToEdit(department); setDepartmentModalOpen(true) }}><Pencil size={13} /> Edit</button>
+                            <button type="button" className="button button-outline button-small" onClick={() => void toggleDepartment(department)}>{department.is_active ? 'Deactivate' : 'Activate'}</button>
+                          </div></td>
                         </tr>
                       ))}</tbody>
                     </table>
                   </div>
-                ) : <EmptyState title="No departments configured" description="Create departments that reflect how the resort is organized." />}
+                ) : departments.length ? <EmptyState title="No matching departments" description="Change your search or filters to see departments." /> : <EmptyState title="No departments configured" description="Add a department or initialize Kalitusi’s suggested departments to get started." />}
               </section>
 
               <section className="staff-panel">
                 <div className="staff-panel-heading">
                   <div><span className="staff-eyebrow">JOB CATALOG</span><h2>Positions</h2></div>
-                  <button type="button" className="button button-primary" onClick={() => setPositionModalOpen(true)} disabled={!departments.some((department) => department.is_active)}><Plus size={15} /> Add position</button>
+                  <button type="button" className="button button-primary" onClick={() => { setPositionToEdit(null); setPositionModalOpen(true) }} disabled={!departments.some((department) => department.is_active)}><Plus size={15} /> Add position</button>
                 </div>
-                {positions.length ? (
+                <div className="staff-filters organization-filters">
+                  <label className="staff-search"><Search size={16} /><input value={positionSearch} onChange={(event) => setPositionSearch(event.target.value)} placeholder="Search positions or code" /></label>
+                  <select aria-label="Filter positions by department" value={positionDepartmentFilter} onChange={(event) => setPositionDepartmentFilter(event.target.value)}><option value="">All departments</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select>
+                  <select aria-label="Filter positions by status" value={positionStatusFilter} onChange={(event) => setPositionStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+                  <select aria-label="Sort positions" value={positionSort} onChange={(event) => setPositionSort(event.target.value)}><option value="name">Title A–Z</option><option value="-name">Title Z–A</option><option value="-employee_count">Most employees</option><option value="employee_count">Fewest employees</option></select>
+                </div>
+                {filteredPositions.length ? (
                   <div className="table-wrap staff-table-wrap">
                     <table className="data-table staff-table">
                       <thead><tr><th>Position</th><th>Department</th><th>Employees</th><th>Status</th><th>Actions</th></tr></thead>
-                      <tbody>{positions.map((position) => (
+                      <tbody>{filteredPositions.map((position) => (
                         <tr key={position.id}>
-                          <td><strong>{position.name}</strong><small>{position.responsibilities || 'No responsibilities defined'}</small></td>
+                          <td><strong>{position.name}</strong><small>{position.code} · {position.responsibilities || 'No responsibilities defined'}</small></td>
                           <td>{position.department}</td>
                           <td>{position.employee_count}</td>
                           <td><StatusPill status={position.is_active ? 'active' : 'inactive'} /></td>
-                          <td><button type="button" className="button button-outline button-small" onClick={() => { setPositionToEdit(position); setPositionModalOpen(true) }}><Pencil size={13} /> Edit</button></td>
+                          <td><div className="staff-row-actions">
+                            <button type="button" className="button button-outline button-small" onClick={() => setOrganizationDetail({ kind: 'position', id: position.id })}><Eye size={13} /> View</button>
+                            <button type="button" className="button button-outline button-small" onClick={() => { setPositionToEdit(position); setPositionModalOpen(true) }}><Pencil size={13} /> Edit</button>
+                            <button type="button" className="button button-outline button-small" onClick={() => void togglePosition(position)}>{position.is_active ? 'Deactivate' : 'Activate'}</button>
+                          </div></td>
                         </tr>
                       ))}</tbody>
                     </table>
                   </div>
-                ) : <EmptyState title="No positions configured" description="Create job positions and link them to departments." />}
+                ) : positions.length ? <EmptyState title="No matching positions" description="Change your search or filters to see positions." /> : <EmptyState title="No positions configured" description="Create job positions and link them to active departments." />}
               </section>
-            </section>
+              </section>
+            </>
           )}
         </>
       )}
@@ -377,7 +525,8 @@ export function StaffManagementPage({
         <DepartmentModal
           token={token}
           department={departmentToEdit}
-          employees={employees.filter((employee) => employee.is_active)}
+          employees={employees.filter((employee) =>
+            employee.is_active || employee.id === departmentToEdit?.manager_id)}
           onClose={closeDepartmentModal}
           onSaved={() => refresh(departmentToEdit ? 'Department updated.' : 'Department created.')}
         />
@@ -386,9 +535,19 @@ export function StaffManagementPage({
         <PositionModal
           token={token}
           position={positionToEdit}
-          departments={departments.filter((department) => department.is_active)}
+          departments={departments.filter((department) =>
+            department.is_active || department.id === positionToEdit?.department_id)}
+          positions={positions}
           onClose={closePositionModal}
           onSaved={() => refresh(positionToEdit ? 'Position updated.' : 'Position created.')}
+        />
+      )}
+      {organizationDetail && (
+        <OrganizationDetailModal
+          token={token}
+          detail={organizationDetail}
+          onClose={() => setOrganizationDetail(null)}
+          onEdit={() => editOrganizationDetail(organizationDetail)}
         />
       )}
     </div>
@@ -417,6 +576,8 @@ function EmployeeModal({
   const [detailsError, setDetailsError] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [assignmentReason, setAssignmentReason] = useState('')
+  const [assignmentHistory, setAssignmentHistory] = useState<StaffEmployee['assignment_history']>([])
 
   useEffect(() => {
     let active = true
@@ -427,9 +588,10 @@ function EmployeeModal({
       .then((record) => {
         if (!active) return
         const nameParts = record.name.trim().split(/\s+/)
+        const { assignment_history: history, ...employeeRecord } = record
         setForm({
           ...blankEmployeeForm(),
-          ...record,
+          ...employeeRecord,
           first_name: record.first_name || nameParts[0] || '',
           last_name: record.last_name || nameParts.slice(1).join(' '),
           date_of_birth: record.date_of_birth ?? '',
@@ -449,6 +611,7 @@ function EmployeeModal({
           mobile_money_number: record.mobile_money_number ?? '',
           payment_method: record.payment_method ?? '',
         })
+        setAssignmentHistory(history ?? [])
       })
       .catch((requestError: unknown) => setDetailsError(requestError instanceof Error ? requestError.message : 'Could not load employee details.'))
       .finally(() => { if (active) setLoading(false) })
@@ -464,7 +627,7 @@ function EmployeeModal({
     setSaving(true)
     setError('')
     try {
-      if (employee) await api.updateStaffEmployee(token, employee.id, form)
+      if (employee) await api.updateStaffEmployee(token, employee.id, { ...form, assignment_reason: assignmentReason })
       else await api.createStaffEmployee(token, form)
       onSaved()
     } catch (requestError) {
@@ -502,8 +665,8 @@ function EmployeeModal({
           <section className="staff-form-section">
             <h3>Employment details</h3>
             <div className="form-grid">
-              <FormField label="Department"><select value={form.department_id} onChange={(event) => { setField('department_id', event.target.value); setField('position_id', '') }}><option value="">Unassigned</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></FormField>
-              <FormField label="Job position"><select value={form.position_id} onChange={(event) => setField('position_id', event.target.value)}><option value="">Select position</option>{availablePositions.map((position) => <option key={position.id} value={position.id}>{position.name}</option>)}</select></FormField>
+              <FormField label="Department"><select value={form.department_id} onChange={(event) => { setField('department_id', event.target.value); setField('position_id', '') }}><option value="">Unassigned</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}{employee && departments.every((department) => String(department.id) !== form.department_id) && form.department_id && <option value={form.department_id}>{employee.department} (Inactive — current)</option>}</select></FormField>
+              <FormField label="Job position"><select value={form.position_id} onChange={(event) => setField('position_id', event.target.value)}><option value="">Select position</option>{availablePositions.map((position) => <option key={position.id} value={position.id}>{position.name}</option>)}{employee && form.position_id && availablePositions.every((position) => String(position.id) !== form.position_id) && <option value={form.position_id}>{employee.position} (Inactive — current)</option>}</select></FormField>
               <FormField label="Employment type"><select value={form.employment_type} onChange={(event) => setField('employment_type', event.target.value)}><option value="permanent">Permanent</option><option value="contract">Contract</option><option value="casual">Casual</option><option value="seasonal">Seasonal</option><option value="intern">Intern</option></select></FormField>
               <FormField label="Reporting manager"><select value={form.reporting_manager_id} onChange={(event) => setField('reporting_manager_id', event.target.value)}><option value="">None</option>{employees.filter((item) => item.id !== employee?.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></FormField>
               <FormField label="Date hired"><input type="date" value={form.date_hired} onChange={(event) => setField('date_hired', event.target.value)} /></FormField>
@@ -514,8 +677,22 @@ function EmployeeModal({
               <FormField label="Employee category"><input value={form.employee_category} onChange={(event) => setField('employee_category', event.target.value)} /></FormField>
               <FormField label="Basic salary reference (UGX)"><input required type="number" min="0" step="0.01" value={form.basic_salary_ugx} onChange={(event) => setField('basic_salary_ugx', event.target.value)} /></FormField>
               <FormField label="Payment method"><select value={form.payment_method} onChange={(event) => setField('payment_method', event.target.value)}><option value="">Not specified</option><option value="bank">Bank</option><option value="mobile_money">Mobile money</option><option value="cash">Cash</option></select></FormField>
+              {employee && <FormField className="staff-form-wide" label="Assignment change reason (optional)"><input maxLength={255} value={assignmentReason} onChange={(event) => setAssignmentReason(event.target.value)} placeholder="e.g. Promotion, transfer, or role change" /></FormField>}
             </div>
           </section>
+          {employee && assignmentHistory?.length ? (
+            <section className="staff-form-section">
+              <h3>Department & position history</h3>
+              <div className="staff-history-list">
+                {assignmentHistory.map((assignment) => (
+                  <article key={assignment.id}>
+                    <strong>{assignment.previous_department || 'Unassigned'} · {assignment.previous_position || 'No position'} → {assignment.new_department || 'Unassigned'} · {assignment.new_position || 'No position'}</strong>
+                    <small>{new Date(assignment.changed_at).toLocaleString()} · {assignment.actor}{assignment.reason ? ` · ${assignment.reason}` : ''}</small>
+                  </article>
+                ))}
+              </div>
+            </section>
+          ) : null}
           <section className="staff-form-section">
             <h3>Restricted payment details</h3>
             <div className="form-grid">
@@ -553,17 +730,28 @@ function DepartmentModal({
 }) {
   const [name, setName] = useState(department?.name ?? '')
   const [code, setCode] = useState(department?.code ?? '')
+  const [description, setDescription] = useState(department?.description ?? '')
   const [managerId, setManagerId] = useState(department?.manager_id ? String(department.manager_id) : '')
   const [isActive, setIsActive] = useState(department?.is_active ?? true)
+  const [codeManuallyEdited, setCodeManuallyEdited] = useState(Boolean(department?.code))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const departmentCode = codeManuallyEdited ? code : toOrganizationCode(name)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (department?.is_active && !isActive) {
+      const warning = `Deactivate ${department.name}?\n\n${department.employee_count} employee(s), including ${department.active_employee_count} active, and ${department.position_count} position(s) are assigned. Active employees must be reassigned first; historical assignments remain intact.`
+      if (department.active_employee_count > 0) {
+        setError(warning)
+        return
+      }
+      if (!window.confirm(warning)) return
+    }
     setSaving(true)
     setError('')
     try {
-      const input = { name, code, manager_id: managerId || null, is_active: isActive }
+      const input = { name, code: departmentCode, description, manager_id: managerId || null, is_active: isActive }
       if (department) await api.updateStaffDepartment(token, department.id, input)
       else await api.createStaffDepartment(token, input)
       onSaved()
@@ -578,11 +766,12 @@ function DepartmentModal({
     <Modal title={department ? 'Edit department' : 'Add department'} subtitle="Departments are shared with finance reporting." onClose={onClose}>
       <form className="editor-form staff-form" onSubmit={(event) => void submit(event)}>
         <div className="form-grid">
-          <FormField label="Department name"><input required value={name} onChange={(event) => setName(event.target.value)} /></FormField>
-          <FormField label="Department code"><input required value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} /></FormField>
+          <FormField label="Department name"><input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></FormField>
+          <FormField label="Department code"><input required maxLength={32} value={departmentCode} onChange={(event) => { setCode(event.target.value.toUpperCase()); setCodeManuallyEdited(Boolean(event.target.value)) }} /><small>Generated from the department name. You can edit it.</small></FormField>
           <FormField label="Department manager"><select value={managerId} onChange={(event) => setManagerId(event.target.value)}><option value="">Not assigned</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></FormField>
+          <FormField className="staff-form-wide" label="Description"><textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></FormField>
         </div>
-        {department && <label className="staff-active-toggle"><input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} /> Department is active</label>}
+        <label className="staff-active-toggle"><input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} /> Department is active</label>
         {error && <ErrorState message={error} />}
         <div className="staff-form-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancel</button><button type="submit" className="button button-primary" disabled={saving}>{saving ? 'Saving…' : department ? 'Save changes' : 'Add department'}</button></div>
       </form>
@@ -594,28 +783,59 @@ function PositionModal({
   token,
   position,
   departments,
+  positions,
   onClose,
   onSaved,
 }: {
   token: string
   position: StaffPosition | null
   departments: StaffDepartment[]
+  positions: StaffPosition[]
   onClose: () => void
   onSaved: () => void
 }) {
   const [name, setName] = useState(position?.name ?? '')
   const [departmentId, setDepartmentId] = useState(position ? String(position.department_id) : '')
+  const [code, setCode] = useState(position?.code ?? '')
+  const [jobDescription, setJobDescription] = useState(position?.job_description ?? '')
   const [responsibilities, setResponsibilities] = useState(position?.responsibilities ?? '')
+  const [reportsToId, setReportsToId] = useState(position?.reports_to_id ? String(position.reports_to_id) : '')
   const [isActive, setIsActive] = useState(position?.is_active ?? true)
+  const [codeManuallyEdited, setCodeManuallyEdited] = useState(Boolean(position?.code))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const departmentCode = departments.find((row) => String(row.id) === departmentId)?.code ?? ''
+  const positionCode = codeManuallyEdited
+    ? code
+    : toOrganizationCode(`${departmentCode}_${name}`)
+
+  const availableSupervisors = positions.filter((row) =>
+    String(row.department_id) === departmentId
+    && row.id !== position?.id
+    && (row.is_active || row.id === position?.reports_to_id))
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (position?.is_active && !isActive) {
+      const warning = `Deactivate ${position.name}?\n\n${position.employee_count} employee(s), including ${position.active_employee_count} active, and ${position.active_reporting_position_count} active reporting position(s) are assigned. Reassign active employees and update reporting positions first.`
+      if (position.active_employee_count > 0 || position.active_reporting_position_count > 0) {
+        setError(warning)
+        return
+      }
+      if (!window.confirm(warning)) return
+    }
     setSaving(true)
     setError('')
     try {
-      const input = { name, department_id: departmentId, responsibilities, is_active: isActive }
+      const input = {
+        name,
+        code: positionCode,
+        department_id: departmentId,
+        job_description: jobDescription,
+        responsibilities,
+        reports_to_id: reportsToId || null,
+        is_active: isActive,
+      }
       if (position) await api.updateStaffPosition(token, position.id, input)
       else await api.createStaffPosition(token, input)
       onSaved()
@@ -630,14 +850,131 @@ function PositionModal({
     <Modal title={position ? 'Edit position' : 'Add position'} subtitle="Define positions within each department." onClose={onClose}>
       <form className="editor-form staff-form" onSubmit={(event) => void submit(event)}>
         <div className="form-grid">
-          <FormField label="Position name"><input required value={name} onChange={(event) => setName(event.target.value)} /></FormField>
-          <FormField label="Department"><select required value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}><option value="">Select department</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></FormField>
-          <FormField className="staff-form-wide" label="Responsibilities"><textarea rows={3} value={responsibilities} onChange={(event) => setResponsibilities(event.target.value)} /></FormField>
+          <FormField label="Position title"><input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></FormField>
+          <FormField label="Position code"><input maxLength={32} value={positionCode} onChange={(event) => { setCode(event.target.value.toUpperCase()); setCodeManuallyEdited(Boolean(event.target.value)) }} /><small>Generated from the department and title. You can edit it.</small></FormField>
+          <FormField label="Department"><select required value={departmentId} onChange={(event) => { setDepartmentId(event.target.value); setReportsToId('') }}><option value="">Select department</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}{department.is_active ? '' : ' (Inactive)'}</option>)}</select></FormField>
+          <FormField label="Reports to"><select value={reportsToId} onChange={(event) => setReportsToId(event.target.value)}><option value="">No reporting position</option>{availableSupervisors.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
+          <FormField className="staff-form-wide" label="Job description"><textarea rows={2} value={jobDescription} onChange={(event) => setJobDescription(event.target.value)} /></FormField>
+          <FormField className="staff-form-wide" label="Key responsibilities"><textarea rows={3} value={responsibilities} onChange={(event) => setResponsibilities(event.target.value)} /></FormField>
         </div>
-        {position && <label className="staff-active-toggle"><input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} /> Position is active</label>}
+        <label className="staff-active-toggle"><input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} /> Position is active</label>
         {error && <ErrorState message={error} />}
         <div className="staff-form-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancel</button><button type="submit" className="button button-primary" disabled={saving}>{saving ? 'Saving…' : position ? 'Save changes' : 'Add position'}</button></div>
       </form>
     </Modal>
   )
+}
+
+function OrganizationDetailModal({
+  token,
+  detail,
+  onClose,
+  onEdit,
+}: {
+  token: string
+  detail: { kind: 'department' | 'position'; id: number }
+  onClose: () => void
+  onEdit: () => void
+}) {
+  const [record, setRecord] = useState<StaffDepartmentDetails | StaffPositionDetails | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    const request = detail.kind === 'department'
+      ? api.staffDepartment(token, detail.id)
+      : api.staffPosition(token, detail.id)
+    request
+      .then((result) => { if (active) setRecord(result) })
+      .catch((requestError: unknown) => {
+        if (active) setError(requestError instanceof Error ? requestError.message : 'Could not load organization details.')
+      })
+    return () => { active = false }
+  }, [token, detail.kind, detail.id])
+
+  const title = record
+    ? `${record.name} · ${record.code}`
+    : detail.kind === 'department' ? 'Department details' : 'Position details'
+
+  return (
+    <Modal title={title} subtitle={detail.kind === 'department' ? 'Department profile and assigned workforce.' : 'Position profile and assigned employees.'} onClose={onClose}>
+      {!record && !error ? <LoadingState label="Loading organization details…" /> : error ? <ErrorState message={error} /> : record && (
+        <div className="staff-detail-content">
+          <div className="staff-detail-summary">
+            <div><small>Status</small><StatusPill status={record.is_active ? 'active' : 'inactive'} /></div>
+            <div><small>Employees assigned</small><strong>{record.employee_count}</strong></div>
+            <div><small>Created</small><strong>{new Date(record.created_at).toLocaleDateString()}</strong></div>
+            <div><small>Last updated</small><strong>{new Date(record.updated_at).toLocaleDateString()}</strong></div>
+          </div>
+          {detail.kind === 'department' && 'description' in record ? (
+            <>
+              <section className="staff-form-section">
+                <h3>Department information</h3>
+                <p>{record.description || 'No department description has been added.'}</p>
+                <p><strong>Department manager:</strong> {record.manager || 'Not assigned'}</p>
+                <p><strong>Active positions:</strong> {record.active_position_count} of {record.position_count}</p>
+              </section>
+              <section className="staff-form-section">
+                <h3>Employees ({record.employees.length})</h3>
+                {record.employees.length ? <div className="staff-detail-list">{record.employees.map((employee) => <div key={employee.id}><strong>{employee.name}</strong><span>{employee.employee_number} · {employee.position || 'No position'}</span><StatusPill status={employee.is_active ? 'active' : 'inactive'} /></div>)}</div> : <p>No employees are assigned to this department.</p>}
+              </section>
+              <section className="staff-form-section">
+                <h3>Positions ({record.positions.length})</h3>
+                {record.positions.length ? <div className="staff-detail-list">{record.positions.map((position) => <div key={position.id}><strong>{position.name}</strong><span>{position.code} · {position.employee_count} employee(s)</span><StatusPill status={position.is_active ? 'active' : 'inactive'} /></div>)}</div> : <p>No positions are configured for this department.</p>}
+              </section>
+              <OrganizationHistory rows={record.history} />
+            </>
+          ) : detail.kind === 'position' && 'job_description' in record ? (
+            <>
+              <section className="staff-form-section">
+                <h3>Position information</h3>
+                <p><strong>Department:</strong> {record.department}</p>
+                <p><strong>Reports to:</strong> {record.reports_to || 'Not specified'}</p>
+                <p>{record.job_description || 'No job description has been added.'}</p>
+                <p><strong>Responsibilities:</strong> {record.responsibilities || 'Not specified'}</p>
+              </section>
+              <section className="staff-form-section">
+                <h3>Assigned employees ({record.employees.length})</h3>
+                {record.employees.length ? <div className="staff-detail-list">{record.employees.map((employee) => <div key={employee.id}><strong>{employee.name}</strong><span>{employee.employee_number}</span><StatusPill status={employee.is_active ? 'active' : 'inactive'} /></div>)}</div> : <p>No employees are assigned to this position.</p>}
+              </section>
+              <OrganizationHistory rows={record.history} />
+            </>
+          ) : null}
+          <div className="staff-form-actions">
+            <button type="button" className="button button-outline" onClick={onClose}>Close</button>
+            <button type="button" className="button button-primary" onClick={onEdit}><Pencil size={14} /> Edit details</button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+function OrganizationHistory({ rows }: { rows: StaffDepartmentDetails['history'] }) {
+  return (
+    <section className="staff-form-section">
+      <h3>Change history</h3>
+      {rows.length ? (
+        <div className="staff-history-list">
+          {rows.map((row) => (
+            <article key={row.id}>
+              <strong>{row.action.replaceAll('_', ' ')}</strong>
+              <small>{new Date(row.created_at).toLocaleString()} · {row.actor}</small>
+            </article>
+          ))}
+        </div>
+      ) : <p>No changes have been recorded.</p>}
+    </section>
+  )
+}
+
+function toOrganizationCode(value: string) {
+  return value
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toUpperCase()
+    .slice(0, 32)
+    .replace(/_+$/g, '')
 }

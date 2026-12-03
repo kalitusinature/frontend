@@ -45,9 +45,11 @@ import type {
   FinancePayroll,
   FinanceReport,
   StaffDepartment,
+  StaffDepartmentDetails,
   StaffEmployee,
   StaffOverviewData,
   StaffPosition,
+  StaffPositionDetails,
   InventoryRecipe,
   InventoryRecipeDashboard,
   InventoryRecipeIngredientRow,
@@ -1389,8 +1391,33 @@ export const api = {
       { method: 'PATCH', body: jsonBody(input) },
     )
   },
-  staffDepartments(token: string) {
-    return request<StaffDepartment[]>('/staff/purchasing/staff-management/departments/', token)
+  staffDepartments(
+    token: string,
+    filters: { q?: string; status?: string; manager_id?: string; sort?: string } = {},
+  ) {
+    const params = new URLSearchParams()
+    if (filters.q) params.set('q', filters.q)
+    if (filters.status) params.set('status', filters.status)
+    if (filters.manager_id) params.set('manager_id', filters.manager_id)
+    if (filters.sort) params.set('sort', filters.sort)
+    const query = params.toString()
+    return request<StaffDepartment[]>(
+      `/staff/purchasing/staff-management/departments/${query ? `?${query}` : ''}`,
+      token,
+    )
+  },
+  initializeStaffDepartments(token: string) {
+    return request<{ created: Array<{ id: number; name: string; code: string }>; created_count: number }>(
+      '/staff/purchasing/staff-management/departments/',
+      token,
+      { method: 'PUT', body: jsonBody({}) },
+    )
+  },
+  staffDepartment(token: string, departmentId: number) {
+    return request<StaffDepartmentDetails>(
+      `/staff/purchasing/staff-management/departments/${departmentId}/`,
+      token,
+    )
   },
   createStaffDepartment(token: string, input: Record<string, unknown>) {
     return request<StaffDepartment>('/staff/purchasing/staff-management/departments/', token, {
@@ -1405,10 +1432,24 @@ export const api = {
       { method: 'PATCH', body: jsonBody(input) },
     )
   },
-  staffPositions(token: string, departmentId?: number) {
-    const query = departmentId ? `?department_id=${departmentId}` : ''
+  staffPositions(
+    token: string,
+    filters: { department_id?: number; q?: string; status?: string; sort?: string } = {},
+  ) {
+    const params = new URLSearchParams()
+    if (filters.department_id) params.set('department_id', String(filters.department_id))
+    if (filters.q) params.set('q', filters.q)
+    if (filters.status) params.set('status', filters.status)
+    if (filters.sort) params.set('sort', filters.sort)
+    const query = params.toString()
     return request<StaffPosition[]>(
-      `/staff/purchasing/staff-management/positions/${query}`,
+      `/staff/purchasing/staff-management/positions/${query ? `?${query}` : ''}`,
+      token,
+    )
+  },
+  staffPosition(token: string, positionId: number) {
+    return request<StaffPositionDetails>(
+      `/staff/purchasing/staff-management/positions/${positionId}/`,
       token,
     )
   },
