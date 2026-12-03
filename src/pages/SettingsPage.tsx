@@ -5,6 +5,8 @@ import {
   Clock3,
   KeyRound,
   LoaderCircle,
+  MessageSquare,
+  PhoneCall,
   Save,
   Settings2,
   Shield,
@@ -15,6 +17,7 @@ import { api } from '../api'
 import type {
   SettingsAuditEntry,
   SettingsCapabilities,
+  StaffCommunicationSettings,
   StaffRole,
   StaffUser,
   SystemConfiguration,
@@ -29,7 +32,7 @@ import { formatDateTime } from '../utils'
 import { ErrorState, LoadingState, PageHeading } from '../components/ui'
 import './SettingsPage.css'
 
-type SettingsTab = 'business' | 'general' | 'users' | 'accounting'
+type SettingsTab = 'business' | 'general' | 'users' | 'accounting' | 'communications'
 
 const settingsTabs: Array<{
   id: SettingsTab
@@ -40,6 +43,7 @@ const settingsTabs: Array<{
   { id: 'general', label: 'General preferences', icon: Settings2 },
   { id: 'users', label: 'Users & permissions', icon: UsersRound },
   { id: 'accounting', label: 'Accounting settings', icon: Shield },
+  { id: 'communications', label: 'Messages & Calls', icon: MessageSquare },
 ]
 
 const businessFields: Array<{
@@ -108,6 +112,7 @@ function SettingsPage({
   const [users, setUsers] = useState<StaffUser[]>([])
   const [roles, setRoles] = useState<StaffRole[]>([])
   const [accounting, setAccounting] = useState<PurchasingSettings | null>(null)
+  const [communicationSettings, setCommunicationSettings] = useState<StaffCommunicationSettings | null>(null)
   const [accounts, setAccounts] = useState<FinanceAccount[]>([])
   const [auditEntries, setAuditEntries] = useState<SettingsAuditEntry[]>([])
   const [roleDrafts, setRoleDrafts] = useState<Record<number, string[]>>({})
@@ -115,6 +120,7 @@ function SettingsPage({
   const [removeLogo, setRemoveLogo] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [liveKitTestBusy, setLiveKitTestBusy] = useState(false)
   const [error, setError] = useState('')
   const [loadWarnings, setLoadWarnings] = useState<Record<string, string>>({})
   const [newUser, setNewUser] = useState({
@@ -147,7 +153,7 @@ function SettingsPage({
         onConfigurationChange(response.configuration)
 
         const warnings: Record<string, string> = {}
-        const [userData, accountingData, accountData, auditData] = await Promise.all([
+        const [userData, accountingData, accountData, auditData, communicationData] = await Promise.all([
           response.capabilities.can_manage_users
             ? Promise.all([api.staffUsers(token), api.staffAccountRoles(token)])
                 .then(([loadedUsers, loadedRoles]) => ({ loadedUsers, loadedRoles }))
@@ -174,6 +180,12 @@ function SettingsPage({
                 return null
               })
             : Promise.resolve(null),
+          response.capabilities.can_manage_business
+            ? api.staffCommunicationSettings(token).catch((cause: unknown) => {
+                warnings.communications = getErrorMessage(cause, 'Communication settings could not be loaded.')
+                return null
+              })
+            : Promise.resolve(null),
         ])
 
         if (!active) return
@@ -187,6 +199,7 @@ function SettingsPage({
           )
         }
         setAccounting(accountingData)
+        setCommunicationSettings(communicationData)
         setAccounts(accountData ?? [])
         setAuditEntries(auditData ?? [])
         setLoadWarnings(warnings)
@@ -277,6 +290,45 @@ function SettingsPage({
     }
   }
 
+  const saveCommunicationSettings = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!communicationSettings) return
+    setBusy(true)
+    try {
+      const saved = await api.saveStaffCommunicationSettings(token, {
+        messaging_enabled: communicationSettings.messaging_enabled,
+        voice_enabled: communicationSettings.voice_enabled,
+      })
+      setCommunicationSettings(saved)
+      notify('Messages & Calls settings saved.')
+    } catch (cause: unknown) {
+      notify(`Messages & Calls settings could not be saved. ${getErrorMessage(cause, 'Try again.')}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const testLiveKitConnection = async () => {
+    setLiveKitTestBusy(true)
+    try {
+      const result = await api.testStaffLiveKit(token)
+      setCommunicationSettings(await api.staffCommunicationSettings(token))
+      notify(result.detail)
+    } catch (cause: unknown) {
+      notify(`LiveKit connection test failed. ${getErrorMessage(cause, 'Try again.')}`)
+      try {
+        setCommunicationSettings(await api.staffCommunicationSettings(token))
+      } catch (refreshError: unknown) {
+        setLoadWarnings((current) => ({
+          ...current,
+          communications: getErrorMessage(refreshError, 'Communication status could not be refreshed.'),
+        }))
+      }
+    } finally {
+      setLiveKitTestBusy(false)
+    }
+  }
+
   const createUser = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setBusy(true)
@@ -363,6 +415,7 @@ function SettingsPage({
             (id === 'business' && !capabilities.can_manage_business)
             || (id === 'users' && !capabilities.can_manage_users)
             || (id === 'accounting' && !capabilities.can_manage_accounting)
+            || (id === 'communications' && !capabilities.can_manage_business)
           return (
             <button
               className={activeTab === id ? 'settings-tab active' : 'settings-tab'}
@@ -730,7 +783,91 @@ function SettingsPage({
           )
         )}
 
-        {capabilities.can_manage_business && activeTab !== 'users' && (
+        {activeTab === 'communications' && (
+          capabilities.can_manage_business ? (
+            communicationSettings ? (
+              <form className="settings-form" onSubmit={(event) => void saveCommunicationSettings(event)}>
+                {loadWarnings.communications && <InlineWarning message={loadWarnings.communications} />}
+                <div className="settings-card settings-communications-card">
+                  <div className="settings-card-heading">
+                    <div><h3>Staff messaging</h3><p>Enable or pause direct staff conversations and realtime delivery.</p></div>
+                    <MessageSquare size={20} />
+                  </div>
+                  <label className="settings-communication-toggle">
+                    <input
+                      type="checkbox"
+                      checked={communicationSettings.messaging_enabled}
+                      onChange={(event) => setCommunicationSettings({
+                        ...communicationSettings,
+                        messaging_enabled: event.target.checked,
+                      })}
+                    />
+                    <span><strong>Enable staff messaging</strong><small>Messages remain stored in the application database.</small></span>
+                  </label>
+                </div>
+
+                <div className="settings-card settings-communications-card">
+                  <div className="settings-card-heading">
+                    <div><h3>Voice calls</h3><p>Calls use LiveKit; credentials are never sent to the browser.</p></div>
+                    <PhoneCall size={20} />
+                  </div>
+                  <div className="settings-communication-status">
+                    <span>LiveKit connection</span>
+                    <strong className={communicationSettings.livekit_status === 'Connected' ? 'connected' : ''}>
+                      {communicationSettings.livekit_status}
+                    </strong>
+                    {communicationSettings.livekit_url && <small>{communicationSettings.livekit_url}</small>}
+                    {communicationSettings.livekit_tested_at && (
+                      <small>Last tested {formatDateTime(communicationSettings.livekit_tested_at)}</small>
+                    )}
+                  </div>
+                  {!communicationSettings.livekit_configured && (
+                    <div className="settings-notice">
+                      <Shield size={17} />
+                      <span>Set LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET in the backend host's private environment. Secrets are not entered or displayed here.</span>
+                    </div>
+                  )}
+                  <div className="settings-inline-actions">
+                    <button
+                      type="button"
+                      className="settings-button secondary"
+                      disabled={liveKitTestBusy || !communicationSettings.livekit_configured}
+                      onClick={() => void testLiveKitConnection()}
+                    >
+                      {liveKitTestBusy ? <LoaderCircle className="spin" size={16} /> : <PhoneCall size={16} />}
+                      Test LiveKit connection
+                    </button>
+                    <label className="settings-communication-toggle compact">
+                      <input
+                        type="checkbox"
+                        checked={communicationSettings.voice_enabled}
+                        disabled={!communicationSettings.voice_enabled && communicationSettings.livekit_status !== 'Connected'}
+                        onChange={(event) => setCommunicationSettings({
+                          ...communicationSettings,
+                          voice_enabled: event.target.checked,
+                        })}
+                      />
+                      <span><strong>Enable voice calls</strong><small>Requires a successful LiveKit connection test.</small></span>
+                    </label>
+                  </div>
+                </div>
+                <div className="settings-form-footer">
+                  <span>Redis-backed realtime and LiveKit secrets are configured on the backend host.</span>
+                  <button className="settings-button primary" type="submit" disabled={busy}>
+                    {busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}
+                    Save communication settings
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <InlineWarning message={loadWarnings.communications ?? 'Communication settings are unavailable.'} />
+            )
+          ) : (
+            <PermissionMessage message="Only a superuser can manage communication settings or test the LiveKit connection." />
+          )
+        )}
+
+        {capabilities.can_manage_business && activeTab !== 'users' && activeTab !== 'communications' && (
           <AuditHistory entries={auditEntries.filter((entry) => entry.category === (activeTab === 'accounting' ? 'accounting' : activeTab))} warning={loadWarnings.audit} />
         )}
       </div>

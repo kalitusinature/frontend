@@ -142,12 +142,13 @@ export function CategoriesPage({
           <LoadingState label="Loading menu categories…" />
         </>
       ) : categories.length ? (
-        <div className="category-grid">
+        <div className="menu-category-grid">
           {categories.map((category) => (
-            <article className={`category-card ${!category.is_active ? 'is-muted' : ''}`} key={category.id}>
-              <div className="category-card-top">
-                <span className="category-icon"><Tags size={18} /></span>
-                <div className="category-card-actions">
+            <article className={`panel menu-category-card ${!category.is_active ? 'is-muted' : ''}`} key={category.id}>
+              <div className="menu-category-card-top">
+                <span className="menu-category-icon"><Tags size={18} /></span>
+                <span className="menu-category-kind">MENU SECTION</span>
+                <div className="menu-category-card-actions">
                   <button className="icon-button" aria-label={`Edit ${category.name}`} onClick={() => openEdit(category)}>
                     <Pencil size={16} />
                   </button>
@@ -162,11 +163,15 @@ export function CategoriesPage({
                   </button>
                 </div>
               </div>
-              <h2>{category.name}</h2>
-              <p>{category.description || 'No description added.'}</p>
-              <div className="category-card-bottom">
-                <span>/{category.slug}</span>
-                <span className={`availability ${category.is_active ? 'available' : 'unavailable'}`}>
+              <div className="menu-category-card-copy">
+                <h2>{category.name}</h2>
+                <p className={category.description ? '' : 'is-empty'}>
+                  {category.description || 'No description added.'}
+                </p>
+              </div>
+              <div className="menu-category-card-bottom">
+                <code>/{category.slug}</code>
+                <span className={`menu-category-visibility ${category.is_active ? 'is-visible' : 'is-hidden'}`}>
                   <span /> {category.is_active ? 'Visible' : 'Hidden'}
                 </span>
               </div>

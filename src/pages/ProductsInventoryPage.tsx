@@ -3,18 +3,22 @@ import {
   ArrowDownToLine,
   ArrowRightLeft,
   ArrowUpFromLine,
+  Boxes,
   ChevronLeft,
   ChevronRight,
+  CircleDollarSign,
   Download,
   ExternalLink,
   FileSpreadsheet,
   ImagePlus,
   PackageMinus,
+  PackageX,
   Plus,
   Printer,
   RotateCcw,
   Scale,
   Search,
+  TriangleAlert,
 } from 'lucide-react'
 import { api } from '../api'
 import { ProductsPage } from './ProductsPage'
@@ -878,6 +882,24 @@ export function ProductsInventoryPage({
       <strong>{value}</strong>
     </article>
   )
+  const reportSummaryIcon = (label: string) => {
+    const normalizedLabel = label.toLowerCase()
+    if (/(value|cost|revenue|profit)/.test(normalizedLabel)) return <CircleDollarSign size={18} />
+    if (/(quantity|units|variance)/.test(normalizedLabel)) return <Scale size={18} />
+    return <Boxes size={18} />
+  }
+  const reportSummaryTone = (label: string) => {
+    const normalizedLabel = label.toLowerCase()
+    if (/(value|cost|revenue|profit)/.test(normalizedLabel)) return 'tone-value'
+    if (/(quantity|units|variance)/.test(normalizedLabel)) return 'tone-received'
+    return 'tone-products'
+  }
+  const reportSummaryNote = (label: string) => {
+    const normalizedLabel = label.toLowerCase()
+    if (/(value|cost|revenue|profit)/.test(normalizedLabel)) return 'Value for the selected report'
+    if (/(quantity|units|variance)/.test(normalizedLabel)) return 'Quantity in matching results'
+    return 'Matching results for these filters'
+  }
   const chartMax = Math.max(
     1,
     ...(reportData?.chart.map((point) => Math.abs(Number(point.value))) ?? []),
@@ -935,41 +957,153 @@ export function ProductsInventoryPage({
       {activeTab === 'overview' && (
         loading ? <LoadingState label="Loading inventory overview…" /> : overview ? (
           <>
-            <div className="inventory-stat-grid">
-              {metric('Total Products', overview.metrics.total_products)}
-              {metric('Inventory Value', formatUGX(Number(overview.metrics.inventory_value || 0)))}
-              {metric('Low Stock', overview.metrics.low_stock)}
-              {metric('Out of Stock', overview.metrics.out_of_stock)}
-              {metric('Stock Received', String(overview.metrics.stock_received))}
-              {metric('Stock Issued', String(overview.metrics.stock_issued))}
-              {metric('Stock Losses', formatUGX(Number(overview.stock_losses || 0)))}
+            <div className="inventory-overview-grid">
+              {[
+                {
+                  label: 'Total Products',
+                  value: overview.metrics.total_products,
+                  note: 'Items tracked in inventory',
+                  icon: <Boxes size={18} />,
+                  tone: 'products',
+                },
+                {
+                  label: 'Inventory Value',
+                  value: formatUGX(Number(overview.metrics.inventory_value || 0)),
+                  note: 'Current value at unit cost',
+                  icon: <CircleDollarSign size={18} />,
+                  tone: 'value',
+                },
+                {
+                  label: 'Low Stock',
+                  value: overview.metrics.low_stock,
+                  note: 'Items at or below reorder level',
+                  icon: <TriangleAlert size={18} />,
+                  tone: 'low',
+                },
+                {
+                  label: 'Out of Stock',
+                  value: overview.metrics.out_of_stock,
+                  note: 'Items with no available quantity',
+                  icon: <PackageX size={18} />,
+                  tone: 'out',
+                },
+                {
+                  label: 'Stock Received',
+                  value: String(overview.metrics.stock_received),
+                  note: 'Quantity received',
+                  icon: <ArrowDownToLine size={18} />,
+                  tone: 'received',
+                },
+                {
+                  label: 'Stock Issued',
+                  value: String(overview.metrics.stock_issued),
+                  note: 'Quantity issued',
+                  icon: <ArrowUpFromLine size={18} />,
+                  tone: 'issued',
+                },
+                {
+                  label: 'Stock Losses',
+                  value: formatUGX(Number(overview.stock_losses || 0)),
+                  note: 'Recorded loss value',
+                  icon: <PackageMinus size={18} />,
+                  tone: 'loss',
+                },
+              ].map((item) => (
+                <article key={item.label} className={`inventory-overview-stat tone-${item.tone}`}>
+                  <div className="inventory-overview-stat-heading">
+                    <span>{item.label}</span>
+                    <i aria-hidden="true">{item.icon}</i>
+                  </div>
+                  <strong>{item.value}</strong>
+                  <small>{item.note}</small>
+                </article>
+              ))}
             </div>
-            <div className="inventory-table-grid">
-              <section className="panel inventory-panel">
-                <h2>Low Stock Alerts</h2>
+            <div className="inventory-overview-panels">
+              <section className="panel inventory-panel inventory-overview-panel">
+                <div className="inventory-overview-panel-heading">
+                  <div>
+                    <span className="inventory-overview-eyebrow">NEEDS ATTENTION</span>
+                    <h2>Low Stock Alerts</h2>
+                  </div>
+                  <span className="inventory-overview-count">{overview.low_stock_items.length} items</span>
+                </div>
                 {overview.low_stock_items.length ? (
-                  <div className="inventory-list">
-                    {overview.low_stock_items.map((row: any) => (
-                      <div key={row.id}>
-                        <span><strong>{row.name}</strong><small>{row.sku || 'No SKU'}</small></span>
-                        <b>{row.quantity} / {row.reorder_level} {row.unit}</b>
-                      </div>
-                    ))}
+                  <div className="inventory-overview-alert-list">
+                    {overview.low_stock_items.map((row: any) => {
+                      const quantity = Number(row.quantity) || 0
+                      const reorderLevel = Number(row.reorder_level) || 0
+                      const fill = reorderLevel > 0
+                        ? Math.max(0, Math.min(100, quantity / reorderLevel * 100))
+                        : 0
+                      return (
+                        <div key={row.id} className="inventory-overview-alert">
+                          <span className="inventory-overview-alert-icon" aria-hidden="true">
+                            <TriangleAlert size={16} />
+                          </span>
+                          <div className="inventory-overview-alert-info">
+                            <strong>{row.name}</strong>
+                            <small>{row.sku || 'No SKU'}</small>
+                            <span
+                              className="inventory-overview-stock-track"
+                              role="img"
+                              aria-label={`${row.quantity} ${row.unit} in stock; reorder at ${row.reorder_level}`}
+                            >
+                              <span style={{ width: `${fill}%` }} />
+                            </span>
+                          </div>
+                          <div className="inventory-overview-alert-quantity">
+                            <strong>{row.quantity} {row.unit}</strong>
+                            <small>Reorder at {row.reorder_level}</small>
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
-                ) : <EmptyState title="No low-stock alerts" description="All tracked items are above their reorder levels." />}
+                ) : (
+                  <div className="inventory-overview-empty">
+                    <span><PackageMinus size={19} /></span>
+                    <strong>Stock levels look good</strong>
+                    <small>All tracked items are above their reorder levels.</small>
+                  </div>
+                )}
               </section>
-              <section className="panel inventory-panel">
-                <h2>Recent Stock Movements</h2>
-                {overview.recent_movements.length ? (
-                  <div className="inventory-list">
-                    {overview.recent_movements.map((row: any) => (
-                      <div key={row.reference}>
-                        <span><strong>{row.item}</strong><small>{row.reference} · {row.movement_type}</small></span>
-                        <b>{row.quantity_in !== '0.000' ? `+${row.quantity_in}` : `-${row.quantity_out}`}</b>
-                      </div>
-                    ))}
+              <section className="panel inventory-panel inventory-overview-panel">
+                <div className="inventory-overview-panel-heading">
+                  <div>
+                    <span className="inventory-overview-eyebrow">LATEST ACTIVITY</span>
+                    <h2>Recent Stock Movements</h2>
                   </div>
-                ) : <EmptyState title="No stock movements" description="Receipts and issues will appear here." />}
+                  <span className="inventory-overview-count">{overview.recent_movements.length} recent</span>
+                </div>
+                {overview.recent_movements.length ? (
+                  <div className="inventory-overview-movement-list">
+                    {overview.recent_movements.map((row: any) => {
+                      const isStockIn = Number(row.quantity_in) > 0
+                      return (
+                        <div key={row.reference} className={`inventory-overview-movement ${isStockIn ? 'is-in' : 'is-out'}`}>
+                          <span className="inventory-overview-movement-icon" aria-hidden="true">
+                            {isStockIn ? <ArrowDownToLine size={16} /> : <ArrowUpFromLine size={16} />}
+                          </span>
+                          <div className="inventory-overview-movement-info">
+                            <strong>{row.item}</strong>
+                            <small>{row.reference}</small>
+                            <span>{String(row.movement_type).replace(/_/g, ' ')}</span>
+                          </div>
+                          <strong className="inventory-overview-movement-quantity">
+                            {isStockIn ? `+${row.quantity_in}` : `-${row.quantity_out}`}
+                          </strong>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="inventory-overview-empty">
+                    <span><ArrowRightLeft size={19} /></span>
+                    <strong>No stock movements yet</strong>
+                    <small>Receipts and issues will appear here.</small>
+                  </div>
+                )}
               </section>
             </div>
           </>
@@ -1082,22 +1216,73 @@ export function ProductsInventoryPage({
       {activeTab === 'movements' && (
         <section className="inventory-movement-centre">
           {movementError && <ErrorState message={movementError} retry={() => setRefreshKey((value) => value + 1)} />}
-          <div className="inventory-stat-grid inventory-movement-summary">
-            {metric('Total Stock In', `${movements?.summary?.stock_in ?? '0.000'}`)}
-            {metric('Total Stock Out', `${movements?.summary?.stock_out ?? '0.000'}`)}
-            {metric('Total Adjustments', movements?.summary?.adjustments ?? 0)}
-            {metric('Total Stock Losses', movements?.summary?.losses ?? 0)}
-            {metric('Movement Transactions', movements?.summary?.transactions ?? 0)}
+          <div className="inventory-overview-grid inventory-movement-summary">
+            {[
+              {
+                label: 'Total Stock In',
+                value: `${movements?.summary?.stock_in ?? '0.000'}`,
+                note: 'Units received',
+                icon: <ArrowDownToLine size={18} />,
+                tone: 'tone-received',
+              },
+              {
+                label: 'Total Stock Out',
+                value: `${movements?.summary?.stock_out ?? '0.000'}`,
+                note: 'Units issued',
+                icon: <ArrowUpFromLine size={18} />,
+                tone: 'tone-out',
+              },
+              {
+                label: 'Total Adjustments',
+                value: movements?.summary?.adjustments ?? 0,
+                note: 'Balance corrections',
+                icon: <Scale size={18} />,
+                tone: 'tone-value',
+              },
+              {
+                label: 'Total Stock Losses',
+                value: movements?.summary?.losses ?? 0,
+                note: 'Recorded loss entries',
+                icon: <PackageMinus size={18} />,
+                tone: 'tone-low',
+              },
+              {
+                label: 'Movement Transactions',
+                value: movements?.summary?.transactions ?? 0,
+                note: 'Matching ledger entries',
+                icon: <ArrowRightLeft size={18} />,
+                tone: 'tone-products',
+              },
+            ].map((item) => (
+              <article key={item.label} className={`inventory-overview-stat inventory-movement-summary-card ${item.tone}`}>
+                <div className="inventory-overview-stat-heading">
+                  <span>{item.label}</span>
+                  <i aria-hidden="true">{item.icon}</i>
+                </div>
+                <strong>{item.value}</strong>
+                <small>{item.note}</small>
+              </article>
+            ))}
           </div>
 
           <div className="panel inventory-movement-filters">
-            <FormField label="Search">
-              <input
-                value={movementFilters.q}
-                onChange={(event) => updateMovementFilter('q', event.target.value)}
-                placeholder="Reference, product, SKU, reason…"
-              />
-            </FormField>
+            <div className="inventory-movement-filter-heading">
+              <div>
+                <span className="eyebrow">LEDGER FILTERS</span>
+                <h3>Find a movement</h3>
+                <p>Filter transactions by item, source, location or date, then export the results.</p>
+              </div>
+              <span className="inventory-movement-filter-count">{movements?.count ?? 0} matches</span>
+            </div>
+            <div className="inventory-movement-search">
+              <FormField label="Search">
+                <input
+                  value={movementFilters.q}
+                  onChange={(event) => updateMovementFilter('q', event.target.value)}
+                  placeholder="Reference, product, SKU, reason…"
+                />
+              </FormField>
+            </div>
             <FormField label="Date range">
               <select
                 value={movementFilters.range}
@@ -1233,7 +1418,7 @@ export function ProductsInventoryPage({
                   setMovementPage(1)
                 }}
               >
-                Reset filters
+                <RotateCcw size={15} /> Reset filters
               </button>
               <button
                 type="button"
@@ -1267,9 +1452,11 @@ export function ProductsInventoryPage({
               <div>
                 <span className="eyebrow">INVENTORY AUDIT TRAIL</span>
                 <h2>Stock movements ledger</h2>
-                <p>
-                  {movements?.count ?? 0} transactions · {movements?.period?.start ?? '—'} to {movements?.period?.end ?? '—'}
-                </p>
+                <p>Select any row to inspect its full movement details.</p>
+              </div>
+              <div className="inventory-movement-table-meta">
+                <strong>{movements?.count ?? 0} transactions</strong>
+                <span>{movements?.period?.start ?? '—'} — {movements?.period?.end ?? '—'}</span>
               </div>
             </div>
             {movementLoading ? <LoadingState label="Loading stock movement ledger…" /> : (
@@ -1375,6 +1562,13 @@ export function ProductsInventoryPage({
       {activeTab === 'reports' && (
         <section className="inventory-report-centre">
           <div className="inventory-report-toolbar panel">
+            <div className="inventory-report-toolbar-heading">
+              <div>
+                <span className="eyebrow">REPORT BUILDER</span>
+                <h3>Choose what to review</h3>
+                <p>Adjust the report and filters, then export or inspect the matching records.</p>
+              </div>
+            </div>
             <FormField label="Report">
               <select value={reportType} onChange={(event) => {
                 setReportType(event.target.value)
@@ -1467,15 +1661,32 @@ export function ProductsInventoryPage({
           ) : reportData ? (
             <>
               <div className="inventory-report-heading">
-                <div>
+                <div className="inventory-report-heading-main">
                   <span className="eyebrow">INVENTORY REPORTING CENTRE</span>
                   <h2>{reportData.title}</h2>
-                  <p>{reportData.period.start} — {reportData.period.end} · {reportData.summary.rows} rows</p>
+                  <p>Ledger-based results for the selected reporting period.</p>
                   {reportData.notes && <small className="inventory-report-note">{reportData.notes}</small>}
+                </div>
+                <div className="inventory-report-period">
+                  <span>REPORTING PERIOD</span>
+                  <strong>{reportData.period.start} — {reportData.period.end}</strong>
+                  <small>{reportData.summary.rows} detail rows</small>
                 </div>
               </div>
               <div className="inventory-stat-grid inventory-report-stat-grid">
-                {reportSummaryCards.map(([label, value]) => metric(String(label), value))}
+                {reportSummaryCards.map(([label, value]) => (
+                  <article
+                    key={String(label)}
+                    className={`inventory-overview-stat inventory-report-summary-card ${reportSummaryTone(String(label))}`}
+                  >
+                    <div className="inventory-overview-stat-heading">
+                      <span>{label}</span>
+                      <i aria-hidden="true">{reportSummaryIcon(String(label))}</i>
+                    </div>
+                    <strong>{value}</strong>
+                    <small>{reportSummaryNote(String(label))}</small>
+                  </article>
+                ))}
               </div>
 
               <div className="panel inventory-report-chart">

@@ -5,6 +5,7 @@ import {
   Download,
   FileSpreadsheet,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   UtensilsCrossed,
@@ -784,13 +785,32 @@ export function InventoryRecipesPanel({
                   })}
                 </div>
               ) : (
-                <div className="panel recipe-library-empty">
-                  <span className="recipe-library-empty-icon"><BookOpen size={22} /></span>
-                  <div>
+                <div className={`panel recipe-library-empty${search ? ' is-search-empty' : ''}`}>
+                  <span className="recipe-library-empty-art">
+                    <BookOpen size={25} />
+                    {!search && <small>0 recipes</small>}
+                  </span>
+                  <div className="recipe-library-empty-copy">
+                    <span className="eyebrow">{search ? 'SEARCH RESULTS' : 'PRODUCTION CATALOG'}</span>
                     <h3>{search ? 'No matching recipes' : 'No recipes configured'}</h3>
-                    <p>{search ? 'Try another recipe, product or code.' : 'Create a recipe and link it to an existing menu product.'}</p>
+                    <p>
+                      {search
+                        ? 'We could not find a recipe, menu product or code matching your search.'
+                        : 'Create your first recipe to connect a menu product with its ingredients, serving cost and availability.'}
+                    </p>
+                    {!search && <small>You can update ingredient quantities and costs at any time.</small>}
                   </div>
-                  {!search && <button type="button" className="button button-primary" onClick={openNewRecipe}><Plus size={15} /> Add Recipe</button>}
+                  <div className="recipe-library-empty-action">
+                    {search ? (
+                      <button type="button" className="button button-outline" onClick={() => setSearch('')}>
+                        <RotateCcw size={15} /> Clear search
+                      </button>
+                    ) : (
+                      <button type="button" className="button button-primary" onClick={openNewRecipe}>
+                        <Plus size={15} /> Create first recipe
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </>
@@ -951,14 +971,25 @@ export function InventoryRecipesPanel({
               {reportError && <ErrorState message={reportError} />}
               <section className="panel recipe-table-panel">
                 <div className="recipe-report-heading">
-                  <div>
-                    <span className="eyebrow">LEDGER-BASED REPORT</span>
-                    <h3>{reportOptions.find((option) => option.id === reportType)?.label}</h3>
-                    {reportData && <p>{reportData.start} – {reportData.end}</p>}
+                  <div className="recipe-report-title">
+                    <span className="recipe-report-title-icon"><FileSpreadsheet size={18} /></span>
+                    <div>
+                      <span className="eyebrow">LEDGER-BASED REPORT</span>
+                      <h3>{reportOptions.find((option) => option.id === reportType)?.label}</h3>
+                    </div>
                   </div>
-                  <span className="recipe-report-row-count">
-                    <strong>{reportData?.summary.rows ?? 0}</strong> {reportData?.summary.rows === 1 ? 'record' : 'records'}
-                  </span>
+                  <div className="recipe-report-heading-meta">
+                    {reportData && (
+                      <span className="recipe-report-period">
+                        <small>REPORTING PERIOD</small>
+                        <strong>{reportData.start} – {reportData.end}</strong>
+                      </span>
+                    )}
+                    <span className="recipe-report-row-count">
+                      <strong>{reportData?.summary.rows ?? 0}</strong>
+                      <small>{reportData?.summary.rows === 1 ? 'record' : 'records'}</small>
+                    </span>
+                  </div>
                 </div>
                 {reportLoading ? <LoadingState label="Loading recipe report…" /> : reportRows.length ? (
                   <div className="table-shell recipe-report-table-shell">
@@ -977,7 +1008,16 @@ export function InventoryRecipesPanel({
                       </tbody>
                     </table>
                   </div>
-                ) : <EmptyState title="No matching recipe records" description="Try a wider date range or remove one of the filters." />}
+                ) : (
+                  <div className="recipe-report-empty" role="status">
+                    <span className="recipe-report-empty-icon"><FileSpreadsheet size={21} /></span>
+                    <div>
+                      <span className="eyebrow">NO MATCHING DATA</span>
+                      <strong>No matching recipe records</strong>
+                      <p>Try a wider date range or remove one of the filters.</p>
+                    </div>
+                  </div>
+                )}
               </section>
             </>
           )}

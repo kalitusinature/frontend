@@ -30,6 +30,14 @@ import type {
   StaffCreateInput,
   StaffUser,
   StaffRole,
+  StaffCommunicationCall,
+  StaffCommunicationConversation,
+  StaffCommunicationMessage,
+  StaffCommunicationPreferences,
+  StaffCommunicationPresence,
+  StaffCommunicationSettings,
+  StaffCommunicationSocketTicket,
+  StaffCommunicationUser,
   SystemConfiguration,
   SystemConfigurationResponse,
   SettingsAuditEntry,
@@ -48,6 +56,7 @@ import type {
   FinanceOverviewData,
   FinancePayroll,
   FinanceReport,
+  StaffAccountLinkOptions,
   StaffDepartment,
   StaffDepartmentDetails,
   StaffEmployee,
@@ -220,6 +229,12 @@ function jsonBody(value: unknown): string {
   return JSON.stringify(value)
 }
 
+export function staffCommunicationSocketUrl(ticket: string): string {
+  const apiUrl = new URL(API_BASE_URL, window.location.origin)
+  const protocol = apiUrl.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${protocol}//${apiUrl.host}/ws/staff/communications/?ticket=${encodeURIComponent(ticket)}`
+}
+
 export const api = {
   login(username: string, password: string) {
     return request<LoginResponse>('/auth/token/', undefined, {
@@ -344,6 +359,136 @@ export const api = {
   },
   unreadChats(token: string) {
     return request<{ count: number }>('/staff/chats/unread/', token)
+  },
+  staffCommunicationSettings(token: string) {
+    return request<StaffCommunicationSettings>('/staff/communications/settings/', token)
+  },
+  saveStaffCommunicationSettings(
+    token: string,
+    input: { messaging_enabled?: boolean; voice_enabled?: boolean },
+  ) {
+    return request<StaffCommunicationSettings>(
+      '/staff/communications/settings/',
+      token,
+      { method: 'PATCH', body: jsonBody(input) },
+    )
+  },
+  testStaffLiveKit(token: string) {
+    return request<{ connected: boolean; detail: string }>(
+      '/staff/communications/settings/test-livekit/',
+      token,
+      { method: 'POST', body: jsonBody({}) },
+    )
+  },
+  staffCommunicationSocketTicket(token: string) {
+    return request<StaffCommunicationSocketTicket>(
+      '/staff/communications/socket-ticket/',
+      token,
+      { method: 'POST', body: jsonBody({}) },
+    )
+  },
+  staffCommunicationDirectory(token: string, query = '') {
+    const params = new URLSearchParams()
+    if (query.trim()) params.set('q', query.trim())
+    const search = params.toString()
+    return request<StaffCommunicationUser[]>(
+      `/staff/communications/directory/${search ? `?${search}` : ''}`,
+      token,
+    )
+  },
+  staffCommunicationConversations(token: string) {
+    return request<StaffCommunicationConversation[]>(
+      '/staff/communications/conversations/',
+      token,
+    )
+  },
+  startStaffConversation(token: string, userId: number) {
+    return request<StaffCommunicationConversation>(
+      '/staff/communications/conversations/',
+      token,
+      { method: 'POST', body: jsonBody({ user_id: userId }) },
+    )
+  },
+  staffCommunicationMessages(
+    token: string,
+    conversationId: string,
+    options: { before?: number; limit?: number } = {},
+  ) {
+    const params = new URLSearchParams()
+    if (options.before) params.set('before', String(options.before))
+    if (options.limit) params.set('limit', String(options.limit))
+    const search = params.toString()
+    return request<{
+      messages: StaffCommunicationMessage[]
+      has_more: boolean
+      next_before: number | null
+    }>(
+      `/staff/communications/conversations/${conversationId}/messages/${search ? `?${search}` : ''}`,
+      token,
+    )
+  },
+  sendStaffMessage(token: string, conversationId: string, content: string) {
+    return request<StaffCommunicationMessage>(
+      `/staff/communications/conversations/${conversationId}/messages/`,
+      token,
+      { method: 'POST', body: jsonBody({ content }) },
+    )
+  },
+  markStaffConversationRead(token: string, conversationId: string) {
+    return request<{ read_at: string }>(
+      `/staff/communications/conversations/${conversationId}/read/`,
+      token,
+      { method: 'POST', body: jsonBody({}) },
+    )
+  },
+  staffCommunicationUnread(token: string) {
+    return request<{ unread_count: number }>('/staff/communications/unread/', token)
+  },
+  staffCommunicationPresence(token: string) {
+    return request<StaffCommunicationPresence>('/staff/communications/presence/', token)
+  },
+  updateStaffCommunicationPresence(token: string, status: StaffCommunicationPresence['status']) {
+    return request<StaffCommunicationPresence>(
+      '/staff/communications/presence/',
+      token,
+      { method: 'PATCH', body: jsonBody({ status }) },
+    )
+  },
+  staffCommunicationPreferences(token: string) {
+    return request<StaffCommunicationPreferences>(
+      '/staff/communications/preferences/',
+      token,
+    )
+  },
+  updateStaffCommunicationPreferences(token: string, input: Partial<StaffCommunicationPreferences>) {
+    return request<StaffCommunicationPreferences>(
+      '/staff/communications/preferences/',
+      token,
+      { method: 'PATCH', body: jsonBody(input) },
+    )
+  },
+  staffCommunicationCalls(token: string) {
+    return request<StaffCommunicationCall[]>('/staff/communications/calls/', token)
+  },
+  startStaffCall(token: string, userId: number) {
+    return request<StaffCommunicationCall>(
+      '/staff/communications/calls/',
+      token,
+      { method: 'POST', body: jsonBody({ user_id: userId }) },
+    )
+  },
+  updateStaffCall(token: string, callId: string, action: 'accept' | 'decline' | 'cancel' | 'end' | 'fail') {
+    return request<StaffCommunicationCall>(
+      `/staff/communications/calls/${callId}/action/`,
+      token,
+      { method: 'POST', body: jsonBody({ action }) },
+    )
+  },
+  staffCallToken(token: string, callId: string) {
+    return request<{ url: string; token: string }>(
+      `/staff/communications/calls/${callId}/token/`,
+      token,
+    )
   },
   chatConversations(token: string) {
     return request<ChatConversation[]>('/staff/chats/', token)
@@ -1433,6 +1578,12 @@ export const api = {
   staffEmployee(token: string, employeeId: number) {
     return request<StaffEmployee>(
       `/staff/purchasing/staff-management/employees/${employeeId}/`,
+      token,
+    )
+  },
+  staffAccountLinkOptions(token: string) {
+    return request<StaffAccountLinkOptions>(
+      '/staff/purchasing/staff-management/account-link-options/',
       token,
     )
   },

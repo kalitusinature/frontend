@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays,
   CreditCard,
@@ -10,6 +10,7 @@ import {
   Menu,
   MessageCircle,
   PackageSearch,
+  PhoneCall,
   ReceiptText,
   ShoppingCart,
   Settings,
@@ -38,14 +39,21 @@ import type { LoginResponse, SystemConfiguration } from './types'
 import { configureSystemPreferences, formatTodayLabel } from './utils'
 import { InstallAppButton } from './components/InstallAppButton'
 import { BrowserNotificationsButton } from './components/BrowserNotificationsButton'
+import { useStaffCommunicationRealtime } from './staffCommunicationRealtime'
 import { PageLoadingScreen } from './components/ui'
 import './App.css'
 import './modal-responsive.css'
+
+const MessagesCallsPage = lazy(async () => {
+  const module = await import('./pages/MessagesCallsPage')
+  return { default: module.MessagesCallsPage }
+})
 
 export type PageId =
   | 'dashboard'
   | 'orders'
   | 'chats'
+  | 'messages-calls'
   | 'support-tickets'
   | 'products'
   | 'reservations'
@@ -63,6 +71,7 @@ const navigation = [
   { id: 'orders', label: 'Orders', icon: ReceiptText },
   { id: 'chats', label: 'Customer chat', icon: MessageCircle },
   { id: 'support-tickets', label: 'Support tickets', icon: Mail },
+  { id: 'messages-calls', label: 'Messages & Calls', icon: PhoneCall },
   { id: 'products', label: 'Products & Inventory', icon: PackageSearch },
   { id: 'purchases', label: 'Purchases & Suppliers', icon: ShoppingCart },
   { id: 'staff', label: 'Staff Management', icon: UsersRound },
@@ -120,6 +129,7 @@ function App() {
     NotificationPermission | 'unsupported'
   >(() => ('Notification' in window ? Notification.permission : 'unsupported'))
   const previousIncomingCounts = useRef<IncomingCounts | null>(null)
+  const realtime = useStaffCommunicationRealtime(token)
   const activePageRef = useRef<PageId>(activePage)
   const preferencesToken = useRef('')
   const todayLabel = useMemo(
@@ -146,6 +156,7 @@ function App() {
     if (page === 'orders') setUnreadOrders(0)
     if (page === 'reservations') setUnreadReservations(0)
     if (page === 'chats') setUnreadChats(0)
+    if (page === 'messages-calls') window.dispatchEvent(new Event('staff-communication-refresh-unread'))
     setActivePage(page)
   }
 
@@ -436,6 +447,11 @@ function App() {
                   {unreadChats > 99 ? '99+' : unreadChats}
                 </span>
               )}
+              {id === 'messages-calls' && realtime.unreadCount > 0 && (
+                <span className="nav-count-badge" aria-label={`${realtime.unreadCount} unread staff messages`}>
+                  {realtime.unreadCount > 99 ? '99+' : realtime.unreadCount}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -512,6 +528,18 @@ function App() {
           </div>
         </header>
 
+        {realtime.incomingCall && realtime.preferences?.notify_calls !== false && activePage !== 'messages-calls' && (
+          <div className="staff-incoming-call-alert" role="alert">
+            <PhoneCall size={18} />
+            <span>Incoming staff call from <strong>{realtime.incomingCall.other_user.name}</strong></span>
+            <button type="button" onClick={() => {
+              navigateToPage('messages-calls')
+              realtime.dismissIncomingCall()
+            }}>Open call</button>
+            <button type="button" aria-label="Dismiss incoming call alert" onClick={realtime.dismissIncomingCall}><X size={15} /></button>
+          </div>
+        )}
+
         <div className="page-content">
           {activePage === 'dashboard' && (
             <DashboardPage
@@ -530,6 +558,16 @@ function App() {
             />
           )}
           {activePage === 'chats' && <ChatPage {...pageProps} />}
+          {activePage === 'messages-calls' && (
+            <Suspense fallback={<PageLoadingScreen label="Loading Messages & Calls…" delay={0} />}>
+              <MessagesCallsPage
+                token={token}
+                userId={realtime.userId}
+                connectionState={realtime.connectionState}
+                connectionError={realtime.connectionError}
+              />
+            </Suspense>
+          )}
           {activePage === 'support-tickets' && (
             <SupportTicketsPage token={token} />
           )}

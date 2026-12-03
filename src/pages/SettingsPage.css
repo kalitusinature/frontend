@@ -5,6 +5,78 @@
   color: #23332d;
 }
 
+.settings-communications-card {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-communication-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e4ebe7;
+  border-radius: 12px;
+  background: #fbfcfb;
+  cursor: pointer;
+}
+
+.settings-communication-toggle input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin: 2px 0 0;
+  accent-color: #e96821;
+}
+
+.settings-communication-toggle span {
+  display: grid;
+  gap: 4px;
+}
+
+.settings-communication-toggle strong {
+  color: #2f4037;
+  font-size: 13px;
+}
+
+.settings-communication-toggle small {
+  color: #7a8981;
+  font-size: 11px;
+  font-weight: 450;
+  line-height: 1.5;
+}
+
+.settings-communication-toggle.compact {
+  min-width: 240px;
+  padding: 10px 12px;
+}
+
+.settings-communication-status {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f7f9f8;
+  color: #697970;
+  font-size: 12px;
+}
+
+.settings-communication-status strong {
+  color: #b94b0a;
+  font-size: 14px;
+}
+
+.settings-communication-status strong.connected {
+  color: #26734f;
+}
+
+.settings-communication-status small {
+  overflow-wrap: anywhere;
+  color: #85928b;
+  font-size: 11px;
+  font-weight: 450;
+}
+
 .settings-tabs {
   display: flex;
   align-items: stretch;

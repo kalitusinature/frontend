@@ -543,6 +543,8 @@ export interface FinanceEmployee {
 }
 
 export interface StaffEmployee extends FinanceEmployee {
+  user_id: number | null
+  linked_account: string
   first_name: string
   middle_name: string
   last_name: string
@@ -573,6 +575,19 @@ export interface StaffEmployee extends FinanceEmployee {
   mobile_money_provider?: string
   mobile_money_number?: string
   assignment_history?: StaffEmployeeAssignment[]
+}
+
+export interface StaffAccountLinkOption {
+  id: number
+  username: string
+  name: string
+  email: string
+  linked_employee: { employee_id: number; employee_name: string } | null
+}
+
+export interface StaffAccountLinkOptions {
+  can_link_accounts: boolean
+  accounts: StaffAccountLinkOption[]
 }
 
 export interface StaffDepartment {

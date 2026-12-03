@@ -7175,3 +7175,57 @@
     border-radius: 12px;
   }
 }
+.staff-incoming-call-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 24px 12px;
+  padding: 11px 13px;
+  border: 1px solid #efdfca;
+  border-radius: 11px;
+  background: #fffaf2;
+  color: #665536;
+  font-size: 12px;
+}
+
+.staff-incoming-call-alert > svg {
+  flex: 0 0 auto;
+  color: #d8621d;
+}
+
+.staff-incoming-call-alert span {
+  flex: 1;
+}
+
+.staff-incoming-call-alert button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: #f4e8d5;
+  color: #75562b;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.staff-incoming-call-alert button:last-child {
+  width: 30px;
+  padding: 0;
+  background: transparent;
+}
+
+@media (max-width: 640px) {
+  .staff-incoming-call-alert {
+    flex-wrap: wrap;
+    margin: 0 12px 10px;
+  }
+
+  .staff-incoming-call-alert span {
+    min-width: calc(100% - 38px);
+  }
+}

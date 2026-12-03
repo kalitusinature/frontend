@@ -4,6 +4,7 @@ import { api } from '../api'
 import type {
   StaffDepartment,
   StaffEmployee,
+  StaffAccountLinkOption,
   StaffOverviewData,
   StaffPosition,
   StaffPositionDetails,
@@ -26,6 +27,7 @@ type EmployeeFormData = {
   middle_name: string
   last_name: string
   employee_number: string
+  user_id: string
   date_of_birth: string
   gender: string
   nationality: string
@@ -61,6 +63,7 @@ const blankEmployeeForm = (): EmployeeFormData => ({
   middle_name: '',
   last_name: '',
   employee_number: '',
+  user_id: '',
   date_of_birth: '',
   gender: '',
   nationality: '',
@@ -578,6 +581,25 @@ function EmployeeModal({
   const [saving, setSaving] = useState(false)
   const [assignmentReason, setAssignmentReason] = useState('')
   const [assignmentHistory, setAssignmentHistory] = useState<StaffEmployee['assignment_history']>([])
+  const [accountOptions, setAccountOptions] = useState<StaffAccountLinkOption[]>([])
+  const [canLinkAccounts, setCanLinkAccounts] = useState(false)
+  const [accountOptionsLoading, setAccountOptionsLoading] = useState(true)
+  const [accountOptionsError, setAccountOptionsError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    api.staffAccountLinkOptions(token)
+      .then((result) => {
+        if (!active) return
+        setCanLinkAccounts(result.can_link_accounts)
+        setAccountOptions(result.accounts)
+      })
+      .catch((requestError: unknown) => {
+        if (active) setAccountOptionsError(requestError instanceof Error ? requestError.message : 'Could not load login account options.')
+      })
+      .finally(() => { if (active) setAccountOptionsLoading(false) })
+    return () => { active = false }
+  }, [token])
 
   useEffect(() => {
     let active = true
@@ -592,6 +614,7 @@ function EmployeeModal({
         setForm({
           ...blankEmployeeForm(),
           ...employeeRecord,
+          user_id: record.user_id ? String(record.user_id) : '',
           first_name: record.first_name || nameParts[0] || '',
           last_name: record.last_name || nameParts.slice(1).join(' '),
           date_of_birth: record.date_of_birth ?? '',
@@ -638,6 +661,7 @@ function EmployeeModal({
   }
 
   const availablePositions = positions.filter((position) => String(position.department_id) === form.department_id)
+  const selectedAccount = accountOptions.find((account) => String(account.id) === form.user_id)
 
   return (
     <Modal className="staff-employee-modal" title={employee ? 'Edit employee record' : 'Add employee'} subtitle="Employee details are shared with the existing payroll workspace." onClose={onClose}>
@@ -679,6 +703,32 @@ function EmployeeModal({
               <FormField label="Payment method"><select value={form.payment_method} onChange={(event) => setField('payment_method', event.target.value)}><option value="">Not specified</option><option value="bank">Bank</option><option value="mobile_money">Mobile money</option><option value="cash">Cash</option></select></FormField>
               {employee && <FormField className="staff-form-wide" label="Assignment change reason (optional)"><input maxLength={255} value={assignmentReason} onChange={(event) => setAssignmentReason(event.target.value)} placeholder="e.g. Promotion, transfer, or role change" /></FormField>}
             </div>
+          </section>
+          <section className="staff-form-section">
+            <h3>Login account</h3>
+            {accountOptionsError ? <ErrorState message={accountOptionsError} /> : accountOptionsLoading ? (
+              <p>Loading login account options…</p>
+            ) : canLinkAccounts ? (
+              <>
+                <FormField label="Existing staff login">
+                  <select value={form.user_id} onChange={(event) => setField('user_id', event.target.value)}>
+                    <option value="">No login account linked</option>
+                    {accountOptions.map((account) => {
+                      const linkedElsewhere = account.linked_employee && account.linked_employee.employee_id !== employee?.id
+                      return (
+                        <option key={account.id} value={account.id} disabled={Boolean(linkedElsewhere)}>
+                          {account.name} · {account.username}{linkedElsewhere ? ` (linked to ${account.linked_employee?.employee_name})` : ''}
+                        </option>
+                      )
+                    })}
+                  </select>
+                  {selectedAccount && <small>{selectedAccount.email || 'No email address on the login account.'}</small>}
+                  <small>Link this employee to an existing login to enable staff messaging and calls. This does not create an account.</small>
+                </FormField>
+              </>
+            ) : (
+              <p>{employee?.linked_account ? `Linked to ${employee.linked_account}. ` : ''}Only a superuser can link or change login accounts.</p>
+            )}
           </section>
           {employee && assignmentHistory?.length ? (
             <section className="staff-form-section">
