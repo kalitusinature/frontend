@@ -138,6 +138,20 @@
   line-height: 1;
 }
 
+.staff-weekday-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.staff-weekday-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #53675a;
+  font-size: 11px;
+}
+
 .staff-panel {
   min-width: 0;
   padding: 17px;

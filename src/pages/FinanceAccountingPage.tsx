@@ -28,6 +28,9 @@ import type {
   FinanceLiability,
   FinanceOverviewData,
   FinancePayroll,
+  FinancePayrollAttendanceRecord,
+  FinancePayrollCalculation,
+  FinancePayrollPreview,
   FinanceReport,
 } from '../purchasingTypes'
 import { EmptyState, ErrorState, FormField, LoadingState, Modal } from '../components/ui'
@@ -134,6 +137,10 @@ export function FinanceAccountingPage({
   const [assetModal, setAssetModal] = useState(false)
   const [liabilityModal, setLiabilityModal] = useState(false)
   const [payrollModal, setPayrollModal] = useState(false)
+  const [attendanceModal, setAttendanceModal] = useState(false)
+  const [payslipPayrollId, setPayslipPayrollId] = useState<number | ''>('')
+  const [payslipEmployeeId, setPayslipEmployeeId] = useState<number | ''>('')
+  const [payslipsDownloading, setPayslipsDownloading] = useState(false)
   const [farmModal, setFarmModal] = useState(false)
 
   useEffect(() => {
@@ -416,15 +423,78 @@ export function FinanceAccountingPage({
               <FinanceTabHeading
                 eyebrow="PEOPLE & PAYROLL"
                 title="Employees and payroll"
-                description="Manage employee records and review payroll posted to the accounts."
+                description="Record attendance, review itemized pay calculations and post approved payroll."
               >
+                <button type="button" className="button button-outline" onClick={() => setAttendanceModal(true)}>Record attendance</button>
                 <button type="button" className="button button-primary" onClick={() => setPayrollModal(true)}>Process payroll</button>
               </FinanceTabHeading>
+              <div className="finance-payroll-payslip-tools">
+                <label>
+                  <span>Download approved payslips</span>
+                  <select
+                    value={payslipPayrollId}
+                    onChange={(event) => {
+                      setPayslipPayrollId(event.target.value ? Number(event.target.value) : '')
+                      setPayslipEmployeeId('')
+                    }}
+                  >
+                    <option value="">Select a payroll period</option>
+                    {payroll.filter((row) => row.status === 'approved' || row.status === 'paid').map((row) => (
+                      <option key={row.id} value={row.id}>{row.name} · {row.start_date}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>Employee payslip</span>
+                  <select
+                    value={payslipEmployeeId}
+                    onChange={(event) => setPayslipEmployeeId(event.target.value ? Number(event.target.value) : '')}
+                    disabled={!payslipPayrollId}
+                  >
+                    <option value="">Select an employee</option>
+                    {payroll.find((row) => row.id === payslipPayrollId)?.lines?.map((line) => (
+                      <option key={line.employee_id} value={line.employee_id}>{line.employee_name}</option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="button button-outline"
+                  disabled={!payslipPayrollId || !payslipEmployeeId || payslipsDownloading}
+                  onClick={() => {
+                    if (!payslipPayrollId || !payslipEmployeeId) return
+                    setPayslipsDownloading(true)
+                    void api.downloadFinancePayrollPayslip(token, payslipPayrollId, payslipEmployeeId)
+                      .then((blob) => {
+                        const url = URL.createObjectURL(blob)
+                        const link = document.createElement('a')
+                        link.href = url
+                        link.download = `payroll-payslip-${payslipPayrollId}-${payslipEmployeeId}.pdf`
+                        link.click()
+                        URL.revokeObjectURL(url)
+                        notify('Payslip PDF downloaded.')
+                      })
+                      .catch((requestError: unknown) => setError(requestError instanceof Error ? requestError.message : 'Could not download payslips.'))
+                      .finally(() => setPayslipsDownloading(false))
+                  }}
+                >
+                  <Download size={15} /> {payslipsDownloading ? 'Preparing PDF…' : 'Download PDF'}
+                </button>
+              </div>
               <DataTable
                 title="Employees"
-                description="Employee details and current salary information."
-                headers={['Employee', 'Number', 'Department', 'Basic salary', 'Status']}
-                rows={employees.map((row) => [row.name, row.employee_number, row.department, formatUGX(Number(row.basic_salary_ugx)), row.is_active ? 'Active' : 'Inactive'])}
+                description="Pay basis, agreed rate and assigned schedule."
+                headers={['Employee', 'Number', 'Department', 'Pay basis / rate', 'Scheduled days', 'Status']}
+                rows={employees.map((row) => [
+                  row.name,
+                  row.employee_number,
+                  row.department,
+                  row.pay_basis === 'daily'
+                    ? `${formatUGX(Number(row.daily_rate_ugx))} / day`
+                    : `${formatUGX(Number(row.basic_salary_ugx))} / month`,
+                  row.scheduled_weekdays.map((day) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day]).join(', ') || 'Schedule not set',
+                  row.is_active ? 'Active' : 'Inactive',
+                ])}
               />
               <DataTable
                 title="Payroll periods"
@@ -655,7 +725,8 @@ export function FinanceAccountingPage({
       {cashModal && <CreateCashAccountModal token={token} accounts={accounts} onClose={() => setCashModal(false)} onSaved={() => { setCashModal(false); setRefreshKey((value) => value + 1); notify('Cash or bank account created.') }} />}
       {assetModal && <CreateAssetModal token={token} accounts={accounts} onClose={() => setAssetModal(false)} onSaved={() => { setAssetModal(false); setRefreshKey((value) => value + 1); notify('Fixed asset recorded.') }} />}
       {liabilityModal && <CreateLiabilityModal token={token} accounts={accounts} onClose={() => setLiabilityModal(false)} onSaved={() => { setLiabilityModal(false); setRefreshKey((value) => value + 1); notify('Liability recorded.') }} />}
-      {payrollModal && <CreatePayrollModal token={token} employees={employees} accounts={accounts} onClose={() => setPayrollModal(false)} onSaved={() => { setPayrollModal(false); setRefreshKey((value) => value + 1); notify('Payroll approved and posted.') }} />}
+      {attendanceModal && <RecordPayrollAttendanceModal token={token} employees={employees.filter((employee) => employee.is_active)} onClose={() => setAttendanceModal(false)} onSaved={() => { setAttendanceModal(false); setRefreshKey((value) => value + 1); notify('Attendance records saved.') }} />}
+      {payrollModal && <CreatePayrollModal token={token} employees={employees.filter((employee) => employee.is_active)} accounts={accounts} onClose={() => setPayrollModal(false)} onSaved={() => { setPayrollModal(false); setRefreshKey((value) => value + 1); notify('Payroll approved and posted.') }} />}
       {farmModal && <CreateFarmModal token={token} accounts={accounts} onClose={() => setFarmModal(false)} onSaved={() => { setFarmModal(false); setRefreshKey((value) => value + 1); notify('Farm record saved.') }} />}
     </div>
   )
@@ -980,6 +1051,159 @@ function CreateLiabilityModal({
   )
 }
 
+function RecordPayrollAttendanceModal({
+  token,
+  employees,
+  onClose,
+  onSaved,
+}: {
+  token: string
+  employees: FinanceEmployee[]
+  onClose: () => void
+  onSaved: () => void
+}) {
+  type AttendanceFormEntry = {
+    status: '' | 'present' | 'absent'
+    worked_hours: string
+    note: string
+  }
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+  const [workDate, setWorkDate] = useState(today)
+  const [records, setRecords] = useState<FinancePayrollAttendanceRecord[]>([])
+  const [entries, setEntries] = useState<Record<number, AttendanceFormEntry>>({})
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError('')
+    api.financePayrollAttendance(token, workDate)
+      .then(({ records: dayRecords }) => {
+        if (!active) return
+        setRecords(dayRecords)
+        const byEmployee = new Map(dayRecords.map((record) => [record.employee_id, record]))
+        setEntries(Object.fromEntries(employees.map((employee) => {
+          const record = byEmployee.get(employee.id)
+          return [employee.id, record
+            ? { status: record.status, worked_hours: record.worked_hours, note: record.note }
+            : { status: '', worked_hours: '8', note: '' }]
+        })))
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(requestError instanceof Error ? requestError.message : 'Could not load attendance.')
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [token, workDate, employees])
+
+  const setEntry = (employeeId: number, patch: Partial<AttendanceFormEntry>) => {
+    setEntries((current) => ({
+      ...current,
+      [employeeId]: { ...current[employeeId], ...patch },
+    }))
+  }
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    const markedEntries = employees
+      .filter((employee) => entries[employee.id]?.status)
+      .map((employee) => ({
+        employee_id: employee.id,
+        status: entries[employee.id].status,
+        worked_hours: entries[employee.id].status === 'absent' ? '0' : entries[employee.id].worked_hours,
+        note: entries[employee.id].note,
+      }))
+    if (!markedEntries.length) {
+      setError('Mark at least one employee present or absent.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      const result = await api.saveFinancePayrollAttendance(token, workDate, markedEntries)
+      setRecords(result.records)
+      onSaved()
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not save attendance.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const weekday = workDate
+    ? (new Date(`${workDate}T00:00:00`).getDay() + 6) % 7
+    : -1
+
+  return (
+    <Modal
+      className="finance-payroll-modal"
+      title="Record daily attendance"
+      subtitle="Attendance changes are audited. Mark each employee present or absent on their scheduled workdays."
+      onClose={onClose}
+    >
+      <form className="editor-form finance-payroll-form" onSubmit={(event) => void submit(event)}>
+        <FormField label="Work date">
+          <input required type="date" value={workDate} onChange={(event) => setWorkDate(event.target.value)} />
+        </FormField>
+        {loading ? <LoadingState label="Loading attendance…" /> : (
+          <div className="finance-attendance-list">
+            {employees.map((employee) => {
+              const entry = entries[employee.id] ?? { status: '', worked_hours: '8', note: '' }
+              const isScheduled = employee.scheduled_weekdays.includes(weekday)
+              return (
+                <div className="finance-attendance-row" key={employee.id}>
+                  <div className="finance-attendance-person">
+                    <strong>{employee.name}</strong>
+                    <small>{employee.employee_number} · {isScheduled ? 'Scheduled workday' : 'Not scheduled'}</small>
+                  </div>
+                  <select
+                    aria-label={`${employee.name} attendance status`}
+                    value={entry.status}
+                    onChange={(event) => setEntry(employee.id, {
+                      status: event.target.value as AttendanceFormEntry['status'],
+                      worked_hours: event.target.value === 'absent' ? '0' : (entry.worked_hours === '0' ? '8' : entry.worked_hours),
+                    })}
+                  >
+                    <option value="">Not recorded</option>
+                    <option value="present">Present</option>
+                    <option value="absent" disabled={!isScheduled}>Absent</option>
+                  </select>
+                  <input
+                    aria-label={`${employee.name} worked hours`}
+                    type="number"
+                    min="0.01"
+                    max="24"
+                    step="0.25"
+                    disabled={entry.status !== 'present'}
+                    value={entry.status === 'absent' ? '' : entry.worked_hours}
+                    onChange={(event) => setEntry(employee.id, { worked_hours: event.target.value })}
+                    placeholder="Hours"
+                  />
+                  <input
+                    aria-label={`${employee.name} attendance note`}
+                    value={entry.note}
+                    onChange={(event) => setEntry(employee.id, { note: event.target.value })}
+                    placeholder="Optional note"
+                    maxLength={240}
+                  />
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {records.length > 0 && <small>{records.length} saved attendance record(s) for this date. Saving changes keeps an audit history.</small>}
+        {error && <ErrorState message={error} />}
+        <div className="finance-modal-actions">
+          <button type="button" className="button button-outline" onClick={onClose}>Cancel</button>
+          <button type="submit" className="button button-primary" disabled={saving || loading}>{saving ? 'Saving…' : 'Save attendance'}</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 function CreatePayrollModal({
   token,
   employees,
@@ -999,9 +1223,37 @@ function CreatePayrollModal({
   const [salaryExpense, setSalaryExpense] = useState<number | ''>('')
   const [salaryLiability, setSalaryLiability] = useState<number | ''>('')
   const [selected, setSelected] = useState<number[]>([])
+  const [preview, setPreview] = useState<FinancePayrollPreview | null>(null)
+  const [previewing, setPreviewing] = useState(false)
+  const [approving, setApproving] = useState(false)
   const [error, setError] = useState('')
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
+  const calculate = async () => {
+    if (!start || !end || !selected.length) {
+      setError('Choose the payroll month and at least one employee.')
+      return
+    }
+    setPreviewing(true)
+    setError('')
+    try {
+      setPreview(await api.previewFinancePayroll(token, {
+        start_date: start,
+        end_date: end,
+        employee_ids: selected,
+      }))
+    } catch (requestError) {
+      setPreview(null)
+      setError(requestError instanceof Error ? requestError.message : 'Could not calculate payroll.')
+    } finally {
+      setPreviewing(false)
+    }
+  }
+  const approve = async () => {
+    if (!preview || !salaryExpense || !salaryLiability) {
+      setError('Preview payroll and choose both posting accounts before approval.')
+      return
+    }
+    setApproving(true)
+    setError('')
     try {
       await api.createFinancePayroll(token, {
         name,
@@ -1009,30 +1261,36 @@ function CreatePayrollModal({
         end_date: end,
         salary_expense_account_id: salaryExpense,
         salary_liability_account_id: salaryLiability,
-        lines: selected.map((employeeId) => {
-          const employee = employees.find((row) => row.id === employeeId)!
-          return { employee_id: employeeId, basic_salary_ugx: employee.basic_salary_ugx }
-        }),
+        employee_ids: selected,
+        preview_hash: preview.preview_hash,
       })
       onSaved()
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not process payroll.')
+    } finally {
+      setApproving(false)
     }
+  }
+  const toggleEmployee = (employeeId: number, checked: boolean) => {
+    setSelected((values) => checked
+      ? [...values, employeeId]
+      : values.filter((value) => value !== employeeId))
+    setPreview(null)
   }
   return (
     <Modal
       className="finance-payroll-modal"
       title="Process payroll period"
-      subtitle="The approved payroll posts salary expense and salary obligations."
+      subtitle="Preview attendance-based pay first. Approval saves a calculation snapshot and posts salary expense and obligations."
       onClose={onClose}
     >
-      <form className="editor-form finance-payroll-form" onSubmit={(event) => void submit(event)}>
+      <form className="editor-form finance-payroll-form" onSubmit={(event) => event.preventDefault()}>
         <FormField className="finance-payroll-name" label="Payroll name">
           <input required value={name} onChange={(event) => setName(event.target.value)} />
         </FormField>
         <div className="form-grid finance-payroll-fields">
-          <FormField label="Start date"><input required type="date" value={start} onChange={(event) => setStart(event.target.value)} /></FormField>
-          <FormField label="End date"><input required type="date" value={end} onChange={(event) => setEnd(event.target.value)} /></FormField>
+          <FormField label="Month start"><input required type="date" value={start} onChange={(event) => { setStart(event.target.value); setPreview(null) }} /></FormField>
+          <FormField label="Month end"><input required type="date" value={end} onChange={(event) => { setEnd(event.target.value); setPreview(null) }} /></FormField>
           <FormField label="Salary expense account"><select required value={salaryExpense} onChange={(event) => setSalaryExpense(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.account_type === 'expense').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
           <FormField label="Salary liability account"><select required value={salaryLiability} onChange={(event) => setSalaryLiability(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.account_type === 'liability').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
         </div>
@@ -1051,16 +1309,53 @@ function CreatePayrollModal({
                 <input
                   type="checkbox"
                   checked={selected.includes(employee.id)}
-                  onChange={(event) => setSelected((values) => event.target.checked ? [...values, employee.id] : values.filter((value) => value !== employee.id))}
+                  onChange={(event) => toggleEmployee(employee.id, event.target.checked)}
                 />
                 <span className="finance-employee-name">{employee.name}</span>
-                <strong className="finance-employee-salary">{formatUGX(Number(employee.basic_salary_ugx))}</strong>
+                <strong className="finance-employee-salary">{employee.pay_basis === 'daily' ? `${formatUGX(Number(employee.daily_rate_ugx))} / day` : `${formatUGX(Number(employee.basic_salary_ugx))} / month`}</strong>
               </label>
             ))}
           </div>
         </fieldset>
+        <div className="finance-payroll-preview-actions">
+          <button type="button" className="button button-outline" onClick={() => void calculate()} disabled={previewing || !selected.length}>
+            {previewing ? 'Calculating…' : 'Calculate payroll preview'}
+          </button>
+        </div>
+        {preview && (
+          <section className="finance-payroll-preview">
+            <div className="finance-payroll-preview-totals">
+              <article><span>Gross pay</span><strong>{formatUGX(Number(preview.gross_ugx))}</strong></article>
+              <article><span>Net pay</span><strong>{formatUGX(Number(preview.net_ugx))}</strong></article>
+            </div>
+            <p>Overtime is paid at 1× the normal hourly rate. The standard day is 8 hours. PAYE and NSSF are not automatically calculated.</p>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead><tr><th>Employee</th><th>Days worked / scheduled</th><th>Missed</th><th>Short hours</th><th>Overtime</th><th>Base pay</th><th>Overtime pay</th><th>Deductions</th><th>Net pay</th></tr></thead>
+                <tbody>{preview.lines.map((line: FinancePayrollCalculation) => (
+                  <tr key={line.employee_id}>
+                    <td><strong>{line.employee_name}</strong><small>{line.employee_number} · {line.pay_basis}</small></td>
+                    <td>{line.days_worked} / {line.scheduled_days}</td>
+                    <td>{line.missed_days}</td>
+                    <td>{line.short_hours}</td>
+                    <td>{line.overtime_hours} h</td>
+                    <td>{formatUGX(Number(line.basic_salary_ugx))}</td>
+                    <td>{formatUGX(Number(line.overtime_ugx))}</td>
+                    <td>{formatUGX(Number(line.deductions_ugx))}</td>
+                    <td><strong>{formatUGX(Number(line.net_salary_ugx))}</strong></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </section>
+        )}
         {error && <ErrorState message={error} />}
-        <div className="finance-modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancel</button><button type="submit" className="button button-primary" disabled={!selected.length}>Approve & post payroll</button></div>
+        <div className="finance-modal-actions">
+          <button type="button" className="button button-outline" onClick={onClose}>Cancel</button>
+          <button type="button" className="button button-primary" onClick={() => void approve()} disabled={!preview || approving || !salaryExpense || !salaryLiability}>
+            {approving ? 'Approving…' : 'Approve & post payroll'}
+          </button>
+        </div>
       </form>
     </Modal>
   )

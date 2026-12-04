@@ -570,6 +570,9 @@ export interface FinanceEmployee {
   email: string
   department: string
   basic_salary_ugx: string
+  pay_basis: 'monthly' | 'daily'
+  daily_rate_ugx: string
+  scheduled_weekdays: number[]
   is_active: boolean
 }
 
@@ -713,6 +716,63 @@ export interface FinancePayroll {
   net_ugx: string
   employees: number
   journal_reference: string
+  lines?: FinancePayrollLineSummary[]
+}
+
+export interface FinancePayrollLineSummary {
+  employee_id: number
+  employee_name: string
+  net_salary_ugx: string
+  calculation: FinancePayrollCalculation
+}
+
+export interface FinancePayrollCalculation {
+  employee_id: number
+  employee_name: string
+  employee_number: string
+  pay_basis: 'monthly' | 'daily'
+  basic_salary_ugx: string
+  daily_rate_ugx: string
+  hourly_rate_ugx: string
+  scheduled_days: number
+  days_worked: number
+  missed_days: number
+  short_hours: string
+  overtime_hours: string
+  overtime_ugx: string
+  missed_day_deduction_ugx: string
+  short_hours_deduction_ugx: string
+  deductions_ugx: string
+  paye_ugx: string
+  nssf_ugx: string
+  net_salary_ugx: string
+  attendance: Array<{
+    date: string
+    status: string
+    worked_hours: string
+    note: string
+  }>
+}
+
+export interface FinancePayrollAttendanceRecord {
+  id: number
+  employee_id: number
+  employee_name: string
+  employee_number: string
+  date: string
+  status: 'present' | 'absent'
+  worked_hours: string
+  note: string
+  updated_at: string
+}
+
+export interface FinancePayrollPreview {
+  start_date: string
+  end_date: string
+  gross_ugx: string
+  net_ugx: string
+  preview_hash: string
+  lines: FinancePayrollCalculation[]
 }
 
 export interface FinanceReport {

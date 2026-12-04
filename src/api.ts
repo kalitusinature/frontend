@@ -54,6 +54,8 @@ import type {
   FinanceLiability,
   FinanceOverviewData,
   FinancePayroll,
+  FinancePayrollAttendanceRecord,
+  FinancePayrollPreview,
   FinanceReport,
   StaffExpenseRequest,
   StaffExpenseWorkspace,
@@ -1681,11 +1683,43 @@ export const api = {
   financePayroll(token: string) {
     return request<FinancePayroll[]>('/staff/purchasing/finance/payroll/', token)
   },
+  previewFinancePayroll(token: string, input: Record<string, unknown>) {
+    return request<FinancePayrollPreview>('/staff/purchasing/finance/payroll/preview/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
   createFinancePayroll(token: string, input: Record<string, unknown>) {
     return request<FinancePayroll>('/staff/purchasing/finance/payroll/', token, {
       method: 'POST',
       body: jsonBody(input),
     })
+  },
+  financePayrollAttendance(token: string, date: string) {
+    const params = new URLSearchParams({ date })
+    return request<{ date: string; records: FinancePayrollAttendanceRecord[] }>(
+      `/staff/purchasing/finance/payroll/attendance/?${params}`,
+      token,
+    )
+  },
+  saveFinancePayrollAttendance(
+    token: string,
+    date: string,
+    entries: Array<Record<string, unknown>>,
+  ) {
+    return request<{ date: string; records: FinancePayrollAttendanceRecord[] }>(
+      '/staff/purchasing/finance/payroll/attendance/',
+      token,
+      { method: 'POST', body: jsonBody({ date, entries }) },
+    )
+  },
+  async downloadFinancePayrollPayslip(token: string, payrollId: number, employeeId: number) {
+    const response = await fetch(
+      `${API_BASE_URL}/staff/purchasing/finance/payroll/${payrollId}/payslips/${employeeId}.pdf`,
+      { headers: new Headers({ Accept: DOWNLOAD_ACCEPT, Authorization: `Token ${token}` }) },
+    )
+    if (!response.ok) throw new ApiError('Could not download this employee payslip.', response.status)
+    return response.blob()
   },
   financeFarm(token: string) {
     return request<{ livestock: Array<Record<string, string | number>>; production: Array<Record<string, string | number>> }>(

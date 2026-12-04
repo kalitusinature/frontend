@@ -49,6 +49,9 @@ type EmployeeFormData = {
   work_location: string
   employee_category: string
   basic_salary_ugx: string
+  pay_basis: 'monthly' | 'daily'
+  daily_rate_ugx: string
+  scheduled_weekdays: number[]
   payment_method: string
   bank_name: string
   bank_account_name: string
@@ -85,6 +88,9 @@ const blankEmployeeForm = (): EmployeeFormData => ({
   work_location: '',
   employee_category: '',
   basic_salary_ugx: '0',
+  pay_basis: 'monthly',
+  daily_rate_ugx: '0',
+  scheduled_weekdays: [],
   payment_method: '',
   bank_name: '',
   bank_account_name: '',
@@ -627,6 +633,7 @@ function EmployeeModal({
           position_id: record.position_id ? String(record.position_id) : '',
           reporting_manager_id: record.reporting_manager_id ? String(record.reporting_manager_id) : '',
           probation_months: record.probation_months === null ? '' : String(record.probation_months ?? ''),
+          scheduled_weekdays: record.scheduled_weekdays ?? [],
           bank_name: record.bank_name ?? '',
           bank_account_name: record.bank_account_name ?? '',
           bank_account_number: record.bank_account_number ?? '',
@@ -647,6 +654,14 @@ function EmployeeModal({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (!form.scheduled_weekdays.length) {
+      setError('Choose at least one scheduled workday before saving.')
+      return
+    }
+    if (form.pay_basis === 'daily' && Number(form.daily_rate_ugx) <= 0) {
+      setError('Enter a daily rate greater than zero for daily-paid employees.')
+      return
+    }
     setSaving(true)
     setError('')
     try {
@@ -691,7 +706,7 @@ function EmployeeModal({
             <div className="form-grid">
               <FormField label="Department"><select value={form.department_id} onChange={(event) => { setField('department_id', event.target.value); setField('position_id', '') }}><option value="">Unassigned</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}{employee && departments.every((department) => String(department.id) !== form.department_id) && form.department_id && <option value={form.department_id}>{employee.department} (Inactive — current)</option>}</select></FormField>
               <FormField label="Job position"><select value={form.position_id} onChange={(event) => setField('position_id', event.target.value)}><option value="">Select position</option>{availablePositions.map((position) => <option key={position.id} value={position.id}>{position.name}</option>)}{employee && form.position_id && availablePositions.every((position) => String(position.id) !== form.position_id) && <option value={form.position_id}>{employee.position} (Inactive — current)</option>}</select></FormField>
-              <FormField label="Employment type"><select value={form.employment_type} onChange={(event) => setField('employment_type', event.target.value)}><option value="permanent">Permanent</option><option value="contract">Contract</option><option value="casual">Casual</option><option value="seasonal">Seasonal</option><option value="intern">Intern</option></select></FormField>
+              <FormField label="Employment type"><select value={form.employment_type} onChange={(event) => { const employmentType = event.target.value; setField('employment_type', employmentType); setField('pay_basis', employmentType === 'casual' ? 'daily' : 'monthly') }}><option value="permanent">Permanent</option><option value="contract">Contract</option><option value="casual">Casual</option><option value="seasonal">Seasonal</option><option value="intern">Intern</option></select></FormField>
               <FormField label="Reporting manager"><select value={form.reporting_manager_id} onChange={(event) => setField('reporting_manager_id', event.target.value)}><option value="">None</option>{employees.filter((item) => item.id !== employee?.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></FormField>
               <FormField label="Date hired"><input type="date" value={form.date_hired} onChange={(event) => setField('date_hired', event.target.value)} /></FormField>
               <FormField label="Contract start"><input type="date" value={form.contract_start_date} onChange={(event) => setField('contract_start_date', event.target.value)} /></FormField>
@@ -699,7 +714,30 @@ function EmployeeModal({
               <FormField label="Probation (months)"><input type="number" min="0" max="120" value={form.probation_months} onChange={(event) => setField('probation_months', event.target.value)} /></FormField>
               <FormField label="Work location"><input value={form.work_location} onChange={(event) => setField('work_location', event.target.value)} /></FormField>
               <FormField label="Employee category"><input value={form.employee_category} onChange={(event) => setField('employee_category', event.target.value)} /></FormField>
-              <FormField label="Basic salary reference (UGX)"><input required type="number" min="0" step="0.01" value={form.basic_salary_ugx} onChange={(event) => setField('basic_salary_ugx', event.target.value)} /></FormField>
+              <FormField label="Pay basis"><select value={form.pay_basis} onChange={(event) => setField('pay_basis', event.target.value)}><option value="monthly">Monthly salary</option><option value="daily">Daily rate</option></select></FormField>
+              {form.pay_basis === 'monthly'
+                ? <FormField label="Monthly salary (UGX)"><input required type="number" min="0" step="0.01" value={form.basic_salary_ugx} onChange={(event) => setField('basic_salary_ugx', event.target.value)} /></FormField>
+                : <FormField label="Agreed daily rate (UGX)"><input required type="number" min="0.01" step="0.01" value={form.daily_rate_ugx} onChange={(event) => setField('daily_rate_ugx', event.target.value)} /></FormField>}
+              <FormField className="staff-form-wide" label="Scheduled workdays">
+                <div className="staff-weekday-options">
+                  {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day, index) => (
+                    <label key={day}>
+                      <input
+                        type="checkbox"
+                        checked={form.scheduled_weekdays.includes(index)}
+                        onChange={(event) => setForm((current) => ({
+                          ...current,
+                          scheduled_weekdays: event.target.checked
+                            ? [...current.scheduled_weekdays, index].sort()
+                            : current.scheduled_weekdays.filter((value) => value !== index),
+                        }))}
+                      />
+                      {day}
+                    </label>
+                  ))}
+                </div>
+                <small>Only selected weekdays are expected workdays. Payroll cannot be previewed until attendance is recorded for each scheduled day in the month.</small>
+              </FormField>
               <FormField label="Payment method"><select value={form.payment_method} onChange={(event) => setField('payment_method', event.target.value)}><option value="">Not specified</option><option value="bank">Bank</option><option value="mobile_money">Mobile money</option><option value="cash">Cash</option></select></FormField>
               {employee && <FormField className="staff-form-wide" label="Assignment change reason (optional)"><input maxLength={255} value={assignmentReason} onChange={(event) => setAssignmentReason(event.target.value)} placeholder="e.g. Promotion, transfer, or role change" /></FormField>}
             </div>
