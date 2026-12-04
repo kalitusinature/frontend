@@ -14,6 +14,7 @@ import {
   PackageSearch,
   Receipt,
   ReceiptText,
+  ScanLine,
   ShoppingCart,
   Settings,
   UsersRound,
@@ -29,6 +30,7 @@ import { ChatPage } from './pages/ChatPage'
 import { SupportTicketsPage } from './pages/SupportTicketsPage'
 import { ProductsInventoryPage } from './pages/ProductsInventoryPage'
 import { ReservationsPage } from './pages/ReservationsPage'
+import { POSPage } from './pages/POSPage'
 import { PaymentReceiptsPage } from './pages/PaymentReceiptsPage'
 import { InvoicesPage } from './pages/InvoicesPage'
 import { PurchasesPage } from './pages/PurchasesPage'
@@ -57,6 +59,7 @@ const MessagesCallsPage = lazy(async () => {
 export type PageId =
   | 'dashboard'
   | 'orders'
+  | 'pos'
   | 'chats'
   | 'messages-calls'
   | 'support-tickets'
@@ -77,6 +80,7 @@ export type PageId =
 const navigation = [
   { id: 'dashboard', label: 'Dashboard', icon: Gauge },
   { id: 'orders', label: 'Orders', icon: ReceiptText },
+  { id: 'pos', label: 'Point of Sale', icon: ScanLine },
   { id: 'chats', label: 'Customer chat', icon: MessageCircle },
   { id: 'support-tickets', label: 'Support tickets', icon: Mail },
   { id: 'messages-calls', label: 'Messages', icon: MessageSquare },
@@ -634,6 +638,7 @@ function App() {
               }
             />
           )}
+          {activePage === 'pos' && <POSPage {...pageProps} />}
           {activePage === 'chats' && <ChatPage {...pageProps} />}
           {activePage === 'messages-calls' && (
             <Suspense fallback={<PageLoadingScreen label="Loading messages…" delay={0} />}>

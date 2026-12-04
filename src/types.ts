@@ -112,7 +112,7 @@ export interface Order {
   guest_name: string
   phone: string
   email: string
-  payment_method: 'cash' | 'card_at_counter'
+  payment_method: 'cash' | 'card_at_counter' | 'mobile_money'
   payment_status: PaymentStatus
   amount_paid_ugx: number
   balance_ugx: number
@@ -362,6 +362,33 @@ export interface PaymentRecordResponse extends PaymentReceipt {
   email_available: boolean
   email_sent: boolean
   review_email_sent: boolean | null
+}
+
+export interface POSProduct {
+  id: number
+  slug: string
+  name: string
+  category_id: number
+  category_name: string
+  price_ugx: number
+  image_url: string
+  sku: string
+  barcode: string
+}
+
+export interface POSCheckoutInput {
+  guest_name?: string
+  phone?: string
+  email?: string
+  payment_method: 'cash' | 'card_at_counter' | 'mobile_money'
+  transaction_reference?: string
+  items: { product: string; quantity: number }[]
+}
+
+export interface POSCheckoutResponse {
+  order: Order
+  payment: PaymentReceipt
+  email_available: boolean
 }
 
 export interface SalesDocumentItem {

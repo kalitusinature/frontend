@@ -1,0 +1,404 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Minus, Plus, Printer, Search, ShoppingBag, Trash2 } from 'lucide-react'
+import { ApiError, api } from '../api'
+import { ReservationsPage } from './ReservationsPage'
+import type {
+  POSCheckoutResponse,
+  POSProduct,
+} from '../types'
+import { formatUGX } from '../utils'
+import { FormField, PageHeading } from '../components/ui'
+import './POSPage.css'
+
+type CartLine = {
+  product: POSProduct
+  quantity: number
+}
+
+type POSPaymentMethod = 'cash' | 'card_at_counter' | 'mobile_money'
+
+const paymentMethods: { value: POSPaymentMethod; label: string }[] = [
+  { value: 'cash', label: 'Cash' },
+  { value: 'card_at_counter', label: 'Card at counter' },
+  { value: 'mobile_money', label: 'Mobile money' },
+]
+
+export function POSPage({
+  token,
+  notify,
+}: {
+  token: string
+  notify: (message: string) => void
+}) {
+  const [activeTab, setActiveTab] = useState<'sale' | 'reservations'>('sale')
+  const [products, setProducts] = useState<POSProduct[]>([])
+  const [loading, setLoading] = useState(true)
+  const [catalogError, setCatalogError] = useState('')
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('all')
+  const [cart, setCart] = useState<Record<number, CartLine>>({})
+  const [guestName, setGuestName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<POSPaymentMethod>('cash')
+  const [transactionReference, setTransactionReference] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [checkoutError, setCheckoutError] = useState('')
+  const [completedSale, setCompletedSale] = useState<POSCheckoutResponse | null>(null)
+  const [receiptLoading, setReceiptLoading] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    api.posCatalog(token)
+      .then(({ products: catalog }) => {
+        if (!active) return
+        setProducts(catalog)
+        setCatalogError('')
+      })
+      .catch((error: unknown) => {
+        if (!active) return
+        setCatalogError(
+          error instanceof ApiError || error instanceof Error
+            ? error.message
+            : 'Could not load products for sale.',
+        )
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [token])
+
+  const categories = useMemo(
+    () => [...new Set(products.map((product) => product.category_name))].sort(),
+    [products],
+  )
+  const visibleProducts = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase()
+    return products.filter((product) => {
+      if (category !== 'all' && product.category_name !== category) return false
+      if (!query) return true
+      return [
+        product.name,
+        product.category_name,
+        product.sku,
+        product.barcode,
+      ].some((value) => value.toLocaleLowerCase().includes(query))
+    })
+  }, [category, products, search])
+  const cartLines = Object.values(cart)
+  const total = cartLines.reduce(
+    (sum, line) => sum + line.product.price_ugx * line.quantity,
+    0,
+  )
+
+  const setQuantity = (product: POSProduct, quantity: number) => {
+    setCart((current) => {
+      const next = { ...current }
+      if (quantity <= 0) {
+        delete next[product.id]
+      } else {
+        next[product.id] = { product, quantity: Math.min(quantity, 99) }
+      }
+      return next
+    })
+    setCompletedSale(null)
+    setCheckoutError('')
+  }
+
+  const checkout = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (cartLines.length === 0) {
+      setCheckoutError('Add at least one product before completing the sale.')
+      return
+    }
+    setSaving(true)
+    setCheckoutError('')
+    try {
+      const sale = await api.posCheckout(token, {
+        guest_name: guestName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        payment_method: paymentMethod,
+        transaction_reference: paymentMethod === 'mobile_money'
+          ? transactionReference.trim()
+          : '',
+        items: cartLines.map(({ product, quantity }) => ({
+          product: product.slug,
+          quantity,
+        })),
+      })
+      setCompletedSale(sale)
+      setCart({})
+      setTransactionReference('')
+      notify(
+        `Sale ${sale.order.number} completed. Receipt ${sale.payment.receipt_number} is ready.`,
+      )
+    } catch (error) {
+      setCheckoutError(
+        error instanceof ApiError || error instanceof Error
+          ? error.message
+          : 'Could not complete this sale.',
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const downloadReceipt = async () => {
+    if (!completedSale) return
+    setReceiptLoading(true)
+    setCheckoutError('')
+    try {
+      const file = await api.downloadPaymentReceipt(token, completedSale.payment.id)
+      const url = URL.createObjectURL(file)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${completedSale.payment.receipt_number}.pdf`
+      document.body.append(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (error) {
+      setCheckoutError(
+        error instanceof ApiError || error instanceof Error
+          ? error.message
+          : 'Could not download the receipt.',
+      )
+    } finally {
+      setReceiptLoading(false)
+    }
+  }
+
+  return (
+    <div className="pos-page">
+      <PageHeading
+        eyebrow="COUNTER SALES"
+        title="Point of Sale"
+        description="Sell menu products at the counter and manage guest reservations in one workspace."
+      />
+      <div className="pos-tabs" role="tablist" aria-label="Point of Sale workspace">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'sale'}
+          className={activeTab === 'sale' ? 'pos-tab pos-tab-active' : 'pos-tab'}
+          onClick={() => setActiveTab('sale')}
+        >
+          <ShoppingBag size={16} /> Counter sale
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'reservations'}
+          className={activeTab === 'reservations' ? 'pos-tab pos-tab-active' : 'pos-tab'}
+          onClick={() => setActiveTab('reservations')}
+        >
+          Reservations
+        </button>
+      </div>
+
+      {activeTab === 'reservations' ? (
+        <ReservationsPage token={token} notify={notify} embedded />
+      ) : (
+        <div className="pos-workspace">
+          <section className="pos-catalog">
+            <div className="pos-catalog-toolbar">
+              <label className="pos-search">
+                <Search size={17} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search or scan a barcode"
+                  aria-label="Search products"
+                />
+              </label>
+              <label className="pos-category">
+                <span>Category</span>
+                <select value={category} onChange={(event) => setCategory(event.target.value)}>
+                  <option value="all">All categories</option>
+                  {categories.map((name) => <option key={name}>{name}</option>)}
+                </select>
+              </label>
+            </div>
+            {loading ? (
+              <div className="pos-empty-state" role="status">Loading products…</div>
+            ) : catalogError ? (
+              <div className="pos-error" role="alert">{catalogError}</div>
+            ) : visibleProducts.length === 0 ? (
+              <div className="pos-empty-state">
+                {products.length === 0
+                  ? 'No available products are configured for sale.'
+                  : 'No products match your search.'}
+              </div>
+            ) : (
+              <div className="pos-product-grid">
+                {visibleProducts.map((product) => (
+                  <article className="pos-product-card" key={product.id}>
+                    {product.image_url ? (
+                      <img src={product.image_url} alt="" loading="lazy" />
+                    ) : (
+                      <div className="pos-product-image-placeholder" aria-hidden="true">
+                        <ShoppingBag size={22} />
+                      </div>
+                    )}
+                    <div className="pos-product-info">
+                      <span>{product.category_name}</span>
+                      <h2>{product.name}</h2>
+                      <strong>{formatUGX(product.price_ugx)}</strong>
+                      <button
+                        type="button"
+                        className="button button-primary button-small"
+                        onClick={() => setQuantity(product, (cart[product.id]?.quantity ?? 0) + 1)}
+                      >
+                        <Plus size={15} /> Add
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <aside className="pos-checkout panel">
+            <div className="pos-checkout-heading">
+              <div>
+                <span className="eyebrow">CURRENT SALE</span>
+                <h2>Checkout</h2>
+              </div>
+              <span className="pos-cart-count">
+                {cartLines.reduce((sum, line) => sum + line.quantity, 0)} items
+              </span>
+            </div>
+
+            {cartLines.length === 0 ? (
+              <div className="pos-cart-empty">Add products to start a counter sale.</div>
+            ) : (
+              <div className="pos-cart-lines">
+                {cartLines.map(({ product, quantity }) => (
+                  <div className="pos-cart-line" key={product.id}>
+                    <div className="pos-cart-product">
+                      <strong>{product.name}</strong>
+                      <span>{formatUGX(product.price_ugx)} each</span>
+                    </div>
+                    <div className="pos-quantity-control" aria-label={`${product.name} quantity`}>
+                      <button
+                        type="button"
+                        aria-label={`Remove one ${product.name}`}
+                        onClick={() => setQuantity(product, quantity - 1)}
+                      >
+                        <Minus size={14} />
+                      </button>
+                      <span>{quantity}</span>
+                      <button
+                        type="button"
+                        aria-label={`Add one ${product.name}`}
+                        onClick={() => setQuantity(product, quantity + 1)}
+                      >
+                        <Plus size={14} />
+                      </button>
+                    </div>
+                    <strong className="pos-line-total">
+                      {formatUGX(product.price_ugx * quantity)}
+                    </strong>
+                    <button
+                      type="button"
+                      className="pos-remove-line"
+                      aria-label={`Remove ${product.name} from sale`}
+                      onClick={() => setQuantity(product, 0)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="pos-total-row">
+              <span>Total due</span>
+              <strong>{formatUGX(total)}</strong>
+            </div>
+
+            {completedSale && (
+              <div className="pos-sale-complete" role="status">
+                <strong>Sale completed</strong>
+                <span>{completedSale.order.number} · Receipt {completedSale.payment.receipt_number}</span>
+                <button
+                  type="button"
+                  className="button button-outline button-small"
+                  disabled={receiptLoading}
+                  onClick={() => void downloadReceipt()}
+                >
+                  <Printer size={15} /> {receiptLoading ? 'Preparing…' : 'Download receipt'}
+                </button>
+              </div>
+            )}
+
+            <form className="pos-checkout-form" onSubmit={(event) => void checkout(event)}>
+              <div className="pos-customer-fields">
+                <FormField label="Customer name">
+                  <input
+                    value={guestName}
+                    onChange={(event) => setGuestName(event.target.value)}
+                    maxLength={120}
+                    placeholder="Walk-in customer"
+                  />
+                </FormField>
+                <FormField label="Phone (optional)">
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    maxLength={40}
+                  />
+                </FormField>
+                <FormField label="Email (optional)">
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                  />
+                </FormField>
+              </div>
+              <FormField label="Payment method">
+                <select
+                  value={paymentMethod}
+                  onChange={(event) => setPaymentMethod(event.target.value as POSPaymentMethod)}
+                >
+                  {paymentMethods.map((method) => (
+                    <option key={method.value} value={method.value}>{method.label}</option>
+                  ))}
+                </select>
+              </FormField>
+              {paymentMethod === 'mobile_money' && (
+                <FormField label="Mobile-money transaction reference">
+                  <input
+                    required
+                    maxLength={120}
+                    value={transactionReference}
+                    onChange={(event) => setTransactionReference(event.target.value)}
+                  />
+                </FormField>
+              )}
+              {checkoutError && <div className="pos-error" role="alert">{checkoutError}</div>}
+              <button
+                type="submit"
+                className="button button-primary pos-complete-button"
+                disabled={saving || loading || cartLines.length === 0}
+              >
+                {saving ? 'Completing sale…' : 'Complete sale'}
+              </button>
+              <p className="pos-ledger-note">
+                Successful sales create a paid order, issue a receipt, and post stock consumption to the inventory ledger.
+              </p>
+            </form>
+          </aside>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -14,6 +14,9 @@ import type {
   LoginResponse,
   Order,
   OrderStatus,
+  POSCheckoutInput,
+  POSCheckoutResponse,
+  POSProduct,
   PaymentRecordInput,
   PaymentRecordResponse,
   PaymentReceipt,
@@ -378,6 +381,15 @@ export const api = {
   },
   dashboard(token: string) {
     return request<DashboardData>('/staff/dashboard/', token)
+  },
+  posCatalog(token: string) {
+    return request<{ products: POSProduct[] }>('/staff/pos/catalog/', token)
+  },
+  posCheckout(token: string, input: POSCheckoutInput) {
+    return request<POSCheckoutResponse>('/staff/pos/checkout/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
   },
   unreadChats(token: string) {
     return request<{ count: number }>('/staff/chats/unread/', token)

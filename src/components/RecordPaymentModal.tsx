@@ -24,6 +24,7 @@ export function RecordPaymentModal({
   notify,
   onClose,
   onSaved,
+  allowedPaymentMethods,
 }: {
   token: string
   orderId?: number
@@ -36,7 +37,11 @@ export function RecordPaymentModal({
   notify: (message: string) => void
   onClose: () => void
   onSaved: () => void
+  allowedPaymentMethods?: PaymentMethod[]
 }) {
+  const visiblePaymentMethods = allowedPaymentMethods
+    ? paymentMethods.filter((option) => allowedPaymentMethods.includes(option.value))
+    : paymentMethods
   const [amount, setAmount] = useState(String(balance))
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [transactionReference, setTransactionReference] = useState('')
@@ -126,7 +131,7 @@ export function RecordPaymentModal({
             value={method}
             onChange={(event) => setMethod(event.target.value as PaymentMethod)}
           >
-            {paymentMethods.map((option) => (
+            {visiblePaymentMethods.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </select>

@@ -18,6 +18,7 @@ import { RecordPaymentModal } from '../components/RecordPaymentModal'
 import type {
   DashboardData,
   Lodge,
+  PaymentMethod,
   Reservation,
   ReservationInput,
   ReservationSource,
@@ -58,6 +59,11 @@ const sourceOptions: { value: ReservationSource; label: string }[] = [
   { value: 'walk_in', label: 'Walk-in' },
   { value: 'phone', label: 'Phone call' },
   { value: 'staff', label: 'Admin / staff' },
+]
+const counterPaymentMethods: PaymentMethod[] = [
+  'cash',
+  'card_at_counter',
+  'mobile_money',
 ]
 
 type CalendarMode = 'day' | 'week' | 'month'
@@ -108,9 +114,11 @@ function blankReservation(lodgeId: number): ReservationInput {
 export function ReservationsPage({
   token,
   notify,
+  embedded = false,
 }: {
   token: string
   notify: (message: string) => void
+  embedded?: boolean
 }) {
   const [status, setStatus] = useState<ReservationStatus | 'all'>('all')
   const [source, setSource] = useState<ReservationSource | 'all'>('all')
@@ -167,6 +175,11 @@ export function ReservationsPage({
   const calendarError = calendarResult?.key === calendarKey ? calendarResult.error ?? '' : ''
 
   useEffect(() => {
+    if (embedded) {
+      setDashboard(null)
+      setDashboardError('')
+      return
+    }
     let active = true
     api.reservations(token, {
       status,
@@ -243,7 +256,7 @@ export function ReservationsPage({
     return () => {
       active = false
     }
-  }, [token, refreshKey])
+  }, [embedded, token, refreshKey])
 
   useEffect(() => {
     let active = true
@@ -584,7 +597,7 @@ export function ReservationsPage({
               <Check size={15} /> Check out
             </button>
           )}
-          {['declined', 'cancelled', 'completed'].includes(reservation.status) && (
+          {!embedded && ['declined', 'cancelled', 'completed'].includes(reservation.status) && (
             <button
               className="button button-outline button-danger"
               disabled={workingId === reservation.id}
@@ -1080,6 +1093,7 @@ export function ReservationsPage({
           amountPaid={paymentReservation.amount_paid_ugx}
           balance={paymentReservation.balance_ugx}
           customerEmail={paymentReservation.email}
+          allowedPaymentMethods={embedded ? counterPaymentMethods : undefined}
           notify={notify}
           onClose={() => setPaymentReservation(null)}
           onSaved={() => setRefreshKey((value) => value + 1)}
