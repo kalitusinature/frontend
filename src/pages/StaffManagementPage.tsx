@@ -107,11 +107,15 @@ const blankEmployeeForm = (): EmployeeFormData => ({
 export function StaffManagementPage({
   token,
   notify,
+  canManageStaff,
+  canManageRequests,
 }: {
   token: string
   notify: (message: string) => void
+  canManageStaff: boolean
+  canManageRequests: boolean
 }) {
-  const [tab, setTab] = useState<StaffTab>('overview')
+  const [tab, setTab] = useState<StaffTab>(canManageStaff ? 'overview' : 'requests')
   const [overview, setOverview] = useState<StaffOverviewData | null>(null)
   const [employees, setEmployees] = useState<StaffEmployee[]>([])
   const [departments, setDepartments] = useState<StaffDepartment[]>([])
@@ -140,9 +144,22 @@ export function StaffManagementPage({
     kind: 'department' | 'position'
     id: number
   } | null>(null)
+  const visibleStaffTabs = useMemo(() => staffTabs.filter((item) =>
+    item.value === 'requests' ? canManageRequests : canManageStaff
+  ), [canManageRequests, canManageStaff])
+
+  useEffect(() => {
+    if (!visibleStaffTabs.some((item) => item.value === tab)) {
+      setTab(visibleStaffTabs[0]?.value ?? 'requests')
+    }
+  }, [canManageRequests, canManageStaff, tab, visibleStaffTabs])
 
   useEffect(() => {
     let active = true
+    if (!canManageStaff) {
+      setLoading(false)
+      return () => { active = false }
+    }
     const load = async () => {
       try {
         const [summary, staffRows, departmentRows, positionRows] = await Promise.all([
@@ -168,7 +185,7 @@ export function StaffManagementPage({
     return () => {
       active = false
     }
-  }, [token, refreshKey])
+  }, [canManageStaff, token, refreshKey])
 
   const filteredEmployees = useMemo(() => employees.filter((employee) => {
     const text = query.trim().toLowerCase()
@@ -314,10 +331,12 @@ export function StaffManagementPage({
       <PageHeading
         eyebrow="PEOPLE & OPERATIONS"
         title="Staff Management"
-        description="Manage employee records, departments and positions from one workspace."
+        description={canManageStaff
+          ? 'Manage employee records, departments, positions and staff requests.'
+          : 'Review and manage employee payment and advance requests.'}
         action={
           <div className="staff-tabs" role="tablist" aria-label="Staff management sections">
-            {staffTabs.map((item) => (
+            {visibleStaffTabs.map((item) => (
               <button
                 type="button"
                 role="tab"
@@ -525,7 +544,6 @@ export function StaffManagementPage({
             <StaffRequestsPanel
               token={token}
               notify={notify}
-              departments={departments}
             />
           )}
         </>

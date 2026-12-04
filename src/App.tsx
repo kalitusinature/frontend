@@ -40,7 +40,7 @@ import { EmployeeSelfServicePage } from './pages/EmployeeSelfServicePage'
 import { MyAccountPage } from './pages/MyAccountPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { LoginPage } from './pages/LoginPage'
-import type { LoginResponse, SystemConfiguration } from './types'
+import type { LoginResponse, StaffPageAccess, SystemConfiguration } from './types'
 import { configureSystemPreferences, formatTodayLabel } from './utils'
 import { InstallAppButton } from './components/InstallAppButton'
 import { BrowserNotificationsButton } from './components/BrowserNotificationsButton'
@@ -99,6 +99,21 @@ function titleForPage(page: PageId): string {
   return navigation.find((item) => item.id === page)?.label ?? 'Dashboard'
 }
 
+function pageAllowed(access: StaffPageAccess | null, page: PageId): boolean {
+  if (page === 'account') return true
+  if (!access) return false
+  const pages = new Set(access.pages)
+  if (page === 'finance') return pages.has('finance') || pages.has('payroll')
+  if (page === 'staff') return pages.has('staff') || pages.has('staff-requests')
+  return pages.has(page)
+}
+
+function firstAllowedPage(access: StaffPageAccess | null): PageId {
+  if (pageAllowed(access, 'dashboard')) return 'dashboard'
+  if (pageAllowed(access, 'employee-self-service')) return 'employee-self-service'
+  return navigation.find(({ id }) => pageAllowed(access, id))?.id ?? 'account'
+}
+
 type IncomingCounts = {
   orders: number
   reservations: number
@@ -131,6 +146,9 @@ function App() {
   const [notice, setNotice] = useState('')
   const [checkingToken, setCheckingToken] = useState(Boolean(token))
   const [authError, setAuthError] = useState('')
+  const [pageAccess, setPageAccess] = useState<StaffPageAccess | null>(null)
+  const [pageAccessError, setPageAccessError] = useState('')
+  const [pageAccessRetry, setPageAccessRetry] = useState(0)
   const [systemConfiguration, setSystemConfiguration] =
     useState<SystemConfiguration | null>(null)
   const [unreadOrders, setUnreadOrders] = useState(0)
@@ -140,7 +158,10 @@ function App() {
     NotificationPermission | 'unsupported'
   >(() => ('Notification' in window ? Notification.permission : 'unsupported'))
   const previousIncomingCounts = useRef<IncomingCounts | null>(null)
-  const realtime = useStaffCommunicationRealtime(token)
+  const realtime = useStaffCommunicationRealtime(
+    token,
+    Boolean(pageAccess?.pages.includes('messages-calls')),
+  )
   const activePageRef = useRef<PageId>(activePage)
   const preferencesToken = useRef('')
   const todayLabel = useMemo(
@@ -158,6 +179,7 @@ function App() {
     page: PageId,
     transactionTarget: { reference: string; sourceType: string } | null = null,
   ) => {
+    if (!pageAllowed(pageAccess, page)) return
     setTransactionNavigationTarget(
       transactionTarget && (page === 'orders' || page === 'purchases')
         ? { page, ...transactionTarget }
@@ -204,18 +226,26 @@ function App() {
   }, [activePage, checkingToken, token])
 
   useEffect(() => {
+    if (!pageAccess || pageAllowed(pageAccess, activePage)) return
+    const savedPage = window.sessionStorage.getItem('kalitusi-admin-page') as PageId | null
+    const nextPage = savedPage && pageAllowed(pageAccess, savedPage)
+      ? savedPage
+      : firstAllowedPage(pageAccess)
+    activePageRef.current = nextPage
+    setActivePage(nextPage)
+  }, [activePage, pageAccess])
+
+  useEffect(() => {
     if (!token || !('serviceWorker' in navigator)) return
 
     const handleNotificationClick = (event: MessageEvent<unknown>) => {
       const message = event.data as { type?: string; page?: string } | null
       if (message?.type !== 'push-notification-click') return
-      if (
-        message.page !== 'orders' &&
-        message.page !== 'reservations' &&
-        message.page !== 'chats'
-      ) return
-      activePageRef.current = message.page
-      setActivePage(message.page)
+      if (!message.page || !pageAllowed(pageAccess, message.page as PageId)) return
+      if (!navigation.some(({ id }) => id === message.page)) return
+      const page = message.page as PageId
+      activePageRef.current = page
+      setActivePage(page)
       if (message.page === 'orders') setUnreadOrders(0)
       if (message.page === 'reservations') setUnreadReservations(0)
       if (message.page === 'chats') setUnreadChats(0)
@@ -225,7 +255,7 @@ function App() {
     return () => {
       navigator.serviceWorker.removeEventListener('message', handleNotificationClick)
     }
-  }, [token])
+  }, [pageAccess, token])
 
   useEffect(() => {
     previousIncomingCounts.current = null
@@ -245,6 +275,11 @@ function App() {
           accountChecked = true
           if (account.must_change_password) {
             passwordChangeRequired = true
+            setPageAccess({
+              pages: ['account'],
+              roles: [],
+              is_superuser: false,
+            })
             activePageRef.current = 'account'
             setActivePage('account')
             setUnreadOrders(0)
@@ -253,9 +288,18 @@ function App() {
             return
           }
         }
+        const access = await api.staffPageAccess(token)
+        if (!active) return
+        setPageAccess(access)
+        setPageAccessError('')
+        const accessPages = new Set(access.pages)
         const [data, chats] = await Promise.all([
-          api.dashboard(token),
-          api.unreadChats(token),
+          accessPages.has('dashboard')
+            ? api.dashboard(token)
+            : Promise.resolve({ new_orders: 0, pending_reservations: 0 }),
+          accessPages.has('chats')
+            ? api.unreadChats(token)
+            : Promise.resolve({ count: 0 }),
         ])
         if (!active) return
         const counts = {
@@ -295,19 +339,23 @@ function App() {
       } catch (error: unknown) {
         if (!active) return
         if (error instanceof ApiError && [401, 403].includes(error.status)) {
+          setAuthError('Your staff session has expired or no longer has access. Please sign in again.')
           window.sessionStorage.removeItem('kalitusi-admin-token')
           window.sessionStorage.removeItem('kalitusi-admin-user')
           setToken('')
           setUsername('')
+          setPageAccess(null)
           setUnreadOrders(0)
           setUnreadReservations(0)
           setUnreadChats(0)
           activePageRef.current = 'dashboard'
           setActivePage('dashboard')
         } else {
-          setAuthError(
-            error instanceof Error ? error.message : 'Could not connect to the server.',
-          )
+          const message = error instanceof Error
+            ? error.message
+            : 'Could not load your role access. Check your connection and retry.'
+          setPageAccessError(message)
+          setNotice(`Staff data could not be refreshed. ${message}`)
         }
       } finally {
         refreshing = false
@@ -324,13 +372,16 @@ function App() {
       active = false
       window.clearInterval(refreshTimer)
     }
-  }, [token])
+  }, [pageAccessRetry, token])
 
   const handleLogin = (result: LoginResponse) => {
     window.sessionStorage.setItem('kalitusi-admin-token', result.token)
     window.sessionStorage.setItem('kalitusi-admin-user', result.username)
     setToken(result.token)
     setUsername(result.username)
+    setPageAccess(null)
+    setPageAccessError('')
+    setCheckingToken(true)
     preferencesToken.current = ''
     setAuthError('')
     setUnreadOrders(0)
@@ -343,6 +394,9 @@ function App() {
 
   const handleTokenChanged = (nextToken: string) => {
     window.sessionStorage.setItem('kalitusi-admin-token', nextToken)
+    setPageAccess(null)
+    setPageAccessError('')
+    setCheckingToken(true)
     setToken(nextToken)
   }
 
@@ -368,6 +422,8 @@ function App() {
       window.sessionStorage.removeItem('kalitusi-admin-user')
       setToken('')
       setUsername('')
+      setPageAccess(null)
+      setPageAccessError('')
       setSystemConfiguration(null)
       preferencesToken.current = ''
       configureSystemPreferences(null)
@@ -387,6 +443,27 @@ function App() {
   if (!token) {
     return <LoginPage onLogin={handleLogin} initialError={authError} />
   }
+  if (!pageAccess) {
+    return (
+      <main className="page-access-error" role="alert">
+        <h1>Page access could not be loaded</h1>
+        <p>{pageAccessError || 'Your role permissions must be checked before opening the staff portal.'}</p>
+        <button
+          type="button"
+          className="button button-primary"
+          onClick={() => {
+            setCheckingToken(true)
+            setPageAccessRetry((value) => value + 1)
+          }}
+        >
+          Retry
+        </button>
+        <button type="button" className="button button-outline" onClick={() => void handleLogout()}>
+          Sign out
+        </button>
+      </main>
+    )
+  }
 
   const pageProps = { token, notify: setNotice }
   const businessDisplayName =
@@ -396,6 +473,7 @@ function App() {
   const businessLogo =
     systemConfiguration?.business_logo_url
     || `${import.meta.env.BASE_URL}Kalitusi_Nature_Resort_Sunset_Logo.png`
+  const visibleNavigation = navigation.filter(({ id }) => pageAllowed(pageAccess, id))
 
   return (
     <div className="admin-shell">
@@ -429,7 +507,7 @@ function App() {
 
         <div className="nav-caption">WORKSPACE</div>
         <nav className="main-nav" aria-label="Main navigation">
-          {navigation.map(({ id, label, icon: Icon }) => (
+          {visibleNavigation.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               className={`nav-item ${activePage === id ? 'nav-item-active' : ''}`}
@@ -479,7 +557,7 @@ function App() {
             <span className="avatar">{username.slice(0, 1).toUpperCase() || 'A'}</span>
             <span className="profile-copy">
               <strong>{username || 'Resort admin'}</strong>
-              <small>Administrator</small>
+              <small>{pageAccess?.is_superuser ? 'Superuser' : pageAccess?.roles.join(', ') || 'Staff'}</small>
             </span>
             <UserRound size={17} />
           </button>
@@ -601,12 +679,21 @@ function App() {
             />
           )}
           {activePage === 'finance' && (
-            <FinanceAccountingPage {...pageProps} />
+            <FinanceAccountingPage
+              {...pageProps}
+              accessiblePages={pageAccess?.pages ?? []}
+            />
           )}
           {activePage === 'expenses' && (
             <ExpensePage token={token} notify={setNotice} />
           )}
-          {activePage === 'staff' && <StaffManagementPage {...pageProps} />}
+          {activePage === 'staff' && (
+            <StaffManagementPage
+              {...pageProps}
+              canManageStaff={Boolean(pageAccess?.pages.includes('staff'))}
+              canManageRequests={Boolean(pageAccess?.pages.includes('staff-requests'))}
+            />
+          )}
           {activePage === 'attendance' && <AttendancePage {...pageProps} />}
           {activePage === 'employee-self-service' && <EmployeeSelfServicePage {...pageProps} />}
           {activePage === 'settings' && (

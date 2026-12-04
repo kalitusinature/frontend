@@ -30,6 +30,8 @@ import type {
   StaffCreateInput,
   StaffUser,
   StaffRole,
+  StaffRolePageAccess,
+  StaffPageAccess,
   StaffCommunicationConversation,
   StaffCommunicationMessage,
   StaffCommunicationPreferences,
@@ -316,6 +318,18 @@ export const api = {
   },
   staffAccountRoles(token: string) {
     return request<StaffRole[]>('/staff/account-roles/', token)
+  },
+  staffRolePageAccess(token: string) {
+    return request<StaffRolePageAccess>('/staff/account-roles/page-access/', token)
+  },
+  updateStaffRolePageAccess(token: string, roleId: number, pages: string[]) {
+    return request<StaffRole>(`/staff/account-roles/${roleId}/page-access/`, token, {
+      method: 'PUT',
+      body: jsonBody({ pages }),
+    })
+  },
+  staffPageAccess(token: string) {
+    return request<StaffPageAccess>('/staff/page-access/', token)
   },
   createStaffUser(token: string, input: StaffCreateInput) {
     return request<TemporaryPasswordResponse>('/staff/accounts/', token, {
@@ -1640,6 +1654,7 @@ export const api = {
     return request<EmployeeSelfServicePage<EmployeeSelfServiceRequest> & {
       cash_accounts: Array<{ id: number; name: string; kind: string; balance_ugx: string }>
       advance_accounts: Array<{ id: number; code: string; name: string }>
+      department_options: Array<{ id: number; name: string }>
     }>(
       `/staff/purchasing/staff-management/requests/${params.size ? `?${params}` : ''}`,
       token,

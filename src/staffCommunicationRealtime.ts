@@ -14,14 +14,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-export function useStaffCommunicationRealtime(token: string) {
+export function useStaffCommunicationRealtime(token: string, enabled = true) {
   const [connectionState, setConnectionState] = useState<ConnectionState>('offline')
   const [connectionError, setConnectionError] = useState('')
   const [unreadCount, setUnreadCount] = useState(0)
   const [notifyMessages, setNotifyMessages] = useState(true)
 
   useEffect(() => {
-    if (!token) {
+    if (!token || !enabled) {
       setConnectionState('offline')
       setConnectionError('')
       setUnreadCount(0)
@@ -141,7 +141,7 @@ export function useStaffCommunicationRealtime(token: string) {
       window.clearTimeout(reconnectId)
       socket?.close()
     }
-  }, [token])
+  }, [enabled, token])
 
   return {
     connectionState,

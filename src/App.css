@@ -1,3 +1,33 @@
+.page-access-error {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  width: min(460px, calc(100% - 32px));
+  margin: 12vh auto 0;
+  padding: 28px;
+  border: 1px solid #e4ebe7;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 16px 48px rgba(37, 58, 48, .08);
+}
+
+.page-access-error h1 {
+  margin: 0;
+  color: #20362b;
+  font-size: 20px;
+}
+
+.page-access-error p {
+  margin: 0;
+  color: #64736c;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.page-access-error .button {
+  min-width: 120px;
+}
+
 .admin-shell {
   min-height: 100vh;
 }

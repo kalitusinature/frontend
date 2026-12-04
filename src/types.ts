@@ -590,6 +590,23 @@ export interface StaffRole {
   name: string
   user_count: number
   permission_count: number
+  pages?: string[]
+}
+
+export interface PageAccessOption {
+  id: string
+  label: string
+}
+
+export interface StaffRolePageAccess {
+  pages: PageAccessOption[]
+  roles: StaffRole[]
+}
+
+export interface StaffPageAccess {
+  pages: string[]
+  roles: string[]
+  is_superuser: boolean
 }
 
 export interface SettingsAuditEntry {

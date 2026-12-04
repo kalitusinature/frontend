@@ -4,7 +4,6 @@ import { api } from '../api'
 import type {
   EmployeeSelfServicePage,
   EmployeeSelfServiceRequest,
-  StaffDepartment,
 } from '../purchasingTypes'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui'
 import { formatUGX, todayDateInput } from '../utils'
@@ -12,6 +11,7 @@ import { formatUGX, todayDateInput } from '../utils'
 type StaffRequestList = EmployeeSelfServicePage<EmployeeSelfServiceRequest> & {
   cash_accounts: Array<{ id: number; name: string; kind: string; balance_ugx: string }>
   advance_accounts: Array<{ id: number; code: string; name: string }>
+  department_options: Array<{ id: number; name: string }>
 }
 
 const today = () => todayDateInput('Africa/Kampala')
@@ -29,11 +29,9 @@ const prettyDate = (value: string) => {
 export function StaffRequestsPanel({
   token,
   notify,
-  departments,
 }: {
   token: string
   notify: (message: string) => void
-  departments: StaffDepartment[]
 }) {
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
@@ -208,7 +206,7 @@ export function StaffRequestsPanel({
           </select>
           <select aria-label="Department filter" value={departmentFilter} onChange={(event) => { setDepartmentFilter(event.target.value); setPageNumber(1) }}>
             <option value="">All departments</option>
-            {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+            {(list?.department_options ?? []).map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
           </select>
           <label><span>From</span><input aria-label="From date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPageNumber(1) }} /></label>
           <label><span>To</span><input aria-label="To date" type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPageNumber(1) }} /></label>

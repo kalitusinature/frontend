@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { api } from '../api'
 import type {
+  PageAccessOption,
   SettingsAuditEntry,
   SettingsCapabilities,
   StaffCommunicationSettings,
@@ -110,11 +111,13 @@ function SettingsPage({
   const [capabilities, setCapabilities] = useState<SettingsCapabilities | null>(null)
   const [users, setUsers] = useState<StaffUser[]>([])
   const [roles, setRoles] = useState<StaffRole[]>([])
+  const [pageAccessOptions, setPageAccessOptions] = useState<PageAccessOption[]>([])
   const [accounting, setAccounting] = useState<PurchasingSettings | null>(null)
   const [communicationSettings, setCommunicationSettings] = useState<StaffCommunicationSettings | null>(null)
   const [accounts, setAccounts] = useState<FinanceAccount[]>([])
   const [auditEntries, setAuditEntries] = useState<SettingsAuditEntry[]>([])
   const [roleDrafts, setRoleDrafts] = useState<Record<number, string[]>>({})
+  const [rolePageDrafts, setRolePageDrafts] = useState<Record<number, string[]>>({})
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [removeLogo, setRemoveLogo] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -153,8 +156,8 @@ function SettingsPage({
         const warnings: Record<string, string> = {}
         const [userData, accountingData, accountData, auditData, communicationData] = await Promise.all([
           response.capabilities.can_manage_users
-            ? Promise.all([api.staffUsers(token), api.staffAccountRoles(token)])
-                .then(([loadedUsers, loadedRoles]) => ({ loadedUsers, loadedRoles }))
+            ? Promise.all([api.staffUsers(token), api.staffRolePageAccess(token)])
+                .then(([loadedUsers, roleAccess]) => ({ loadedUsers, roleAccess }))
                 .catch((cause: unknown) => {
                   warnings.users = getErrorMessage(cause, 'User management could not be loaded.')
                   return null
@@ -189,10 +192,16 @@ function SettingsPage({
         if (!active) return
         if (userData) {
           setUsers(userData.loadedUsers)
-          setRoles(userData.loadedRoles)
+          setRoles(userData.roleAccess.roles)
+          setPageAccessOptions(userData.roleAccess.pages)
           setRoleDrafts(
             Object.fromEntries(
               userData.loadedUsers.map((user) => [user.id, user.roles]),
+            ),
+          )
+          setRolePageDrafts(
+            Object.fromEntries(
+              userData.roleAccess.roles.map((role) => [role.id, role.pages ?? []]),
             ),
           )
         }
@@ -335,6 +344,25 @@ function SettingsPage({
     } catch (cause: unknown) {
       notify(`Staff account could not be updated. ${getErrorMessage(cause, 'Try again.')}`)
       setRoleDrafts((current) => ({ ...current, [user.id]: user.roles }))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveRolePageAccess = async (role: StaffRole) => {
+    setBusy(true)
+    try {
+      const updated = await api.updateStaffRolePageAccess(
+        token,
+        role.id,
+        rolePageDrafts[role.id] ?? role.pages ?? [],
+      )
+      setRoles((current) => current.map((entry) => entry.id === updated.id ? updated : entry))
+      setRolePageDrafts((current) => ({ ...current, [updated.id]: updated.pages ?? [] }))
+      notify(`Page access saved for ${updated.name}.`)
+    } catch (cause: unknown) {
+      notify(`Page access could not be saved. ${getErrorMessage(cause, 'Try again.')}`)
+      setRolePageDrafts((current) => ({ ...current, [role.id]: role.pages ?? [] }))
     } finally {
       setBusy(false)
     }
@@ -624,7 +652,7 @@ function SettingsPage({
                   </label>
                 </div>
                 <div className="settings-form-footer">
-                  <span>Roles are existing application groups; they determine access through current module permissions.</span>
+                  <span>Assigned roles control the pages available to each staff account.</span>
                   <button className="settings-button primary" type="submit" disabled={busy}>
                     <UsersRound size={16} /> Create account
                   </button>
@@ -686,22 +714,48 @@ function SettingsPage({
                 </div>
               </div>
               <div className="settings-card">
-                <div className="settings-card-heading"><div><h3>Available roles</h3><p>These are the existing groups referenced by application access checks.</p></div><Shield size={20} /></div>
+                <div className="settings-card-heading"><div><h3>Role page access</h3><p>Choose which workspaces each role can open. Changes take effect on the next request.</p></div><Shield size={20} /></div>
                 <div className="settings-role-grid">
                   {roles.map((role) => (
                     <div className="settings-role-card" key={role.id}>
                       <strong>{role.name}</strong>
                       <span>{role.user_count} account{role.user_count === 1 ? '' : 's'}</span>
-                      {role.permission_count > 0 && (
-                        <small>{role.permission_count} Django permission{role.permission_count === 1 ? '' : 's'}</small>
-                      )}
+                      <div className="settings-page-grants">
+                        {pageAccessOptions.map((page) => (
+                          <label key={page.id}>
+                            <input
+                              type="checkbox"
+                              checked={(rolePageDrafts[role.id] ?? role.pages ?? []).includes(page.id)}
+                              disabled={busy}
+                              onChange={(event) => setRolePageDrafts((current) => {
+                                const selected = current[role.id] ?? role.pages ?? []
+                                return {
+                                  ...current,
+                                  [role.id]: event.target.checked
+                                    ? [...selected, page.id]
+                                    : selected.filter((item) => item !== page.id),
+                                }
+                              })}
+                            />
+                            <span>{page.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="settings-button secondary small"
+                        disabled={busy || [...(rolePageDrafts[role.id] ?? role.pages ?? [])].sort().join('|') === [...(role.pages ?? [])].sort().join('|')}
+                        onClick={() => void saveRolePageAccess(role)}
+                      >
+                        Save page access
+                      </button>
                     </div>
                   ))}
                   {roles.length === 0 && <p className="settings-empty">No application roles are configured.</p>}
                 </div>
               </div>
               {capabilities.can_manage_business && (
-                <AuditHistory entries={auditEntries.filter((entry) => entry.category === 'users')} warning={loadWarnings.audit} />
+                <AuditHistory entries={auditEntries.filter((entry) => ['users', 'role_page_access'].includes(entry.category))} warning={loadWarnings.audit} />
               )}
             </div>
           ) : (

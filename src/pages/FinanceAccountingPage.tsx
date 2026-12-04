@@ -102,11 +102,23 @@ function saveCsv(filename: string, headers: string[], rows: Array<Record<string,
 export function FinanceAccountingPage({
   token,
   notify,
+  accessiblePages,
 }: {
   token: string
   notify: (message: string) => void
+  accessiblePages: string[]
 }) {
-  const [tab, setTab] = useState<FinanceTab>('overview')
+  const availableTabs = useMemo(
+    () => tabs.filter(({ value }) => (
+      value === 'payroll'
+        ? accessiblePages.includes('payroll')
+        : accessiblePages.includes('finance')
+    )),
+    [accessiblePages],
+  )
+  const [tab, setTab] = useState<FinanceTab>(
+    accessiblePages.includes('finance') ? 'overview' : 'payroll',
+  )
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   const [query, setQuery] = useState('')
@@ -140,6 +152,12 @@ export function FinanceAccountingPage({
   const [payslipEmployeeId, setPayslipEmployeeId] = useState<number | ''>('')
   const [payslipsDownloading, setPayslipsDownloading] = useState(false)
   const [farmModal, setFarmModal] = useState(false)
+
+  useEffect(() => {
+    if (!availableTabs.some((item) => item.value === tab)) {
+      setTab(availableTabs[0]?.value ?? 'overview')
+    }
+  }, [availableTabs, tab])
 
   useEffect(() => {
     let active = true
@@ -236,7 +254,7 @@ export function FinanceAccountingPage({
         </div>
       </div>
       <div className="finance-tabs" role="tablist" aria-label="Finance workspace sections">
-        {tabs.map((item) => (
+        {availableTabs.map((item) => (
           <button
             type="button"
             role="tab"
