@@ -522,142 +522,10 @@
   color: #fff;
 }
 
-.communication-incoming-call,
-.communication-active-call {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 13px 15px;
-  border: 1px solid #efdfca;
-  border-radius: 13px;
-  background: #fffaf2;
-}
-
-.communication-active-call {
-  border-color: #d7e9dd;
-  background: #f3fbf5;
-}
-
-.communication-call-icon {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-  background: #ffecd9;
-  color: #d8621d;
-}
-
-.communication-active-call .communication-call-icon {
-  background: #e1f1e5;
-  color: #368457;
-}
-
-.communication-incoming-call > div,
-.communication-active-call-copy {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  flex: 1;
-}
-
-.communication-incoming-call strong,
-.communication-active-call strong {
-  color: #4a4537;
-  font-size: 12px;
-}
-
-.communication-incoming-call small,
-.communication-active-call small {
-  color: #8e8471;
-  font-size: 10px;
-}
-
-.communication-active-call strong {
-  color: #315b40;
-}
-
-.communication-active-call small {
-  color: #6b8974;
-}
-
-.communication-call-history {
-  display: grid;
-  gap: 3px;
-  padding: 5px 0;
-  border: 1px solid #e4ebe7;
-  border-radius: 14px;
-  background: #fff;
-}
-
-.communication-call-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 15px;
-  border-top: 1px solid #f0f3f1;
-}
-
-.communication-call-row > div {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  flex: 1;
-}
-
-.communication-call-row strong {
-  color: #405248;
-  font-size: 11px;
-}
-
-.communication-call-row small {
-  color: #8a9790;
-  font-size: 10px;
-  text-transform: capitalize;
-}
-
-.communication-call-history-icon {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-  background: #eef2ef;
-  color: #718078;
-}
-
-.communication-call-history-icon.missed,
-.communication-call-history-icon.declined,
-.communication-call-history-icon.failed {
-  background: #fff0ed;
-  color: #bd5147;
-}
-
-.communication-call-history-icon.accepted,
-.communication-call-history-icon.ended {
-  background: #e8f4eb;
-  color: #38845a;
-}
-
-.communication-audio-container {
-  display: none;
-}
-
 .communication-inline-error {
   margin: 0;
   color: #a34236;
   font-size: 11px;
-}
-
-.communication-screen-reader {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
 }
 
 @media (max-width: 850px) {
@@ -688,21 +556,6 @@
 
   .communication-preferences {
     gap: 8px 13px;
-  }
-
-  .communication-incoming-call,
-  .communication-active-call {
-    flex-wrap: wrap;
-  }
-
-  .communication-incoming-call > div,
-  .communication-active-call-copy {
-    min-width: calc(100% - 60px);
-  }
-
-  .communication-incoming-call .communication-button,
-  .communication-active-call .communication-button {
-    flex: 1;
   }
 
   .communication-thread {

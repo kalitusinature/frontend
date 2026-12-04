@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { ApiError, api, staffCommunicationSocketUrl } from './api'
-import type { StaffCommunicationCall, StaffCommunicationPreferences } from './types'
 
 export const STAFF_COMMUNICATION_EVENT = 'staff-communication-event'
 
@@ -15,29 +14,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function isCall(value: unknown): value is StaffCommunicationCall {
-  if (!isRecord(value)) return false
-  return typeof value.id === 'string'
-    && typeof value.status === 'string'
-    && isRecord(value.other_user)
-}
-
 export function useStaffCommunicationRealtime(token: string) {
   const [connectionState, setConnectionState] = useState<ConnectionState>('offline')
   const [connectionError, setConnectionError] = useState('')
-  const [userId, setUserId] = useState<number | null>(null)
   const [unreadCount, setUnreadCount] = useState(0)
-  const [incomingCall, setIncomingCall] = useState<StaffCommunicationCall | null>(null)
-  const [preferences, setPreferences] = useState<StaffCommunicationPreferences | null>(null)
+  const [notifyMessages, setNotifyMessages] = useState(true)
 
   useEffect(() => {
     if (!token) {
       setConnectionState('offline')
       setConnectionError('')
-      setUserId(null)
       setUnreadCount(0)
-      setIncomingCall(null)
-      setPreferences(null)
+      setNotifyMessages(true)
       return
     }
 
@@ -46,13 +34,11 @@ export function useStaffCommunicationRealtime(token: string) {
     let heartbeatId = 0
     let reconnectId = 0
     let retryDelay = 1000
-    let notifyCalls = true
 
     void api.staffCommunicationPreferences(token)
       .then((value) => {
         if (!active) return
-        notifyCalls = value.notify_calls
-        setPreferences(value)
+        setNotifyMessages(value.notify_messages)
       })
       .catch((error: unknown) => {
         if (active) setConnectionError(error instanceof Error ? error.message : 'Notification preferences could not be loaded.')
@@ -85,7 +71,6 @@ export function useStaffCommunicationRealtime(token: string) {
       try {
         const ticket = await api.staffCommunicationSocketTicket(token)
         if (!active) return
-        setUserId(ticket.user_id)
         socket = new WebSocket(staffCommunicationSocketUrl(ticket.ticket))
         const activeSocket = socket
 
@@ -115,17 +100,6 @@ export function useStaffCommunicationRealtime(token: string) {
           if (typedEvent.type === 'message.created' || typedEvent.type === 'message.read') {
             refreshUnread()
           }
-          const call = typedEvent.call
-          if (typedEvent.type === 'call.invited' && isCall(call) && notifyCalls) {
-            setIncomingCall(call)
-          }
-          if (typedEvent.type === 'call.updated' && isCall(call)) {
-            setIncomingCall((current) => (
-              current?.id === call.id && call.status !== 'ringing'
-                ? null
-                : current
-            ))
-          }
         }
 
         activeSocket.onerror = () => {
@@ -152,13 +126,9 @@ export function useStaffCommunicationRealtime(token: string) {
     const preferenceListener = (rawEvent: Event) => {
       if (!(rawEvent instanceof CustomEvent) || !isRecord(rawEvent.detail)) return
       const next = rawEvent.detail
-      if (typeof next.notify_calls !== 'boolean' || typeof next.notify_messages !== 'boolean') return
-      notifyCalls = next.notify_calls
-      setPreferences({
-        notify_calls: next.notify_calls,
-        notify_messages: next.notify_messages,
-      })
-      if (!notifyCalls) setIncomingCall(null)
+      if (typeof next.notify_messages === 'boolean') {
+        setNotifyMessages(next.notify_messages)
+      }
     }
     window.addEventListener('staff-communication-refresh-unread', refreshListener)
     window.addEventListener('staff-communication-preferences-updated', preferenceListener)
@@ -176,10 +146,6 @@ export function useStaffCommunicationRealtime(token: string) {
   return {
     connectionState,
     connectionError,
-    incomingCall,
-    userId,
-    unreadCount: preferences?.notify_messages === false ? 0 : unreadCount,
-    preferences,
-    dismissIncomingCall: () => setIncomingCall(null),
+    unreadCount: notifyMessages ? unreadCount : 0,
   }
 }

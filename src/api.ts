@@ -30,7 +30,6 @@ import type {
   StaffCreateInput,
   StaffUser,
   StaffRole,
-  StaffCommunicationCall,
   StaffCommunicationConversation,
   StaffCommunicationMessage,
   StaffCommunicationPreferences,
@@ -56,6 +55,8 @@ import type {
   FinanceOverviewData,
   FinancePayroll,
   FinanceReport,
+  StaffExpenseRequest,
+  StaffExpenseWorkspace,
   StaffAccountLinkOptions,
   StaffDepartment,
   StaffDepartmentDetails,
@@ -365,19 +366,12 @@ export const api = {
   },
   saveStaffCommunicationSettings(
     token: string,
-    input: { messaging_enabled?: boolean; voice_enabled?: boolean },
+    input: { messaging_enabled?: boolean },
   ) {
     return request<StaffCommunicationSettings>(
       '/staff/communications/settings/',
       token,
       { method: 'PATCH', body: jsonBody(input) },
-    )
-  },
-  testStaffLiveKit(token: string) {
-    return request<{ connected: boolean; detail: string }>(
-      '/staff/communications/settings/test-livekit/',
-      token,
-      { method: 'POST', body: jsonBody({}) },
     )
   },
   staffCommunicationSocketTicket(token: string) {
@@ -465,29 +459,6 @@ export const api = {
       '/staff/communications/preferences/',
       token,
       { method: 'PATCH', body: jsonBody(input) },
-    )
-  },
-  staffCommunicationCalls(token: string) {
-    return request<StaffCommunicationCall[]>('/staff/communications/calls/', token)
-  },
-  startStaffCall(token: string, userId: number) {
-    return request<StaffCommunicationCall>(
-      '/staff/communications/calls/',
-      token,
-      { method: 'POST', body: jsonBody({ user_id: userId }) },
-    )
-  },
-  updateStaffCall(token: string, callId: string, action: 'accept' | 'decline' | 'cancel' | 'end' | 'fail') {
-    return request<StaffCommunicationCall>(
-      `/staff/communications/calls/${callId}/action/`,
-      token,
-      { method: 'POST', body: jsonBody({ action }) },
-    )
-  },
-  staffCallToken(token: string, callId: string) {
-    return request<{ url: string; token: string }>(
-      `/staff/communications/calls/${callId}/token/`,
-      token,
     )
   },
   chatConversations(token: string) {
@@ -1441,6 +1412,44 @@ export const api = {
     return request<FinanceOverviewData>(
       `/staff/purchasing/finance/overview/${params.size ? `?${params}` : ''}`,
       token,
+    )
+  },
+  staffExpenses(token: string) {
+    return request<StaffExpenseWorkspace>('/staff/purchasing/expenses/', token)
+  },
+  submitStaffExpense(
+    token: string,
+    input: {
+      category_id: number
+      expense_date: string
+      description: string
+      amount_ugx: string
+      receipt?: File
+    },
+  ) {
+    const body = new FormData()
+    body.set('category_id', String(input.category_id))
+    body.set('expense_date', input.expense_date)
+    body.set('description', input.description)
+    body.set('amount_ugx', input.amount_ugx)
+    if (input.receipt) body.set('receipt', input.receipt)
+    return request<StaffExpenseRequest>('/staff/purchasing/expenses/', token, {
+      method: 'POST',
+      body,
+    })
+  },
+  decideStaffExpense(
+    token: string,
+    requestId: number,
+    input: { decision: 'approved' | 'rejected'; notes?: string },
+  ) {
+    return request<StaffExpenseRequest>(
+      `/staff/purchasing/expenses/${requestId}/decision/`,
+      token,
+      {
+        method: 'POST',
+        body: jsonBody(input),
+      },
     )
   },
   financeChartAccounts(token: string) {

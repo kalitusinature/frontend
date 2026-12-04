@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   ArrowDown,
   Check,
@@ -6,21 +6,13 @@ import {
   ChevronDown,
   LoaderCircle,
   MessageSquare,
-  Mic,
-  MicOff,
-  Phone,
-  PhoneCall,
-  PhoneIncoming,
-  PhoneOff,
   Search,
   Send,
   Settings2,
   UsersRound,
 } from 'lucide-react'
-import type { Room as LiveKitRoom } from 'livekit-client'
 import { api } from '../api'
 import type {
-  StaffCommunicationCall,
   StaffCommunicationConversation,
   StaffCommunicationMessage,
   StaffCommunicationPreferences,
@@ -35,7 +27,6 @@ import './MessagesCallsPage.css'
 
 interface MessagesCallsPageProps {
   token: string
-  userId: number | null
   connectionState: string
   connectionError: string
 }
@@ -44,17 +35,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function formatCallDuration(startedAt: string | null, now: number): string {
-  if (!startedAt) return '00:00'
-  const totalSeconds = Math.max(0, Math.floor((now - new Date(startedAt).getTime()) / 1000))
-  const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0')
-  const seconds = (totalSeconds % 60).toString().padStart(2, '0')
-  return `${minutes}:${seconds}`
-}
-
 export function MessagesCallsPage({
   token,
-  userId,
   connectionState,
   connectionError,
 }: MessagesCallsPageProps) {
@@ -63,7 +45,6 @@ export function MessagesCallsPage({
   const [presence, setPresence] = useState<StaffCommunicationPresence | null>(null)
   const [directory, setDirectory] = useState<StaffCommunicationUser[]>([])
   const [conversations, setConversations] = useState<StaffCommunicationConversation[]>([])
-  const [calls, setCalls] = useState<StaffCommunicationCall[]>([])
   const [selectedConversationId, setSelectedConversationId] = useState('')
   const [messages, setMessages] = useState<StaffCommunicationMessage[]>([])
   const [hasOlderMessages, setHasOlderMessages] = useState(false)
@@ -75,32 +56,11 @@ export function MessagesCallsPage({
   const [draft, setDraft] = useState('')
   const [pageError, setPageError] = useState('')
   const [actionError, setActionError] = useState('')
-  const [incomingCall, setIncomingCall] = useState<StaffCommunicationCall | null>(null)
-  const [activeCallId, setActiveCallId] = useState('')
-  const [callConnecting, setCallConnecting] = useState(false)
-  const [callConnected, setCallConnected] = useState(false)
-  const [callMuted, setCallMuted] = useState(false)
-  const [callNow, setCallNow] = useState(Date.now())
-  const roomRef = useRef<LiveKitRoom | null>(null)
-  const audioContainerRef = useRef<HTMLDivElement | null>(null)
-  const joiningCallRef = useRef('')
 
   const selectedConversation = useMemo(
     () => conversations.find((conversation) => conversation.id === selectedConversationId) ?? null,
     [conversations, selectedConversationId],
   )
-  const selectedCall = calls.find((call) => call.id === activeCallId) ?? null
-  const incomingForUser = incomingCall
-    ?? calls.find((call) => call.status === 'ringing' && call.recipient.id === userId)
-    ?? null
-  const showIncomingAlert = incomingForUser && preferences?.notify_calls !== false
-
-  const refreshCalls = useCallback(async () => {
-    const loadedCalls = await api.staffCommunicationCalls(token)
-    setCalls(loadedCalls)
-    return loadedCalls
-  }, [token])
-
   const loadConversationMessages = useCallback(async (conversationId: string) => {
     setLoadingMessages(true)
     setActionError('')
@@ -120,61 +80,6 @@ export function MessagesCallsPage({
     }
   }, [token])
 
-  const joinCall = useCallback(async (callId: string) => {
-    if (roomRef.current || joiningCallRef.current === callId) return
-    joiningCallRef.current = callId
-    setActiveCallId(callId)
-    setCallConnecting(true)
-    setActionError('')
-    try {
-      const access = await api.staffCallToken(token, callId)
-      const { Room, RoomEvent, Track } = await import('livekit-client')
-      const room = new Room({ adaptiveStream: true, dynacast: true })
-      room.on(RoomEvent.TrackSubscribed, (track) => {
-        if (track.kind !== Track.Kind.Audio) return
-        const element = track.attach()
-        element.autoplay = true
-        element.setAttribute('playsinline', '')
-        audioContainerRef.current?.appendChild(element)
-      })
-      room.on(RoomEvent.TrackUnsubscribed, (track) => {
-        for (const element of track.detach()) element.remove()
-      })
-      room.on(RoomEvent.Disconnected, () => {
-        if (roomRef.current === room) {
-          roomRef.current = null
-          setCallConnected(false)
-          setCallMuted(false)
-          setActiveCallId('')
-          void api.updateStaffCall(token, callId, 'fail')
-            .then(() => refreshCalls())
-            .catch((error: unknown) => setActionError(error instanceof Error ? error.message : 'Disconnected call status could not be updated.'))
-        }
-      })
-      roomRef.current = room
-      await room.connect(access.url, access.token)
-      await room.localParticipant.setMicrophoneEnabled(true)
-      setCallConnected(true)
-      setCallMuted(false)
-    } catch (error: unknown) {
-      const failedRoom = roomRef.current
-      roomRef.current = null
-      failedRoom?.disconnect()
-      setCallConnected(false)
-      setActionError(error instanceof Error ? error.message : 'Could not join the voice call.')
-      try {
-        await api.updateStaffCall(token, callId, 'fail')
-        await refreshCalls()
-        setActiveCallId('')
-      } catch (updateError: unknown) {
-        setActionError(updateError instanceof Error ? updateError.message : 'Call failed and its status could not be updated.')
-      }
-    } finally {
-      setCallConnecting(false)
-      joiningCallRef.current = ''
-    }
-  }, [refreshCalls, token])
-
   useEffect(() => {
     let active = true
     const load = async () => {
@@ -184,11 +89,10 @@ export function MessagesCallsPage({
         const loadedSettings = await api.staffCommunicationSettings(token)
         if (!active) return
         setSettings(loadedSettings)
-        const [loadedPreferences, loadedPresence, loadedCalls, loadedDirectory, loadedConversations] = await Promise.all([
+        const [loadedPreferences, loadedPresence, loadedDirectory, loadedConversations] = await Promise.all([
           api.staffCommunicationPreferences(token),
           api.staffCommunicationPresence(token),
-          api.staffCommunicationCalls(token),
-          loadedSettings.messaging_enabled || loadedSettings.voice_available
+          loadedSettings.messaging_enabled
             ? api.staffCommunicationDirectory(token)
             : Promise.resolve([]),
           loadedSettings.messaging_enabled
@@ -198,25 +102,20 @@ export function MessagesCallsPage({
         if (!active) return
         setPreferences(loadedPreferences)
         setPresence(loadedPresence)
-        setCalls(loadedCalls)
         setDirectory(loadedDirectory)
         setConversations(loadedConversations)
-        const pending = loadedCalls.find((call) => call.status === 'ringing' && call.recipient.id === userId)
-        if (pending) setIncomingCall(pending)
-        const existingCall = loadedCalls.find((call) => call.status === 'accepted')
-        if (existingCall) void joinCall(existingCall.id)
         if (!selectedConversationId && loadedConversations.length > 0) {
           setSelectedConversationId(loadedConversations[0].id)
         }
       } catch (error: unknown) {
-        if (active) setPageError(error instanceof Error ? error.message : 'Messages & Calls could not be loaded.')
+        if (active) setPageError(error instanceof Error ? error.message : 'Messages could not be loaded.')
       } finally {
         if (active) setLoading(false)
       }
     }
     void load()
     return () => { active = false }
-  }, [joinCall, selectedConversationId, token, userId])
+  }, [selectedConversationId, token])
 
   useEffect(() => {
     if (!selectedConversationId || !settings?.messaging_enabled) {
@@ -227,6 +126,10 @@ export function MessagesCallsPage({
   }, [loadConversationMessages, selectedConversationId, settings?.messaging_enabled])
 
   useEffect(() => {
+    if (!settings?.messaging_enabled) {
+      setDirectory([])
+      return
+    }
     let active = true
     const timer = window.setTimeout(() => {
       void api.staffCommunicationDirectory(token, search)
@@ -237,7 +140,7 @@ export function MessagesCallsPage({
       active = false
       window.clearTimeout(timer)
     }
-  }, [search, token])
+  }, [search, settings?.messaging_enabled, token])
 
   useEffect(() => {
     const handleRealtimeEvent = (rawEvent: Event) => {
@@ -249,7 +152,7 @@ export function MessagesCallsPage({
           setMessages((current) => current.some((item) => item.id === message.id)
             ? current
             : [...current, message])
-          if (message.sender_id !== userId) {
+          if (!message.is_mine) {
             void api.markStaffConversationRead(token, selectedConversationId)
               .then(() => window.dispatchEvent(new Event('staff-communication-refresh-unread')))
               .catch((error: unknown) => setActionError(error instanceof Error ? error.message : 'Message read status could not be updated.'))
@@ -278,25 +181,6 @@ export function MessagesCallsPage({
             : message
         )))
       }
-      if (event.type === 'call.invited' && isRecord(event.call)) {
-        const call = event.call as unknown as StaffCommunicationCall
-        setIncomingCall(call)
-        setCalls((current) => [call, ...current.filter((item) => item.id !== call.id)])
-      }
-      if (event.type === 'call.updated' && isRecord(event.call)) {
-        const call = event.call as unknown as StaffCommunicationCall
-        setCalls((current) => [call, ...current.filter((item) => item.id !== call.id)])
-        if (call.status === 'accepted') void joinCall(call.id)
-        if (call.status !== 'ringing') {
-          setIncomingCall((current) => current?.id === call.id ? null : current)
-        }
-        if (['declined', 'missed', 'cancelled', 'ended', 'failed'].includes(call.status)) {
-          roomRef.current?.disconnect()
-          roomRef.current = null
-          setCallConnected(false)
-          setActiveCallId('')
-        }
-      }
       if (event.type === 'presence.updated' && typeof event.user_id === 'number') {
         const status = typeof event.status === 'string' ? event.status : 'offline'
         setDirectory((current) => current.map((user) => user.id === event.user_id
@@ -306,23 +190,7 @@ export function MessagesCallsPage({
     }
     window.addEventListener(STAFF_COMMUNICATION_EVENT, handleRealtimeEvent)
     return () => window.removeEventListener(STAFF_COMMUNICATION_EVENT, handleRealtimeEvent)
-  }, [joinCall, selectedConversationId, token, userId])
-
-  useEffect(() => {
-    if (!selectedCall?.accepted_at) return
-    const interval = window.setInterval(() => setCallNow(Date.now()), 1000)
-    return () => window.clearInterval(interval)
-  }, [selectedCall?.accepted_at])
-
-  useEffect(() => {
-    const ringing = calls.find((call) => call.status === 'ringing')
-    if (!ringing) return
-    const elapsed = Date.now() - new Date(ringing.created_at).getTime()
-    const timer = window.setTimeout(() => {
-      void refreshCalls().catch((error: unknown) => setActionError(error instanceof Error ? error.message : 'Call status could not be refreshed.'))
-    }, Math.max(0, 45000 - elapsed))
-    return () => window.clearTimeout(timer)
-  }, [calls, refreshCalls])
+  }, [selectedConversationId, token])
 
   const startConversation = async (user: StaffCommunicationUser) => {
     setActionError('')
@@ -370,49 +238,6 @@ export function MessagesCallsPage({
     }
   }
 
-  const startCall = async (user: StaffCommunicationUser) => {
-    setActionError('')
-    if (!settings?.voice_available) {
-      setActionError('Voice calls are unavailable until an administrator enables and tests LiveKit.')
-      return
-    }
-    try {
-      const conversation = settings.messaging_enabled
-        ? await api.startStaffConversation(token, user.id)
-        : null
-      const call = await api.startStaffCall(token, user.id)
-      setCalls((current) => [call, ...current.filter((item) => item.id !== call.id)])
-      setActiveCallId(call.id)
-      if (conversation) {
-        setSelectedConversationId(conversation.id)
-      }
-    } catch (error: unknown) {
-      setActionError(error instanceof Error ? error.message : 'Call could not be started.')
-    }
-  }
-
-  const actOnCall = async (call: StaffCommunicationCall, action: 'accept' | 'decline' | 'cancel' | 'end') => {
-    setActionError('')
-    try {
-      const updated = await api.updateStaffCall(token, call.id, action)
-      setCalls((current) => [updated, ...current.filter((item) => item.id !== updated.id)])
-      if (action === 'accept') {
-        setIncomingCall(null)
-        await joinCall(call.id)
-      } else {
-        const endedRoom = roomRef.current
-        roomRef.current = null
-        endedRoom?.disconnect()
-        setCallConnected(false)
-        setActiveCallId('')
-        setIncomingCall(null)
-      }
-      window.dispatchEvent(new Event('staff-communication-refresh-unread'))
-    } catch (error: unknown) {
-      setActionError(error instanceof Error ? error.message : `Call could not be ${action}ed.`)
-    }
-  }
-
   const updatePresence = async (value: StaffCommunicationPresence['status']) => {
     try {
       setPresence(await api.updateStaffCommunicationPresence(token, value))
@@ -435,29 +260,7 @@ export function MessagesCallsPage({
     }
   }
 
-  const toggleMicrophone = async () => {
-    const room = roomRef.current
-    if (!room) return
-    try {
-      await room.localParticipant.setMicrophoneEnabled(callMuted)
-      setCallMuted(!callMuted)
-    } catch (error: unknown) {
-      setActionError(error instanceof Error ? error.message : 'Microphone access could not be changed.')
-    }
-  }
-
-  useEffect(() => () => {
-    const activeRoom = roomRef.current
-    const callId = activeCallId
-    roomRef.current = null
-    activeRoom?.disconnect()
-    if (activeRoom && callId) {
-      void api.updateStaffCall(token, callId, 'end')
-        .catch((error: unknown) => console.error('Could not end the call after leaving Messages & Calls.', error))
-    }
-  }, [activeCallId, token])
-
-  if (loading) return <LoadingState label="Loading Messages & Calls…" />
+  if (loading) return <LoadingState label="Loading messages…" />
   if (pageError) return <ErrorState message={pageError} />
   if (!settings) return <ErrorState message="Communication settings are unavailable." />
 
@@ -465,8 +268,8 @@ export function MessagesCallsPage({
     <section className="messages-calls-page">
       <PageHeading
         eyebrow="STAFF COMMUNICATIONS"
-        title="Messages & Calls"
-        description="Private one-to-one messages and voice calls for linked staff accounts."
+        title="Messages"
+        description="Private one-to-one messages for active staff accounts."
       />
 
       <div className={`communication-connection ${connectionState}`} role="status">
@@ -475,9 +278,9 @@ export function MessagesCallsPage({
         {connectionError && <small>{connectionError}</small>}
       </div>
 
-      {!settings.messaging_enabled && !settings.voice_available && (
+      {!settings.messaging_enabled && (
         <div className="communication-disabled-note">
-          <Settings2 size={17} /> Messaging and voice are disabled. Ask an administrator to enable them in Settings.
+          <Settings2 size={17} /> Messaging is disabled. Ask an administrator to enable it in Settings.
         </div>
       )}
 
@@ -495,36 +298,9 @@ export function MessagesCallsPage({
         {preferences && (
           <div className="communication-preferences">
             <label><input type="checkbox" checked={preferences.notify_messages} onChange={(event) => void updatePreference('notify_messages', event.target.checked)} /> Unread message badge</label>
-            <label><input type="checkbox" checked={preferences.notify_calls} onChange={(event) => void updatePreference('notify_calls', event.target.checked)} /> Incoming call alerts</label>
           </div>
         )}
       </div>
-
-      {showIncomingAlert && incomingForUser && (
-        <div className="communication-incoming-call" role="alert">
-          <span className="communication-call-icon"><PhoneIncoming size={19} /></span>
-          <div><strong>Incoming call from {incomingForUser.other_user.name}</strong><small>{incomingForUser.other_user.department || 'Staff member'} · voice call</small></div>
-          <button type="button" className="communication-button primary" onClick={() => void actOnCall(incomingForUser, 'accept')}><Phone size={16} /> Accept</button>
-          <button type="button" className="communication-button subtle" onClick={() => void actOnCall(incomingForUser, 'decline')}><PhoneOff size={16} /> Decline</button>
-        </div>
-      )}
-
-      {selectedCall && (
-        <div className="communication-active-call" role="status">
-          <span className="communication-call-icon"><PhoneCall size={19} /></span>
-          <div className="communication-active-call-copy">
-            <strong>{callConnected ? `In call with ${selectedCall.other_user.name}` : callConnecting ? 'Connecting call…' : `Calling ${selectedCall.other_user.name}`}</strong>
-            <small>{selectedCall.accepted_at ? formatCallDuration(selectedCall.accepted_at, callNow) : 'Ringing'}</small>
-          </div>
-          {callConnecting && <LoaderCircle className="spin" size={17} />}
-          <button type="button" className="communication-button subtle" disabled={!callConnected} onClick={() => void toggleMicrophone()} aria-label={callMuted ? 'Unmute microphone' : 'Mute microphone'}>
-            {callMuted ? <MicOff size={17} /> : <Mic size={17} />} {callMuted ? 'Unmute' : 'Mute'}
-          </button>
-          <button type="button" className="communication-button danger" onClick={() => void actOnCall(selectedCall, selectedCall.status === 'ringing' && selectedCall.caller.id === userId ? 'cancel' : 'end')}>
-            <PhoneOff size={16} /> End call
-          </button>
-        </div>
-      )}
 
       <div className="communication-workspace">
         <aside className="communication-sidebar">
@@ -574,7 +350,6 @@ export function MessagesCallsPage({
                   </span>
                   <div className="communication-directory-actions">
                     {settings.messaging_enabled && <button type="button" aria-label={`Message ${user.name}`} title="Message" onClick={() => void startConversation(user)}><MessageSquare size={16} /></button>}
-                    <button type="button" aria-label={`Call ${user.name}`} title="Call" disabled={!settings.voice_available} onClick={() => void startCall(user)}><Phone size={16} /></button>
                   </div>
                 </article>
               ))}
@@ -589,7 +364,6 @@ export function MessagesCallsPage({
               <header className="communication-thread-header">
                 <StaffAvatar user={selectedConversation.user} />
                 <div><strong>{selectedConversation.user.name}</strong><small>@{selectedConversation.user.username}</small><small>{selectedConversation.user.department || selectedConversation.user.position || 'Staff member'} · {selectedConversation.user.is_online ? selectedConversation.user.status.replaceAll('_', ' ') : 'Offline'}</small></div>
-                <button type="button" className="communication-icon-button" disabled={!settings.voice_available} title="Start voice call" onClick={() => void startCall(selectedConversation.user)}><PhoneCall size={18} /></button>
               </header>
               <div className="communication-message-list">
                 {hasOlderMessages && (
@@ -609,7 +383,6 @@ export function MessagesCallsPage({
                     </div>
                   </article>
                 )                ) : <EmptyState title="Start the conversation" description="Send a private message to this staff member." />}
-                <div ref={audioContainerRef} className="communication-audio-container" />
               </div>
               <form className="communication-composer" onSubmit={(event) => void sendMessage(event)}>
                 <textarea value={draft} maxLength={4000} rows={2} placeholder="Write a message…" onChange={(event) => setDraft(event.target.value)} disabled={sending} />
@@ -621,35 +394,13 @@ export function MessagesCallsPage({
           ) : settings.messaging_enabled ? (
             <EmptyState title="Your conversations" description="Select a conversation or find a colleague in the staff directory." />
           ) : (
-            <EmptyState title="Voice calls" description="Select a colleague in the directory to start a voice call." />
+            <EmptyState title="Messaging is disabled" description="Ask an administrator to enable staff messaging." />
           )}
         </section>
       </div>
 
-      <section className="communication-call-history">
-        <div className="communication-list-heading"><h2>Recent calls</h2><span>{calls.length}</span></div>
-        {calls.length ? calls.slice(0, 8).map((call) => (
-          <article className="communication-call-row" key={call.id}>
-            <span className={`communication-call-history-icon ${call.status}`}><PhoneCall size={16} /></span>
-            <div><strong>{call.other_user.name}</strong><small>{call.status.replaceAll('_', ' ')} · {formatDateTime(call.created_at)}</small></div>
-            {call.status === 'ringing' && call.caller.id === userId && (
-              <button type="button" className="communication-button subtle" onClick={() => void actOnCall(call, 'cancel')}><PhoneOff size={15} /> Cancel</button>
-            )}
-            {call.status === 'ringing' && call.recipient.id === userId && (
-              <>
-                <button type="button" className="communication-button primary" onClick={() => void actOnCall(call, 'accept')}><Phone size={15} /> Accept</button>
-                <button type="button" className="communication-button subtle" onClick={() => void actOnCall(call, 'decline')}><PhoneOff size={15} /> Decline</button>
-              </>
-            )}
-          </article>
-        )) : <p className="communication-list-note">No calls yet.</p>}
-      </section>
-
       {actionError && <ErrorState message={actionError} />}
       {connectionError && connectionState !== 'connected' && <p className="communication-inline-error">{connectionError}</p>}
-      <div className="communication-screen-reader" aria-live="polite">
-        {callConnected ? 'Voice call connected.' : callConnecting ? 'Connecting voice call.' : ''}
-      </div>
     </section>
   )
 }

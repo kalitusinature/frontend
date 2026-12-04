@@ -494,36 +494,8 @@ export interface StaffCommunicationConversation {
   updated_at: string
 }
 
-export type StaffCommunicationCallStatus =
-  | 'ringing'
-  | 'accepted'
-  | 'declined'
-  | 'missed'
-  | 'cancelled'
-  | 'ended'
-  | 'failed'
-
-export interface StaffCommunicationCall {
-  id: string
-  conversation_id: string
-  caller: StaffCommunicationUser
-  recipient: StaffCommunicationUser
-  other_user: StaffCommunicationUser
-  status: StaffCommunicationCallStatus
-  created_at: string
-  accepted_at: string | null
-  ended_at: string | null
-  end_reason: string
-}
-
 export interface StaffCommunicationSettings {
   messaging_enabled: boolean
-  voice_enabled: boolean
-  voice_available: boolean
-  livekit_configured: boolean
-  livekit_status: 'Not configured' | 'Not tested' | 'Not connected' | 'Connected'
-  livekit_tested_at: string | null
-  livekit_url: string
   can_manage: boolean
 }
 
@@ -531,12 +503,10 @@ export interface StaffCommunicationSocketTicket {
   ticket: string
   expires_at: string
   path: string
-  user_id: number
 }
 
 export interface StaffCommunicationPreferences {
   notify_messages: boolean
-  notify_calls: boolean
 }
 
 export interface StaffCommunicationPresence {

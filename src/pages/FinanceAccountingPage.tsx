@@ -1,5 +1,23 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { CalendarDays, Download, Landmark, Plus, RefreshCcw, Search } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  AlertCircle,
+  ArrowDownRight,
+  ArrowUpRight,
+  Banknote,
+  Building2,
+  CalendarDays,
+  CreditCard,
+  Download,
+  Landmark,
+  Package,
+  Plus,
+  Receipt,
+  RefreshCcw,
+  Search,
+  TrendingUp,
+  Users,
+  Wallet,
+} from 'lucide-react'
 import { api } from '../api'
 import type {
   FinanceAccountRow,
@@ -40,6 +58,30 @@ const tabs: Array<{ value: FinanceTab; label: string }> = [
   { value: 'accounting', label: 'Accounting records' },
   { value: 'reports', label: 'Financial reports' },
 ]
+
+const overviewPerformanceMetrics = [
+  { key: 'total_revenue', label: 'Total revenue', icon: ArrowUpRight, tone: 'income' },
+  { key: 'total_operating_expenses', label: 'Operating expenses', icon: ArrowDownRight, tone: 'expense' },
+  { key: 'net_profit', label: 'Net profit', icon: TrendingUp, tone: 'profit' },
+  { key: 'gross_profit', label: 'Gross profit', icon: Banknote, tone: 'gross' },
+] as const
+
+const overviewPositionMetrics = [
+  { key: 'cash_on_hand', label: 'Cash on hand', icon: Wallet },
+  { key: 'accounts_receivable', label: 'Accounts receivable', icon: CreditCard },
+  { key: 'accounts_payable', label: 'Accounts payable', icon: Receipt },
+  { key: 'total_assets', label: 'Total assets', icon: Building2 },
+  { key: 'total_liabilities', label: 'Total liabilities', icon: Landmark },
+  { key: 'employee_salary_obligations', label: 'Salary obligations', icon: Users },
+  { key: 'inventory_value', label: 'Inventory value', icon: Package },
+  { key: 'outstanding_loans', label: 'Outstanding loans', icon: CreditCard },
+] as const
+
+const overviewChartSeries = [
+  { key: 'income', label: 'Income', tone: 'income' },
+  { key: 'expenses', label: 'Expenses', tone: 'expense' },
+  { key: 'profit', label: 'Profit', tone: 'profit' },
+] as const
 
 function saveCsv(filename: string, headers: string[], rows: Array<Record<string, string | number>>) {
   const escape = (value: unknown) => `"${String(value ?? '').replaceAll('"', '""')}"`
@@ -133,7 +175,10 @@ export function FinanceAccountingPage({
           setReport(await api.financeReport(token, 'accounts_receivable', start, end))
         }
       } catch (requestError) {
-        if (active) setError(requestError instanceof Error ? requestError.message : 'Could not load finance records.')
+        if (active) {
+          setError(requestError instanceof Error ? requestError.message : 'Could not load finance records.')
+          if (tab === 'overview') setOverview(null)
+        }
       } finally {
         if (active) setLoading(false)
       }
@@ -164,6 +209,16 @@ export function FinanceAccountingPage({
   ), [start, end])
 
   const reportRows = report?.rows ?? []
+  const cashBalanceTotal = cashAccounts.reduce(
+    (total, account) => total + (Number(account.current_balance_ugx) || 0),
+    0,
+  )
+  const chartScale = Math.max(
+    1,
+    ...(overview?.chart ?? []).flatMap((row) =>
+      overviewChartSeries.map((series) => Math.abs(Number(row[series.key]) || 0)),
+    ),
+  )
 
   return (
     <div className="finance-page">
@@ -189,42 +244,116 @@ export function FinanceAccountingPage({
         ))}
       </div>
       {periodControls}
-      {error && <ErrorState message={error} retry={() => setRefreshKey((value) => value + 1)} />}
+      {error && (tab === 'overview' ? (
+        <div className="finance-overview-error" role="alert">
+          <span className="finance-overview-error-icon"><AlertCircle size={18} /></span>
+          <div>
+            <strong>Couldn’t load financial records</strong>
+            <span>{error}</span>
+          </div>
+          <button type="button" className="button button-outline button-small" onClick={() => setRefreshKey((value) => value + 1)}>
+            <RefreshCcw size={14} /> Try again
+          </button>
+        </div>
+      ) : <ErrorState message={error} retry={() => setRefreshKey((value) => value + 1)} />)}
       {loading ? <LoadingState label="Loading financial records…" /> : (
         <>
           {tab === 'overview' && overview && (
-            <section>
-              <div className="finance-card-grid">
-                {[
-                  ['total_revenue', 'Total revenue'],
-                  ['total_operating_expenses', 'Operating expenses'],
-                  ['net_profit', 'Net profit'],
-                  ['gross_profit', 'Gross profit'],
-                  ['cash_on_hand', 'Cash on hand'],
-                  ['accounts_receivable', 'Accounts receivable'],
-                  ['accounts_payable', 'Accounts payable'],
-                  ['total_assets', 'Total assets'],
-                  ['total_liabilities', 'Total liabilities'],
-                  ['employee_salary_obligations', 'Salary obligations'],
-                  ['inventory_value', 'Inventory value'],
-                  ['outstanding_loans', 'Outstanding loans'],
-                ].map(([key, label]) => (
-                  <article className="finance-card" key={key}>
-                    <span>{label}</span>
-                    <strong>{formatUGX(Number(overview.cards[key] || 0))}</strong>
-                  </article>
-                ))}
+            <section className="finance-overview">
+              <div className="finance-overview-heading">
+                <div>
+                  <span className="finance-overview-eyebrow">FINANCIAL SNAPSHOT</span>
+                  <h3>Performance at a glance</h3>
+                  <p>Income and profitability for the selected reporting period.</p>
+                </div>
               </div>
+
+              <div className="finance-overview-primary-grid">
+                {overviewPerformanceMetrics.map((metric) => {
+                  const Icon = metric.icon
+                  const value = Number(overview.cards[metric.key] || 0)
+                  const negativeProfit = metric.key === 'net_profit' && value < 0
+                  return (
+                    <article
+                      className={`finance-overview-card finance-overview-card--${metric.tone}${negativeProfit ? ' is-negative' : ''}`}
+                      key={metric.key}
+                    >
+                      <div className="finance-overview-card-label">
+                        <span>{metric.label}</span>
+                        <span className="finance-overview-card-icon"><Icon size={17} strokeWidth={2} /></span>
+                      </div>
+                      <strong>{formatUGX(value)}</strong>
+                      <small>Selected period</small>
+                    </article>
+                  )
+                })}
+              </div>
+
+              <div className="finance-overview-section-heading">
+                <div>
+                  <h3>Financial position</h3>
+                  <p>Cash, assets and outstanding obligations</p>
+                </div>
+              </div>
+              <div className="finance-overview-position-grid">
+                {overviewPositionMetrics.map((metric) => {
+                  const Icon = metric.icon
+                  return (
+                    <article className="finance-position-card" key={metric.key}>
+                      <span className="finance-position-icon"><Icon size={16} strokeWidth={1.9} /></span>
+                      <div>
+                        <span>{metric.label}</span>
+                        <strong>{formatUGX(Number(overview.cards[metric.key] || 0))}</strong>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+
               <div className="finance-chart-panel">
-                <h3>Monthly income, expenses and profit</h3>
+                <div className="finance-chart-panel-heading">
+                  <div>
+                    <span className="finance-overview-eyebrow">TREND</span>
+                    <h3>Monthly income, expenses and profit</h3>
+                    <p>Compare the recorded totals month by month.</p>
+                  </div>
+                  <div className="finance-chart-legend" aria-label="Chart legend">
+                    {overviewChartSeries.map((series) => (
+                      <span key={series.key} className={`finance-chart-legend-item is-${series.tone}`}>
+                        <i />{series.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
                 {overview.chart.length ? (
-                  <div className="finance-chart-list">
+                  <div className="finance-monthly-chart">
+                    <div className="finance-chart-head">
+                      <span>Month</span>
+                      {overviewChartSeries.map((series) => (
+                        <span key={series.key} className={`finance-chart-legend-item is-${series.tone}`}>
+                          <i />{series.label}
+                        </span>
+                      ))}
+                    </div>
                     {overview.chart.map((row) => (
-                      <div key={row.month} className="finance-chart-row">
-                        <strong>{row.month}</strong>
-                        <span>Income {formatUGX(Number(row.income))}</span>
-                        <span>Expenses {formatUGX(Number(row.expenses))}</span>
-                        <span>Profit {formatUGX(Number(row.profit))}</span>
+                      <div key={row.month} className="finance-overview-chart-row">
+                        <strong className="finance-chart-month">{row.month}</strong>
+                        {overviewChartSeries.map((series) => {
+                          const value = Number(row[series.key]) || 0
+                          const width = `${Math.abs(value) / chartScale * 100}%`
+                          return (
+                            <div className="finance-chart-cell" key={series.key}>
+                              <span className="finance-chart-cell-label">{series.label}</span>
+                              <strong className={value < 0 ? 'is-negative' : ''}>{formatUGX(value)}</strong>
+                              <div className="finance-chart-track" aria-hidden="true">
+                                <span
+                                  className={`finance-chart-bar is-${series.tone}${value < 0 ? ' is-negative' : ''}`}
+                                  style={{ width }}
+                                />
+                              </div>
+                            </div>
+                          )
+                        })}
                       </div>
                     ))}
                   </div>
@@ -234,12 +363,17 @@ export function FinanceAccountingPage({
           )}
 
           {tab === 'transactions' && (
-            <section>
-              <div className="finance-section-heading">
-                <h3>Central financial transaction register</h3>
+            <section className="finance-tab-content">
+              <FinanceTabHeading
+                eyebrow="TRANSACTIONS"
+                title="Financial transactions"
+                description="Review posted financial activity and its journal references."
+              >
                 <button type="button" className="button button-primary" onClick={() => setTransactionModal(true)}><Plus size={15} /> Record transaction</button>
-              </div>
+              </FinanceTabHeading>
               <DataTable
+                title="Transaction register"
+                description="Transactions recorded in the finance workspace."
                 headers={['Reference', 'Date', 'Description', 'Category', 'Amount', 'Status', 'Journal']}
                 rows={transactions.map((row) => [
                   row.reference,
@@ -255,11 +389,15 @@ export function FinanceAccountingPage({
           )}
 
           {tab === 'income-expenses' && (
-            <section>
-              <div className="finance-section-heading">
-                <h3>Income and expense categories</h3>
-              </div>
+            <section className="finance-tab-content">
+              <FinanceTabHeading
+                eyebrow="INCOME & EXPENSES"
+                title="Income and expense activity"
+                description="Review financial entries by category, amount and posting status."
+              />
               <DataTable
+                title="Income and expense register"
+                description="Recorded activity, categories and posting status."
                 headers={['Reference', 'Date', 'Description', 'Category', 'Amount', 'Status']}
                 rows={transactions.map((row) => [
                   row.reference,
@@ -274,20 +412,23 @@ export function FinanceAccountingPage({
           )}
 
           {tab === 'payroll' && (
-            <section>
-              <div className="finance-section-heading finance-inline-actions-heading">
-                <h3>Employees & payroll</h3>
-                <div>
-                  <button type="button" className="button button-primary" onClick={() => setPayrollModal(true)}>Process payroll</button>
-                </div>
-              </div>
-              <h4>Employees</h4>
+            <section className="finance-tab-content">
+              <FinanceTabHeading
+                eyebrow="PEOPLE & PAYROLL"
+                title="Employees and payroll"
+                description="Manage employee records and review payroll posted to the accounts."
+              >
+                <button type="button" className="button button-primary" onClick={() => setPayrollModal(true)}>Process payroll</button>
+              </FinanceTabHeading>
               <DataTable
+                title="Employees"
+                description="Employee details and current salary information."
                 headers={['Employee', 'Number', 'Department', 'Basic salary', 'Status']}
                 rows={employees.map((row) => [row.name, row.employee_number, row.department, formatUGX(Number(row.basic_salary_ugx)), row.is_active ? 'Active' : 'Inactive'])}
               />
-              <h4>Payroll periods</h4>
               <DataTable
+                title="Payroll periods"
+                description="Approved payroll batches and their journal references."
                 headers={['Period', 'Dates', 'Employees', 'Gross', 'Net', 'Status', 'Journal']}
                 rows={payroll.map((row) => [row.name, `${row.start_date} – ${row.end_date}`, row.employees, formatUGX(Number(row.gross_ugx)), formatUGX(Number(row.net_ugx)), row.status, row.journal_reference])}
               />
@@ -295,18 +436,23 @@ export function FinanceAccountingPage({
           )}
 
           {tab === 'farm' && (
-            <section>
-              <div className="finance-section-heading">
-                <h3>Farm & livestock accounting</h3>
+            <section className="finance-tab-content">
+              <FinanceTabHeading
+                eyebrow="FARM & LIVESTOCK"
+                title="Farm accounting"
+                description="Track livestock assets and the financial value of farm production."
+              >
                 <button type="button" className="button button-primary" onClick={() => setFarmModal(true)}><Plus size={15} /> Add farm record</button>
-              </div>
-              <h4>Livestock assets</h4>
+              </FinanceTabHeading>
               <DataTable
+                title="Livestock assets"
+                description="Animals and groups held as farm assets."
                 headers={Object.keys(farm.livestock[0] ?? { animal_or_group_name: '', tag_number: '', animal_type: '', purchase_price_ugx: '', carrying_value_ugx: '', status: '' })}
                 rows={farm.livestock.map((row) => Object.keys(row).map((key) => key.endsWith('_ugx') ? formatUGX(Number(row[key])) : row[key]))}
               />
-              <h4>Production records</h4>
               <DataTable
+                title="Production records"
+                description="Recorded output quantities and associated production costs."
                 headers={Object.keys(farm.production[0] ?? { production_date: '', product_name: '', quantity: '', unit: '', production_cost_ugx: '' })}
                 rows={farm.production.map((row) => Object.keys(row).map((key) => key.endsWith('_ugx') ? formatUGX(Number(row[key])) : row[key]))}
               />
@@ -314,21 +460,60 @@ export function FinanceAccountingPage({
           )}
 
           {tab === 'cash' && (
-            <section>
-              <div className="finance-section-heading">
-                <h3>Cash, bank & mobile money</h3>
+            <section className="finance-tab-content">
+              <FinanceTabHeading
+                eyebrow="CASH & BANKING"
+                title="Cash, bank and mobile money"
+                description="Review account balances and the transactions moving through them."
+              >
                 <button type="button" className="button button-primary" onClick={() => setCashModal(true)}><Plus size={15} /> Add financial account</button>
-              </div>
-              <div className="finance-card-grid compact">
-                {cashAccounts.map((account) => (
-                  <article className="finance-card" key={account.id}>
-                    <span>{account.kind.replaceAll('_', ' ')}</span>
-                    <strong>{account.name}</strong>
-                    <small>{formatUGX(Number(account.current_balance_ugx))}</small>
-                  </article>
-                ))}
+              </FinanceTabHeading>
+              <div className="finance-cash-overview-grid">
+                <article className="finance-cash-total-card">
+                  <div className="finance-cash-total-heading">
+                    <span>Combined cash position</span>
+                    <Wallet size={19} />
+                  </div>
+                  <strong>{formatUGX(cashBalanceTotal)}</strong>
+                  <span>Across {cashAccounts.length} {cashAccounts.length === 1 ? 'financial account' : 'financial accounts'}</span>
+                </article>
+                <div className="finance-account-list">
+                  <div className="finance-account-list-heading">
+                    <div>
+                      <h3>Financial accounts</h3>
+                      <p>Current balances across cash, bank and mobile money.</p>
+                    </div>
+                    <span>{cashAccounts.length} {cashAccounts.length === 1 ? 'account' : 'accounts'}</span>
+                  </div>
+                  <div className="finance-cash-account-grid">
+                    {cashAccounts.length ? cashAccounts.map((account) => (
+                      <article className="finance-cash-account-card" key={account.id}>
+                        <div className="finance-cash-account-type">
+                          <Wallet size={16} />
+                          <span>{account.kind.replaceAll('_', ' ')}</span>
+                        </div>
+                        <strong>{account.name}</strong>
+                        <span className="finance-cash-account-label">Current balance</span>
+                        <b>{formatUGX(Number(account.current_balance_ugx))}</b>
+                      </article>
+                    )) : (
+                      <div className="finance-cash-account-empty">
+                        <EmptyState title="No financial accounts yet" description="Add a cash, bank or mobile-money account to see its current balance here." />
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
               <DataTable
+                title="Account movements"
+                description="Cash, bank and mobile-money transactions with their journal references."
+                emptyTitle="No account movements yet"
+                emptyDescription="Record a transaction and link it to an account to see movements here."
+                emptyAction={(
+                  <button type="button" className="button button-outline button-small" onClick={() => setTransactionModal(true)}>
+                    <Plus size={14} /> Record transaction
+                  </button>
+                )}
                 headers={['Reference', 'Date', 'Account', 'Type', 'Description', 'Amount', 'Journal']}
                 rows={cashTransactions.map((row) => [row.reference, row.transaction_date, row.account, row.transaction_type, row.description, formatUGX(Number(row.net_ugx)), row.journal_reference])}
               />
@@ -336,34 +521,53 @@ export function FinanceAccountingPage({
           )}
 
           {tab === 'receivables-payables' && (
-            <section>
-              <div className="finance-section-heading">
-                <h3>Receivables & payables</h3>
+            <section className="finance-tab-content">
+              <FinanceTabHeading
+                eyebrow="WORKING CAPITAL"
+                title="Receivables and payables"
+                description="Monitor outstanding customer balances and supplier obligations."
+              />
+              <div className="finance-balance-summary-grid">
+                <article className="finance-balance-summary-card is-receivable">
+                  <span>Accounts receivable</span>
+                  <strong>{formatUGX(Number(report?.cards?.accounts_receivable || 0))}</strong>
+                  <small>Outstanding customer balances</small>
+                </article>
+                <article className="finance-balance-summary-card is-payable">
+                  <span>Accounts payable</span>
+                  <strong>{formatUGX(Number(report?.cards?.accounts_payable || 0))}</strong>
+                  <small>Outstanding supplier obligations</small>
+                </article>
               </div>
-              <div className="finance-card-grid compact">
-                <article className="finance-card"><span>Accounts receivable</span><strong>{formatUGX(Number(report?.cards?.accounts_receivable || 0))}</strong></article>
-                <article className="finance-card"><span>Accounts payable</span><strong>{formatUGX(Number(report?.cards?.accounts_payable || 0))}</strong></article>
-              </div>
-              <DataTable headers={Object.keys(reportRows[0] ?? { reference: '', customer_or_supplier: '', balance: '' })} rows={reportRows.map((row) => Object.values(row))} />
+              <DataTable
+                title="Open balances"
+                description="Individual customer and supplier balances included in this report."
+                headers={Object.keys(reportRows[0] ?? { reference: '', customer_or_supplier: '', balance: '' })}
+                rows={reportRows.map((row) => Object.values(row))}
+              />
             </section>
           )}
 
           {tab === 'assets-liabilities' && (
-            <section>
-              <div className="finance-section-heading finance-inline-actions-heading">
-                <h3>Assets & liabilities</h3>
-                <div>
-                  <button type="button" className="button button-outline" onClick={() => setAssetModal(true)}>Add asset</button>
-                  <button type="button" className="button button-primary" onClick={() => setLiabilityModal(true)}>Add liability</button>
-                </div>
-              </div>
-              <h4>Fixed assets</h4>
+            <section className="finance-tab-content">
+              <FinanceTabHeading
+                className="finance-assets-heading"
+                eyebrow="BALANCE SHEET"
+                title="Assets and liabilities"
+                description="Review fixed assets, depreciation and outstanding obligations."
+              >
+                <button type="button" className="button button-outline" onClick={() => setAssetModal(true)}>Add asset</button>
+                <button type="button" className="button button-primary" onClick={() => setLiabilityModal(true)}>Add liability</button>
+              </FinanceTabHeading>
               <DataTable
+                title="Fixed assets"
+                description="Acquisition cost, accumulated depreciation and current book value."
                 headers={['Asset', 'Number', 'Cost', 'Accumulated depreciation', 'Book value']}
                 rows={assets.map((row) => [row.name, row.asset_number, formatUGX(Number(row.acquisition_value_ugx)), formatUGX(Number(row.accumulated_depreciation_ugx)), formatUGX(Number(row.book_value_ugx))])}
               />
-              <h4>Liabilities</h4>
               <DataTable
+                title="Liabilities"
+                description="Principal, outstanding balances and due dates."
                 headers={['Reference', 'Type', 'Name', 'Principal', 'Outstanding', 'Due']}
                 rows={liabilities.map((row) => [row.reference, row.kind, row.name, formatUGX(Number(row.principal_ugx)), formatUGX(Number(row.outstanding_ugx)), row.due_date || '—'])}
               />
@@ -371,27 +575,33 @@ export function FinanceAccountingPage({
           )}
 
           {tab === 'accounting' && (
-            <section>
-              <div className="finance-section-heading">
-                <h3>Accounting records</h3>
+            <section className="finance-tab-content">
+              <FinanceTabHeading
+                eyebrow="LEDGER & SETUP"
+                title="Accounting records"
+                description="Browse the chart of accounts, journal activity and accounting periods."
+              >
                 <form className="finance-search" onSubmit={(event) => event.preventDefault()}>
                   <Search size={15} />
                   <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search journals" />
                 </form>
                 <button type="button" className="button button-primary" onClick={() => setAccountModal(true)}>Add account</button>
-              </div>
-              <h4>Chart of accounts</h4>
+              </FinanceTabHeading>
               <DataTable
+                title="Chart of accounts"
+                description="Accounts available for posting financial transactions."
                 headers={['Code', 'Account', 'Type', 'Status']}
                 rows={accounts.map((row) => [row.code, row.name, row.account_type, row.is_active ? 'Active' : 'Inactive'])}
               />
-              <h4>General journal</h4>
               <DataTable
+                title="General journal"
+                description="Journal entries matching the selected period and search."
                 headers={['Reference', 'Date', 'Memo', 'Source', 'Debit', 'Credit', 'Balance']}
                 rows={journal.map((row) => [row.reference, row.entry_date, row.memo, row.source_type, formatUGX(Number(row.debit_ugx)), formatUGX(Number(row.credit_ugx)), row.balanced ? 'Balanced' : 'Unbalanced'])}
               />
-              <h4>Accounting periods</h4>
               <DataTable
+                title="Accounting periods"
+                description="Financial periods configured for the accounting records."
                 headers={['Period', 'Start', 'End', 'Status']}
                 rows={periods.map((row) => [row.name, row.start_date, row.end_date, row.status])}
               />
@@ -399,10 +609,13 @@ export function FinanceAccountingPage({
           )}
 
           {tab === 'reports' && (
-            <section>
-              <div className="finance-section-heading">
-                <h3>Financial reports</h3>
-                <select value={reportType} onChange={(event) => setReportType(event.target.value)}>
+            <section className="finance-tab-content">
+              <FinanceTabHeading
+                eyebrow="REPORTING"
+                title="Financial reports"
+                description="Generate core statements from the accounting records."
+              >
+                <select className="finance-report-select" value={reportType} onChange={(event) => setReportType(event.target.value)}>
                   <option value="trial_balance">Trial balance</option>
                   <option value="profit_loss">Profit & loss</option>
                   <option value="balance_sheet">Balance sheet</option>
@@ -414,17 +627,19 @@ export function FinanceAccountingPage({
                 <button type="button" className="button button-outline" onClick={() => saveCsv(`finance-${reportType}.csv`, reportRows.length ? Object.keys(reportRows[0]) : ['report'], reportRows)}>
                   <Download size={15} /> Export CSV
                 </button>
-              </div>
+              </FinanceTabHeading>
               {report && (
                 <>
-                  {(report.revenue || report.expenses || report.net_profit) && (
-                    <div className="finance-card-grid compact">
-                      {report.revenue && <article className="finance-card"><span>Revenue</span><strong>{formatUGX(Number(report.revenue))}</strong></article>}
-                      {report.expenses && <article className="finance-card"><span>Expenses</span><strong>{formatUGX(Number(report.expenses))}</strong></article>}
-                      {report.net_profit && <article className="finance-card"><span>Net profit</span><strong>{formatUGX(Number(report.net_profit))}</strong></article>}
+                  {(report.revenue != null || report.expenses != null || report.net_profit != null) && (
+                    <div className="finance-balance-summary-grid finance-report-summary-grid">
+                      {report.revenue != null && <article className="finance-balance-summary-card is-receivable"><span>Revenue</span><strong>{formatUGX(Number(report.revenue))}</strong><small>For this report</small></article>}
+                      {report.expenses != null && <article className="finance-balance-summary-card is-payable"><span>Expenses</span><strong>{formatUGX(Number(report.expenses))}</strong><small>For this report</small></article>}
+                      {report.net_profit != null && <article className="finance-balance-summary-card is-profit"><span>Net profit</span><strong>{formatUGX(Number(report.net_profit))}</strong><small>For this report</small></article>}
                     </div>
                   )}
                   <DataTable
+                    title="Report details"
+                    description="Detailed records included in the selected financial report."
                     headers={Object.keys(reportRows[0] ?? { reference: '', description: '', debit: '', credit: '' })}
                     rows={reportRows.map((row) => Object.keys(row).map((key) => key.includes('ugx') || key === 'debit' || key === 'credit' || key === 'amount' || key === 'balance' ? formatUGX(Number(row[key])) : row[key]))}
                   />
@@ -446,21 +661,84 @@ export function FinanceAccountingPage({
   )
 }
 
-function DataTable({ headers, rows }: { headers: string[]; rows: Array<Array<unknown>> }) {
+function FinanceTabHeading({
+  className = '',
+  eyebrow,
+  title,
+  description,
+  children,
+}: {
+  className?: string
+  eyebrow: string
+  title: string
+  description: string
+  children?: ReactNode
+}) {
   return (
-    <div className="table-wrap finance-table-wrap">
-      {rows.length ? (
-        <table className="data-table finance-table">
-          <thead><tr>{headers.map((header) => <th key={header}>{header.replaceAll('_', ' ')}</th>)}</tr></thead>
-          <tbody>
-            {rows.map((row, index) => (
-              <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{String(cell ?? '—')}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p className="finance-table-empty">No financial records found.</p>
-      )}
+    <div className={`finance-tab-heading${className ? ` ${className}` : ''}`}>
+      <div className="finance-tab-heading-copy">
+        <span>{eyebrow}</span>
+        <h3>{title}</h3>
+        <p>{description}</p>
+      </div>
+      {children && <div className="finance-tab-heading-actions">{children}</div>}
+    </div>
+  )
+}
+
+function financeColumnLabel(header: string) {
+  return header
+    .replaceAll('_', ' ')
+    .replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
+    .replace(/\bUgx\b/g, 'UGX')
+    .replace(/\bId\b/g, 'ID')
+}
+
+function DataTable({
+  title,
+  description,
+  emptyTitle = 'No records found',
+  emptyDescription = 'Records will appear here when they are available.',
+  emptyAction,
+  headers,
+  rows,
+}: {
+  title: string
+  description: string
+  emptyTitle?: string
+  emptyDescription?: string
+  emptyAction?: ReactNode
+  headers: string[]
+  rows: Array<Array<unknown>>
+}) {
+  return (
+    <div className="finance-data-panel">
+      <div className="finance-data-panel-heading">
+        <div>
+          <h4>{title}</h4>
+          <p>{description}</p>
+        </div>
+        <span className="finance-record-count">{rows.length} {rows.length === 1 ? 'record' : 'records'}</span>
+      </div>
+      <div className="table-wrap finance-table-wrap">
+        {rows.length ? (
+          <table className="data-table finance-table">
+            <thead><tr>{headers.map((header) => <th key={header}>{financeColumnLabel(header)}</th>)}</tr></thead>
+            <tbody>
+              {rows.map((row, index) => (
+                <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{String(cell ?? '—')}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <div className="finance-table-empty">
+            <span className="finance-table-empty-mark">—</span>
+            <strong>{emptyTitle}</strong>
+            <span>{emptyDescription}</span>
+            {emptyAction && <div className="finance-table-empty-action">{emptyAction}</div>}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -487,6 +487,37 @@ export interface FinanceOverviewData {
   chart: Array<{ month: string; income: string; expenses: string; profit: string }>
 }
 
+export interface StaffExpenseCategory {
+  id: number
+  name: string
+}
+
+export interface StaffExpenseRequest {
+  id: number
+  reference: string
+  category_id: number
+  category: string
+  expense_date: string
+  description: string
+  amount_ugx: string
+  receipt_url: string
+  status: 'pending' | 'approved' | 'rejected'
+  submitted_by: string
+  is_mine: boolean
+  submitted_at: string
+  reviewed_by: string
+  reviewed_at: string
+  review_notes: string
+  journal_reference: string
+  finance_reference: string
+}
+
+export interface StaffExpenseWorkspace {
+  can_review: boolean
+  categories: StaffExpenseCategory[]
+  requests: StaffExpenseRequest[]
+}
+
 export interface FinanceCashAccount {
   id: number
   name: string

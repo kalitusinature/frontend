@@ -6,7 +6,6 @@ import {
   KeyRound,
   LoaderCircle,
   MessageSquare,
-  PhoneCall,
   Save,
   Settings2,
   Shield,
@@ -43,7 +42,7 @@ const settingsTabs: Array<{
   { id: 'general', label: 'General preferences', icon: Settings2 },
   { id: 'users', label: 'Users & permissions', icon: UsersRound },
   { id: 'accounting', label: 'Accounting settings', icon: Shield },
-  { id: 'communications', label: 'Messages & Calls', icon: MessageSquare },
+  { id: 'communications', label: 'Messages', icon: MessageSquare },
 ]
 
 const businessFields: Array<{
@@ -120,7 +119,6 @@ function SettingsPage({
   const [removeLogo, setRemoveLogo] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [liveKitTestBusy, setLiveKitTestBusy] = useState(false)
   const [error, setError] = useState('')
   const [loadWarnings, setLoadWarnings] = useState<Record<string, string>>({})
   const [newUser, setNewUser] = useState({
@@ -297,35 +295,13 @@ function SettingsPage({
     try {
       const saved = await api.saveStaffCommunicationSettings(token, {
         messaging_enabled: communicationSettings.messaging_enabled,
-        voice_enabled: communicationSettings.voice_enabled,
       })
       setCommunicationSettings(saved)
-      notify('Messages & Calls settings saved.')
+      notify('Messaging settings saved.')
     } catch (cause: unknown) {
-      notify(`Messages & Calls settings could not be saved. ${getErrorMessage(cause, 'Try again.')}`)
+      notify(`Messaging settings could not be saved. ${getErrorMessage(cause, 'Try again.')}`)
     } finally {
       setBusy(false)
-    }
-  }
-
-  const testLiveKitConnection = async () => {
-    setLiveKitTestBusy(true)
-    try {
-      const result = await api.testStaffLiveKit(token)
-      setCommunicationSettings(await api.staffCommunicationSettings(token))
-      notify(result.detail)
-    } catch (cause: unknown) {
-      notify(`LiveKit connection test failed. ${getErrorMessage(cause, 'Try again.')}`)
-      try {
-        setCommunicationSettings(await api.staffCommunicationSettings(token))
-      } catch (refreshError: unknown) {
-        setLoadWarnings((current) => ({
-          ...current,
-          communications: getErrorMessage(refreshError, 'Communication status could not be refreshed.'),
-        }))
-      }
-    } finally {
-      setLiveKitTestBusy(false)
     }
   }
 
@@ -806,53 +782,8 @@ function SettingsPage({
                   </label>
                 </div>
 
-                <div className="settings-card settings-communications-card">
-                  <div className="settings-card-heading">
-                    <div><h3>Voice calls</h3><p>Calls use LiveKit; credentials are never sent to the browser.</p></div>
-                    <PhoneCall size={20} />
-                  </div>
-                  <div className="settings-communication-status">
-                    <span>LiveKit connection</span>
-                    <strong className={communicationSettings.livekit_status === 'Connected' ? 'connected' : ''}>
-                      {communicationSettings.livekit_status}
-                    </strong>
-                    {communicationSettings.livekit_url && <small>{communicationSettings.livekit_url}</small>}
-                    {communicationSettings.livekit_tested_at && (
-                      <small>Last tested {formatDateTime(communicationSettings.livekit_tested_at)}</small>
-                    )}
-                  </div>
-                  {!communicationSettings.livekit_configured && (
-                    <div className="settings-notice">
-                      <Shield size={17} />
-                      <span>Set LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET in the backend host's private environment. Secrets are not entered or displayed here.</span>
-                    </div>
-                  )}
-                  <div className="settings-inline-actions">
-                    <button
-                      type="button"
-                      className="settings-button secondary"
-                      disabled={liveKitTestBusy || !communicationSettings.livekit_configured}
-                      onClick={() => void testLiveKitConnection()}
-                    >
-                      {liveKitTestBusy ? <LoaderCircle className="spin" size={16} /> : <PhoneCall size={16} />}
-                      Test LiveKit connection
-                    </button>
-                    <label className="settings-communication-toggle compact">
-                      <input
-                        type="checkbox"
-                        checked={communicationSettings.voice_enabled}
-                        disabled={!communicationSettings.voice_enabled && communicationSettings.livekit_status !== 'Connected'}
-                        onChange={(event) => setCommunicationSettings({
-                          ...communicationSettings,
-                          voice_enabled: event.target.checked,
-                        })}
-                      />
-                      <span><strong>Enable voice calls</strong><small>Requires a successful LiveKit connection test.</small></span>
-                    </label>
-                  </div>
-                </div>
                 <div className="settings-form-footer">
-                  <span>Redis-backed realtime and LiveKit secrets are configured on the backend host.</span>
+                  <span>Messages are stored in the application database and delivered in realtime.</span>
                   <button className="settings-button primary" type="submit" disabled={busy}>
                     {busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}
                     Save communication settings
@@ -863,7 +794,7 @@ function SettingsPage({
               <InlineWarning message={loadWarnings.communications ?? 'Communication settings are unavailable.'} />
             )
           ) : (
-            <PermissionMessage message="Only a superuser can manage communication settings or test the LiveKit connection." />
+            <PermissionMessage message="Only a superuser can manage staff messaging." />
           )
         )}
 

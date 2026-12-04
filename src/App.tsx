@@ -9,8 +9,9 @@ import {
   Mail,
   Menu,
   MessageCircle,
+  MessageSquare,
   PackageSearch,
-  PhoneCall,
+  Receipt,
   ReceiptText,
   ShoppingCart,
   Settings,
@@ -31,6 +32,7 @@ import { PaymentReceiptsPage } from './pages/PaymentReceiptsPage'
 import { InvoicesPage } from './pages/InvoicesPage'
 import { PurchasesPage } from './pages/PurchasesPage'
 import { FinanceAccountingPage } from './pages/FinanceAccountingPage'
+import { ExpensePage } from './pages/ExpensePage'
 import { StaffManagementPage } from './pages/StaffManagementPage'
 import { MyAccountPage } from './pages/MyAccountPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -61,6 +63,7 @@ export type PageId =
   | 'invoices'
   | 'lodges'
   | 'purchases'
+  | 'expenses'
   | 'staff'
   | 'finance'
   | 'settings'
@@ -71,9 +74,10 @@ const navigation = [
   { id: 'orders', label: 'Orders', icon: ReceiptText },
   { id: 'chats', label: 'Customer chat', icon: MessageCircle },
   { id: 'support-tickets', label: 'Support tickets', icon: Mail },
-  { id: 'messages-calls', label: 'Messages & Calls', icon: PhoneCall },
+  { id: 'messages-calls', label: 'Messages', icon: MessageSquare },
   { id: 'products', label: 'Products & Inventory', icon: PackageSearch },
   { id: 'purchases', label: 'Purchases & Suppliers', icon: ShoppingCart },
+  { id: 'expenses', label: 'Expenses', icon: Receipt },
   { id: 'staff', label: 'Staff Management', icon: UsersRound },
   { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
   { id: 'reservations', label: 'Reservations', icon: CalendarDays },
@@ -528,18 +532,6 @@ function App() {
           </div>
         </header>
 
-        {realtime.incomingCall && realtime.preferences?.notify_calls !== false && activePage !== 'messages-calls' && (
-          <div className="staff-incoming-call-alert" role="alert">
-            <PhoneCall size={18} />
-            <span>Incoming staff call from <strong>{realtime.incomingCall.other_user.name}</strong></span>
-            <button type="button" onClick={() => {
-              navigateToPage('messages-calls')
-              realtime.dismissIncomingCall()
-            }}>Open call</button>
-            <button type="button" aria-label="Dismiss incoming call alert" onClick={realtime.dismissIncomingCall}><X size={15} /></button>
-          </div>
-        )}
-
         <div className="page-content">
           {activePage === 'dashboard' && (
             <DashboardPage
@@ -559,10 +551,9 @@ function App() {
           )}
           {activePage === 'chats' && <ChatPage {...pageProps} />}
           {activePage === 'messages-calls' && (
-            <Suspense fallback={<PageLoadingScreen label="Loading Messages & Calls…" delay={0} />}>
+            <Suspense fallback={<PageLoadingScreen label="Loading messages…" delay={0} />}>
               <MessagesCallsPage
                 token={token}
-                userId={realtime.userId}
                 connectionState={realtime.connectionState}
                 connectionError={realtime.connectionError}
               />
@@ -604,6 +595,9 @@ function App() {
           )}
           {activePage === 'finance' && (
             <FinanceAccountingPage {...pageProps} />
+          )}
+          {activePage === 'expenses' && (
+            <ExpensePage token={token} notify={setNotice} />
           )}
           {activePage === 'staff' && <StaffManagementPage {...pageProps} />}
           {activePage === 'settings' && (
