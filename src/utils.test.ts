@@ -3,6 +3,8 @@ import {
   configureSystemPreferences,
   formatDate,
   formatDateTime,
+  formatTime,
+  todayDateInput,
 } from './utils'
 
 afterEach(() => {
@@ -32,5 +34,18 @@ describe('system formatting preferences', () => {
     })
 
     expect(formatDateTime('2026-06-10T00:00:00Z')).toContain('03:00')
+  })
+
+  it('formats attendance clock times without shifting the Kampala time', () => {
+    configureSystemPreferences({
+      date_format: 'DMY',
+      default_currency: 'UGX',
+      number_locale: 'en-UG',
+      time_format: '24h',
+      time_zone: 'Africa/Kampala',
+    })
+
+    expect(formatTime('10:30:00')).toContain('10:30')
+    expect(todayDateInput('Africa/Kampala')).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 })

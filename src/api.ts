@@ -56,6 +56,11 @@ import type {
   FinancePayroll,
   FinancePayrollAttendanceRecord,
   FinancePayrollPreview,
+  EmployeeSelfServiceOverviewData,
+  EmployeeSalaryData,
+  EmployeeSelfServiceRequest,
+  EmployeeSelfServicePage,
+  EmployeeAttendanceRecord,
   FinanceReport,
   StaffExpenseRequest,
   StaffExpenseWorkspace,
@@ -1565,6 +1570,119 @@ export const api = {
   },
   staffOverview(token: string) {
     return request<StaffOverviewData>('/staff/purchasing/staff-management/overview/', token)
+  },
+  employeeSelfServiceOverview(token: string) {
+    return request<EmployeeSelfServiceOverviewData>(
+      '/staff/purchasing/employee-self-service/',
+      token,
+    )
+  },
+  employeeSelfServiceAttendance(
+    token: string,
+    month: string,
+    page = 1,
+  ) {
+    const params = new URLSearchParams({ month, page: String(page) })
+    return request<EmployeeSelfServicePage<EmployeeAttendanceRecord>>(
+      `/staff/purchasing/employee-self-service/attendance/?${params}`,
+      token,
+    )
+  },
+  employeeSelfServiceSalary(token: string) {
+    return request<EmployeeSalaryData>(
+      '/staff/purchasing/employee-self-service/salary/',
+      token,
+    )
+  },
+  employeeSelfServiceRequests(token: string, page = 1) {
+    const params = new URLSearchParams({ page: String(page) })
+    return request<EmployeeSelfServicePage<EmployeeSelfServiceRequest>>(
+      `/staff/purchasing/employee-self-service/requests/?${params}`,
+      token,
+    )
+  },
+  submitEmployeeSelfServiceRequest(token: string, input: Record<string, unknown>) {
+    return request<EmployeeSelfServiceRequest>(
+      '/staff/purchasing/employee-self-service/requests/',
+      token,
+      { method: 'POST', body: jsonBody(input) },
+    )
+  },
+  employeeSelfServiceRequest(token: string, requestId: number) {
+    return request<EmployeeSelfServiceRequest>(
+      `/staff/purchasing/employee-self-service/requests/${requestId}/`,
+      token,
+    )
+  },
+  cancelEmployeeSelfServiceRequest(token: string, requestId: number) {
+    return request<{ id: number; status: string }>(
+      `/staff/purchasing/employee-self-service/requests/${requestId}/cancel/`,
+      token,
+      { method: 'POST', body: jsonBody({}) },
+    )
+  },
+  staffEmployeeRequests(
+    token: string,
+    filters: {
+      q?: string
+      type?: string
+      status?: string
+      department_id?: string
+      from?: string
+      to?: string
+      page?: number
+    } = {},
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') params.set(key, String(value))
+    })
+    return request<EmployeeSelfServicePage<EmployeeSelfServiceRequest> & {
+      cash_accounts: Array<{ id: number; name: string; kind: string; balance_ugx: string }>
+      advance_accounts: Array<{ id: number; code: string; name: string }>
+    }>(
+      `/staff/purchasing/staff-management/requests/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  staffEmployeeRequest(token: string, requestId: number) {
+    return request<EmployeeSelfServiceRequest>(
+      `/staff/purchasing/staff-management/requests/${requestId}/`,
+      token,
+    )
+  },
+  reviewStaffEmployeeRequest(
+    token: string,
+    requestId: number,
+    comments: string,
+  ) {
+    return request<{ id: number; status: string }>(
+      `/staff/purchasing/staff-management/requests/${requestId}/review/`,
+      token,
+      { method: 'POST', body: jsonBody({ comments }) },
+    )
+  },
+  decideStaffEmployeeRequest(
+    token: string,
+    requestId: number,
+    input: Record<string, unknown>,
+  ) {
+    return request<{ id: number; status: string }>(
+      `/staff/purchasing/staff-management/requests/${requestId}/decision/`,
+      token,
+      { method: 'POST', body: jsonBody(input) },
+    )
+  },
+  disburseStaffEmployeeRequest(
+    token: string,
+    requestId: number,
+    input: Record<string, unknown>,
+  ) {
+    return request<{ id: number; reference: string; journal_reference: string; status: string }>(
+      `/staff/purchasing/staff-management/requests/${requestId}/disburse/`,
+      token,
+      { method: 'POST', body: jsonBody(input) },
+    )
   },
   staffEmployees(
     token: string,

@@ -36,6 +36,7 @@ import { FinanceAccountingPage } from './pages/FinanceAccountingPage'
 import { ExpensePage } from './pages/ExpensePage'
 import { StaffManagementPage } from './pages/StaffManagementPage'
 import { AttendancePage } from './pages/AttendancePage'
+import { EmployeeSelfServicePage } from './pages/EmployeeSelfServicePage'
 import { MyAccountPage } from './pages/MyAccountPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { LoginPage } from './pages/LoginPage'
@@ -68,6 +69,7 @@ export type PageId =
   | 'expenses'
   | 'staff'
   | 'attendance'
+  | 'employee-self-service'
   | 'finance'
   | 'settings'
   | 'account'
@@ -83,6 +85,7 @@ const navigation = [
   { id: 'expenses', label: 'Expenses', icon: Receipt },
   { id: 'staff', label: 'Staff Management', icon: UsersRound },
   { id: 'attendance', label: 'Attendance', icon: ClipboardCheck },
+  { id: 'employee-self-service', label: 'Employee Self-Service', icon: UserRound },
   { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
   { id: 'reservations', label: 'Reservations', icon: CalendarDays },
   { id: 'payment-receipts', label: 'Payment receipts', icon: CreditCard },
@@ -605,6 +608,7 @@ function App() {
           )}
           {activePage === 'staff' && <StaffManagementPage {...pageProps} />}
           {activePage === 'attendance' && <AttendancePage {...pageProps} />}
+          {activePage === 'employee-self-service' && <EmployeeSelfServicePage {...pageProps} />}
           {activePage === 'settings' && (
             <SettingsPage
               token={token}

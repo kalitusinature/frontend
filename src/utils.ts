@@ -78,6 +78,35 @@ export function formatDateTime(value: string): string {
   }).format(new Date(value))
 }
 
+export function formatTime(value: string): string {
+  const [hour, minute] = value.split(':').map(Number)
+  if (!Number.isInteger(hour) || !Number.isInteger(minute)) return value
+  const date = new Date(Date.UTC(2000, 0, 1, hour, minute))
+  return new Intl.DateTimeFormat(formattingPreferences.number_locale, {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC',
+    hour12: formattingPreferences.time_format === '12h',
+  }).format(date)
+}
+
+export function todayDateInput(
+  timeZone = formattingPreferences.time_zone,
+): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone,
+  }).formatToParts(new Date())
+  const values = Object.fromEntries(
+    parts
+      .filter((part) => part.type === 'day' || part.type === 'month' || part.type === 'year')
+      .map((part) => [part.type, part.value]),
+  )
+  return `${values.year}-${values.month}-${values.day}`
+}
+
 export function formatTodayLabel(
   preferences: FormattingPreferences = formattingPreferences,
 ): string {

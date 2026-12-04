@@ -12,14 +12,16 @@ import type {
 } from '../purchasingTypes'
 import { EmptyState, ErrorState, FormField, LoadingState, Modal, PageHeading, StatusPill } from '../components/ui'
 import { formatUGX } from '../utils'
+import { StaffRequestsPanel } from './StaffRequestsPanel'
 import './StaffManagementPage.css'
 
-type StaffTab = 'overview' | 'employees' | 'departments'
+type StaffTab = 'overview' | 'employees' | 'departments' | 'requests'
 
 const staffTabs: Array<{ value: StaffTab; label: string }> = [
   { value: 'overview', label: 'Staff overview' },
   { value: 'employees', label: 'Employee records' },
   { value: 'departments', label: 'Departments & positions' },
+  { value: 'requests', label: 'Staff Requests' },
 ]
 
 type EmployeeFormData = {
@@ -48,6 +50,7 @@ type EmployeeFormData = {
   probation_months: string
   work_location: string
   employee_category: string
+  profile_photo_url: string
   basic_salary_ugx: string
   pay_basis: 'monthly' | 'daily'
   daily_rate_ugx: string
@@ -87,6 +90,7 @@ const blankEmployeeForm = (): EmployeeFormData => ({
   probation_months: '',
   work_location: '',
   employee_category: '',
+  profile_photo_url: '',
   basic_salary_ugx: '0',
   pay_basis: 'monthly',
   daily_rate_ugx: '0',
@@ -442,6 +446,7 @@ export function StaffManagementPage({
                   <article className="staff-metric"><span className="staff-metric-icon inactive"><Users size={17} /></span><div><small>Departments without managers</small><strong>{overview.departments_without_managers}</strong><small>{overview.departments_without_employees} departments without employees</small></div></article>
                 </div>
               )}
+
               <section className="staff-organization">
               <section className="staff-panel">
                 <div className="staff-panel-heading">
@@ -514,6 +519,14 @@ export function StaffManagementPage({
               </section>
               </section>
             </>
+          )}
+
+          {tab === 'requests' && (
+            <StaffRequestsPanel
+              token={token}
+              notify={notify}
+              departments={departments}
+            />
           )}
         </>
       )}
@@ -695,6 +708,7 @@ function EmployeeModal({
               <FormField label="National ID"><input value={form.national_id} onChange={(event) => setField('national_id', event.target.value)} /></FormField>
               <FormField label="Phone"><input type="tel" value={form.phone} onChange={(event) => setField('phone', event.target.value)} /></FormField>
               <FormField label="Email"><input type="email" value={form.email} onChange={(event) => setField('email', event.target.value)} /></FormField>
+              <FormField className="staff-form-wide" label="Profile photo URL (HTTPS)"><input type="url" value={form.profile_photo_url} onChange={(event) => setField('profile_photo_url', event.target.value)} placeholder="https://…" /></FormField>
               <FormField className="staff-form-wide" label="Residential address"><textarea rows={2} value={form.address} onChange={(event) => setField('address', event.target.value)} /></FormField>
               <FormField label="Emergency contact name"><input value={form.emergency_contact_name} onChange={(event) => setField('emergency_contact_name', event.target.value)} /></FormField>
               <FormField label="Relationship"><input value={form.emergency_contact_relationship} onChange={(event) => setField('emergency_contact_relationship', event.target.value)} /></FormField>

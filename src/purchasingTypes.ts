@@ -568,6 +568,7 @@ export interface FinanceEmployee {
   employee_number: string
   phone: string
   email: string
+  profile_photo_url?: string
   department: string
   basic_salary_ugx: string
   pay_basis: 'monthly' | 'daily'
@@ -743,6 +744,7 @@ export interface FinancePayrollCalculation {
   missed_day_deduction_ugx: string
   short_hours_deduction_ugx: string
   deductions_ugx: string
+  advance_repayment_ugx: string
   paye_ugx: string
   nssf_ugx: string
   net_salary_ugx: string
@@ -750,7 +752,15 @@ export interface FinancePayrollCalculation {
     date: string
     status: string
     worked_hours: string
+    check_in_time: string
+    check_out_time: string
     note: string
+  }>
+  advance_repayments?: Array<{
+    request_id: number
+    reference: string
+    amount_ugx: string
+    account_id: number
   }>
 }
 
@@ -760,10 +770,181 @@ export interface FinancePayrollAttendanceRecord {
   employee_name: string
   employee_number: string
   date: string
-  status: 'present' | 'absent'
+  status: 'present' | 'absent' | 'late' | 'half_day' | 'on_leave'
   worked_hours: string
+  check_in_time: string
+  check_out_time: string
   note: string
   updated_at: string
+}
+
+export type EmployeeRequestType = 'salary_payment' | 'salary_advance'
+export type EmployeeRequestStatus =
+  | 'pending'
+  | 'under_review'
+  | 'approved'
+  | 'partially_approved'
+  | 'rejected'
+  | 'paid'
+  | 'cancelled'
+
+export interface EmployeeRequestHistory {
+  id: number
+  action: string
+  previous_status: string
+  new_status: string
+  amount_ugx: string
+  comments: string
+  details: Record<string, unknown>
+  actor: string
+  created_at: string
+}
+
+export interface EmployeeSelfServiceRequest {
+  id: number
+  reference: string
+  request_type: EmployeeRequestType
+  employee_id: number
+  employee_name: string
+  employee_number: string
+  department: string
+  position: string
+  payroll_id: number | null
+  payroll_period: string
+  payroll_start_date: string
+  payroll_end_date: string
+  submitted_at: string
+  amount_requested_ugx: string
+  amount_approved_ugx: string
+  amount_disbursed_ugx: string
+  reason: string
+  message: string
+  status: EmployeeRequestStatus
+  management_comments: string
+  repayment_per_period_ugx: string
+  repayment_start_period: string
+  advance_account: string
+  disbursements: Array<{
+    amount_ugx: string
+    payment_date: string
+    cash_account: string
+    cash_reference: string
+    journal_reference: string
+  }>
+  history: EmployeeRequestHistory[]
+  employee_context?: {
+    attendance: Array<{
+      date: string
+      status: string
+      worked_hours: string
+      note: string
+    }>
+    payroll: null | {
+      period: string
+      status: string
+      basic_salary_ugx: string
+      allowances_ugx: string
+      deductions_ugx: string
+      net_salary_ugx: string
+      paid_ugx: string
+      outstanding_ugx: string
+    }
+  }
+}
+
+export interface EmployeeSelfServiceOverviewData {
+  employee: {
+    id: number
+    name: string
+    employee_number: string
+    profile_photo_url: string
+    department: string
+    position: string
+    employment_type: string
+  }
+  current_pay: {
+    pay_basis: 'monthly' | 'daily'
+    basic_salary_ugx: string
+    daily_rate_ugx: string
+  }
+  attendance_summary: {
+    days_worked: number
+    days_absent: number
+    days_late: number
+    approved_leave_days: number
+    month: string
+    daily: Array<{ date: string; status: string; worked_hours: string }>
+  }
+  salary_status: string
+  outstanding_salary_ugx: string
+  pending_payment_requests: number
+  pending_advance_requests: number
+  recent_activity: Array<{
+    type: string
+    date: string
+    reference: string
+    description: string
+    amount_ugx: string
+    status: string
+  }>
+}
+
+export interface EmployeeSalaryData {
+  current_pay: EmployeeSelfServiceOverviewData['current_pay']
+  payrolls: Array<{
+    payroll_id: number
+    period: string
+    start_date: string
+    end_date: string
+    status: string
+    basic_salary_ugx: string
+    allowances_ugx: string
+    overtime_ugx: string
+    deductions_ugx: string
+    advance_repayment_ugx: string
+    paye_ugx: string
+    nssf_ugx: string
+    net_salary_ugx: string
+    paid_ugx: string
+    outstanding_ugx: string
+    payment_date: string
+  }>
+}
+
+export interface EmployeeSelfServicePage<T> {
+  count: number
+  page: number
+  page_size: number
+  results: T[]
+  month?: string
+  monthly_totals?: {
+    days_worked: number
+    days_absent: number
+    days_late: number
+    leave_days: number
+    hours_worked: string
+  }
+  cash_accounts?: Array<{
+    id: number
+    name: string
+    kind: string
+    balance_ugx: string
+  }>
+  advance_accounts?: Array<{
+    id: number
+    code: string
+    name: string
+  }>
+}
+
+export interface EmployeeAttendanceRecord {
+  id: number
+  date: string
+  check_in_time: string
+  check_out_time: string
+  status: string
+  worked_hours: string
+  note: string
 }
 
 export interface FinancePayrollPreview {

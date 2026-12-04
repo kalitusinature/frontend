@@ -89,7 +89,7 @@
 
 .attendance-summary-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 11px;
 }
 
@@ -128,6 +128,11 @@
 .attendance-summary-card.is-hours .attendance-summary-icon {
   color: #87672d;
   background: #faf5e9;
+}
+
+.attendance-summary-card.is-leave .attendance-summary-icon {
+  color: #536f8b;
+  background: #f0f4f8;
 }
 
 .attendance-summary-card > div {
@@ -245,6 +250,11 @@
 .attendance-employee-card.is-marked-absent {
   border-color: #ecd8d0;
   background: #fffdfc;
+}
+
+.attendance-employee-card.is-marked-leave {
+  border-color: #d7e2ee;
+  background: #fcfdff;
 }
 
 .attendance-employee-identity {
@@ -373,6 +383,31 @@
   font-size: 9px;
 }
 
+.attendance-time-fields {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 9px;
+}
+
+.attendance-time-fields label {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  color: #78867d;
+  font-size: 9px;
+}
+
+.attendance-time-fields input {
+  min-height: 31px;
+  border: 1px solid #e2e9e3;
+  border-radius: 7px;
+  padding: 4px 7px;
+  color: #4a6050;
+  background: #fff;
+  font: inherit;
+  font-size: 10px;
+}
+
 .attendance-adjustment input {
   width: 70px;
   min-height: 30px;
@@ -391,7 +426,7 @@
 }
 
 .attendance-note {
-  grid-column: 3;
+  grid-column: 1 / -1;
   width: 100%;
   min-height: 30px;
   box-sizing: border-box;
@@ -402,6 +437,11 @@
   background: #fff;
   font: inherit;
   font-size: 9px;
+}
+
+.attendance-correction-reason {
+  border-color: #e8dfc7;
+  background: #fffdf8;
 }
 
 .attendance-register-footer {
@@ -427,7 +467,8 @@
   }
 
   .attendance-quick-actions,
-  .attendance-note {
+  .attendance-note,
+  .attendance-time-fields {
     grid-column: 1 / -1;
   }
 
@@ -464,7 +505,8 @@
   .attendance-employee-schedule,
   .attendance-quick-actions,
   .attendance-adjustment,
-  .attendance-note {
+  .attendance-note,
+  .attendance-time-fields {
     grid-column: 1;
   }
 
