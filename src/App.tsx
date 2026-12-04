@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays,
+  ClipboardCheck,
   CreditCard,
   FileText,
   Gauge,
@@ -34,6 +35,7 @@ import { PurchasesPage } from './pages/PurchasesPage'
 import { FinanceAccountingPage } from './pages/FinanceAccountingPage'
 import { ExpensePage } from './pages/ExpensePage'
 import { StaffManagementPage } from './pages/StaffManagementPage'
+import { AttendancePage } from './pages/AttendancePage'
 import { MyAccountPage } from './pages/MyAccountPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { LoginPage } from './pages/LoginPage'
@@ -65,6 +67,7 @@ export type PageId =
   | 'purchases'
   | 'expenses'
   | 'staff'
+  | 'attendance'
   | 'finance'
   | 'settings'
   | 'account'
@@ -79,6 +82,7 @@ const navigation = [
   { id: 'purchases', label: 'Purchases & Suppliers', icon: ShoppingCart },
   { id: 'expenses', label: 'Expenses', icon: Receipt },
   { id: 'staff', label: 'Staff Management', icon: UsersRound },
+  { id: 'attendance', label: 'Attendance', icon: ClipboardCheck },
   { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
   { id: 'reservations', label: 'Reservations', icon: CalendarDays },
   { id: 'payment-receipts', label: 'Payment receipts', icon: CreditCard },
@@ -600,6 +604,7 @@ function App() {
             <ExpensePage token={token} notify={setNotice} />
           )}
           {activePage === 'staff' && <StaffManagementPage {...pageProps} />}
+          {activePage === 'attendance' && <AttendancePage {...pageProps} />}
           {activePage === 'settings' && (
             <SettingsPage
               token={token}

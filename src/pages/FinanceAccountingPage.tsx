@@ -28,7 +28,6 @@ import type {
   FinanceLiability,
   FinanceOverviewData,
   FinancePayroll,
-  FinancePayrollAttendanceRecord,
   FinancePayrollCalculation,
   FinancePayrollPreview,
   FinanceReport,
@@ -137,7 +136,6 @@ export function FinanceAccountingPage({
   const [assetModal, setAssetModal] = useState(false)
   const [liabilityModal, setLiabilityModal] = useState(false)
   const [payrollModal, setPayrollModal] = useState(false)
-  const [attendanceModal, setAttendanceModal] = useState(false)
   const [payslipPayrollId, setPayslipPayrollId] = useState<number | ''>('')
   const [payslipEmployeeId, setPayslipEmployeeId] = useState<number | ''>('')
   const [payslipsDownloading, setPayslipsDownloading] = useState(false)
@@ -425,7 +423,6 @@ export function FinanceAccountingPage({
                 title="Employees and payroll"
                 description="Record attendance, review itemized pay calculations and post approved payroll."
               >
-                <button type="button" className="button button-outline" onClick={() => setAttendanceModal(true)}>Record attendance</button>
                 <button type="button" className="button button-primary" onClick={() => setPayrollModal(true)}>Process payroll</button>
               </FinanceTabHeading>
               <div className="finance-payroll-payslip-tools">
@@ -725,7 +722,6 @@ export function FinanceAccountingPage({
       {cashModal && <CreateCashAccountModal token={token} accounts={accounts} onClose={() => setCashModal(false)} onSaved={() => { setCashModal(false); setRefreshKey((value) => value + 1); notify('Cash or bank account created.') }} />}
       {assetModal && <CreateAssetModal token={token} accounts={accounts} onClose={() => setAssetModal(false)} onSaved={() => { setAssetModal(false); setRefreshKey((value) => value + 1); notify('Fixed asset recorded.') }} />}
       {liabilityModal && <CreateLiabilityModal token={token} accounts={accounts} onClose={() => setLiabilityModal(false)} onSaved={() => { setLiabilityModal(false); setRefreshKey((value) => value + 1); notify('Liability recorded.') }} />}
-      {attendanceModal && <RecordPayrollAttendanceModal token={token} employees={employees.filter((employee) => employee.is_active)} onClose={() => setAttendanceModal(false)} onSaved={() => { setAttendanceModal(false); setRefreshKey((value) => value + 1); notify('Attendance records saved.') }} />}
       {payrollModal && <CreatePayrollModal token={token} employees={employees.filter((employee) => employee.is_active)} accounts={accounts} onClose={() => setPayrollModal(false)} onSaved={() => { setPayrollModal(false); setRefreshKey((value) => value + 1); notify('Payroll approved and posted.') }} />}
       {farmModal && <CreateFarmModal token={token} accounts={accounts} onClose={() => setFarmModal(false)} onSaved={() => { setFarmModal(false); setRefreshKey((value) => value + 1); notify('Farm record saved.') }} />}
     </div>
@@ -1046,159 +1042,6 @@ function CreateLiabilityModal({
         </div>
         {error && <ErrorState message={error} />}
         <div className="finance-modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancel</button><button type="submit" className="button button-primary">Save liability</button></div>
-      </form>
-    </Modal>
-  )
-}
-
-function RecordPayrollAttendanceModal({
-  token,
-  employees,
-  onClose,
-  onSaved,
-}: {
-  token: string
-  employees: FinanceEmployee[]
-  onClose: () => void
-  onSaved: () => void
-}) {
-  type AttendanceFormEntry = {
-    status: '' | 'present' | 'absent'
-    worked_hours: string
-    note: string
-  }
-  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-  const [workDate, setWorkDate] = useState(today)
-  const [records, setRecords] = useState<FinancePayrollAttendanceRecord[]>([])
-  const [entries, setEntries] = useState<Record<number, AttendanceFormEntry>>({})
-  const [loading, setLoading] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    let active = true
-    setLoading(true)
-    setError('')
-    api.financePayrollAttendance(token, workDate)
-      .then(({ records: dayRecords }) => {
-        if (!active) return
-        setRecords(dayRecords)
-        const byEmployee = new Map(dayRecords.map((record) => [record.employee_id, record]))
-        setEntries(Object.fromEntries(employees.map((employee) => {
-          const record = byEmployee.get(employee.id)
-          return [employee.id, record
-            ? { status: record.status, worked_hours: record.worked_hours, note: record.note }
-            : { status: '', worked_hours: '8', note: '' }]
-        })))
-      })
-      .catch((requestError: unknown) => {
-        if (active) setError(requestError instanceof Error ? requestError.message : 'Could not load attendance.')
-      })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [token, workDate, employees])
-
-  const setEntry = (employeeId: number, patch: Partial<AttendanceFormEntry>) => {
-    setEntries((current) => ({
-      ...current,
-      [employeeId]: { ...current[employeeId], ...patch },
-    }))
-  }
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    const markedEntries = employees
-      .filter((employee) => entries[employee.id]?.status)
-      .map((employee) => ({
-        employee_id: employee.id,
-        status: entries[employee.id].status,
-        worked_hours: entries[employee.id].status === 'absent' ? '0' : entries[employee.id].worked_hours,
-        note: entries[employee.id].note,
-      }))
-    if (!markedEntries.length) {
-      setError('Mark at least one employee present or absent.')
-      return
-    }
-    setSaving(true)
-    setError('')
-    try {
-      const result = await api.saveFinancePayrollAttendance(token, workDate, markedEntries)
-      setRecords(result.records)
-      onSaved()
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Could not save attendance.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const weekday = workDate
-    ? (new Date(`${workDate}T00:00:00`).getDay() + 6) % 7
-    : -1
-
-  return (
-    <Modal
-      className="finance-payroll-modal"
-      title="Record daily attendance"
-      subtitle="Attendance changes are audited. Mark each employee present or absent on their scheduled workdays."
-      onClose={onClose}
-    >
-      <form className="editor-form finance-payroll-form" onSubmit={(event) => void submit(event)}>
-        <FormField label="Work date">
-          <input required type="date" value={workDate} onChange={(event) => setWorkDate(event.target.value)} />
-        </FormField>
-        {loading ? <LoadingState label="Loading attendance…" /> : (
-          <div className="finance-attendance-list">
-            {employees.map((employee) => {
-              const entry = entries[employee.id] ?? { status: '', worked_hours: '8', note: '' }
-              const isScheduled = employee.scheduled_weekdays.includes(weekday)
-              return (
-                <div className="finance-attendance-row" key={employee.id}>
-                  <div className="finance-attendance-person">
-                    <strong>{employee.name}</strong>
-                    <small>{employee.employee_number} · {isScheduled ? 'Scheduled workday' : 'Not scheduled'}</small>
-                  </div>
-                  <select
-                    aria-label={`${employee.name} attendance status`}
-                    value={entry.status}
-                    onChange={(event) => setEntry(employee.id, {
-                      status: event.target.value as AttendanceFormEntry['status'],
-                      worked_hours: event.target.value === 'absent' ? '0' : (entry.worked_hours === '0' ? '8' : entry.worked_hours),
-                    })}
-                  >
-                    <option value="">Not recorded</option>
-                    <option value="present">Present</option>
-                    <option value="absent" disabled={!isScheduled}>Absent</option>
-                  </select>
-                  <input
-                    aria-label={`${employee.name} worked hours`}
-                    type="number"
-                    min="0.01"
-                    max="24"
-                    step="0.25"
-                    disabled={entry.status !== 'present'}
-                    value={entry.status === 'absent' ? '' : entry.worked_hours}
-                    onChange={(event) => setEntry(employee.id, { worked_hours: event.target.value })}
-                    placeholder="Hours"
-                  />
-                  <input
-                    aria-label={`${employee.name} attendance note`}
-                    value={entry.note}
-                    onChange={(event) => setEntry(employee.id, { note: event.target.value })}
-                    placeholder="Optional note"
-                    maxLength={240}
-                  />
-                </div>
-              )
-            })}
-          </div>
-        )}
-        {records.length > 0 && <small>{records.length} saved attendance record(s) for this date. Saving changes keeps an audit history.</small>}
-        {error && <ErrorState message={error} />}
-        <div className="finance-modal-actions">
-          <button type="button" className="button button-outline" onClick={onClose}>Cancel</button>
-          <button type="submit" className="button button-primary" disabled={saving || loading}>{saving ? 'Saving…' : 'Save attendance'}</button>
-        </div>
       </form>
     </Modal>
   )
