@@ -76,13 +76,13 @@
 .inventory-table-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .inventory-panel { padding: 18px; }
 .inventory-panel h2 { margin: 0 0 14px; color: #26372f; font-size: 16px; }
-.inventory-overview-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.inventory-overview-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
 .inventory-overview-stat { display: grid; gap: 11px; min-width: 0; min-height: 132px; align-content: space-between; padding: 16px; border: 1px solid #e5ebe6; border-radius: 12px; background: #fff; box-shadow: 0 4px 14px rgba(24,55,43,.035); }
 .inventory-overview-stat-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.inventory-overview-stat-heading > span { color: #728078; font-size: 11px; font-weight: 650; }
+.inventory-overview-stat-heading > span { min-width: 0; color: #728078; font-size: 11px; font-weight: 650; overflow-wrap: anywhere; }
 .inventory-overview-stat-heading i { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; border-radius: 9px; color: #37644d; background: #eff5f0; font-style: normal; }
-.inventory-overview-stat > strong { min-width: 0; color: #1c3e32; font-family: Georgia, serif; font-size: clamp(20px, 2vw, 25px); line-height: 1.15; overflow-wrap: anywhere; }
-.inventory-overview-stat > small { color: #87938c; font-size: 10px; line-height: 1.4; }
+.inventory-overview-stat > strong { min-width: 0; color: #1c3e32; font-family: Georgia, serif; font-size: clamp(18px, 2vw, 25px); line-height: 1.15; overflow-wrap: anywhere; }
+.inventory-overview-stat > small { color: #87938c; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
 .inventory-overview-stat.tone-value .inventory-overview-stat-heading i,
 .inventory-overview-stat.tone-received .inventory-overview-stat-heading i { color: #26734b; background: #eaf5ee; }
 .inventory-overview-stat.tone-low .inventory-overview-stat-heading i,
@@ -306,6 +306,9 @@
   .inventory-movement-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .inventory-movement-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .inventory-movement-search { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .inventory-overview-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
   .inventory-header-stack { gap: 10px; }
