@@ -65,13 +65,11 @@ account, and verify portal navigation, notifications, and calling/messaging.
 
 ## Publish the APK download
 
-Upload the signed APK to a stable HTTPS URL accessible to staff. Set
-`VITE_ANDROID_APP_URL` to that exact URL in the frontend build/deployment
-environment (for example,
-`https://admin.kalitusi.com/downloads/kalitusi-staff-1.0.0.apk`), then rebuild
-and deploy the portal. The **Get the app** dialog uses this build-time setting
-to display its Android APK download link. Do not commit the APK or signing
-credentials to Git.
+The signed APK is hosted at
+`https://downloads.admin.kalitusi.com/app/kalitusi-staff-1.0.0.apk`. The
+production build reads this public download URL from `.env.production`; the
+same setting is included in `.env.example`. The **Get the app** dialog uses it
+to display the Android APK download link.
 
-Until that variable points to a hosted APK, the dialog offers the working PWA
-installation flow rather than a dead download link.
+Rebuild and deploy the portal after changing this setting. It is a public URL,
+not a secret. Do not commit the APK or signing credentials to Git.
