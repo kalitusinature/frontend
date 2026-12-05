@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { ImagePlus, Pencil, Plus, Search, Trash2, UtensilsCrossed } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronRight,
+  ImagePlus,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  UtensilsCrossed,
+  X,
+} from 'lucide-react'
 import { ApiError, api } from '../api'
 import type { Category, Product, ProductInput } from '../types'
 import {
@@ -19,9 +29,10 @@ type ProductDraft = Omit<ProductInput, 'price_ugx' | 'sort_order'> & {
   sort_order: string
 }
 
-const blankProduct = (categoryId = 0): ProductDraft => ({
+const blankProduct = (categoryIds: number[] = []): ProductDraft => ({
   name: '',
-  category_id: categoryId,
+  category_id: categoryIds[0] ?? 0,
+  category_ids: categoryIds,
   description: '',
   price_ugx: '',
   image_url: '',
@@ -33,9 +44,13 @@ const blankProduct = (categoryId = 0): ProductDraft => ({
 export function ProductsPage({
   token,
   notify,
+  categoryFilterId,
+  onClearCategoryFilter,
 }: {
   token: string
   notify: (message: string) => void
+  categoryFilterId: number | null
+  onClearCategoryFilter: () => void
 }) {
   const [search, setSearch] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
@@ -51,6 +66,8 @@ export function ProductsPage({
   const [imageDropActive, setImageDropActive] = useState(false)
   const [imagePreview, setImagePreview] = useState('')
   const [selectedImage, setSelectedImage] = useState<File | null>(null)
+  const [categorySearch, setCategorySearch] = useState('')
+  const [expandedCategories, setExpandedCategories] = useState<Set<number>>(new Set())
   const imageInput = useRef<HTMLInputElement>(null)
   const imageRequestId = useRef(0)
   const imagePreviewObjectUrl = useRef('')
@@ -106,7 +123,12 @@ export function ProductsPage({
     setImagePreview('')
     setSelectedImage(null)
     setEditing(null)
-    setDraft(blankProduct(categories[0]?.id ?? 0))
+    const defaultCategory = categories.find((category) => category.parent === null) ?? categories[0]
+    setDraft(blankProduct(defaultCategory ? [defaultCategory.id] : []))
+    setCategorySearch('')
+    setExpandedCategories(
+      new Set(categories.filter((category) => category.parent === null).map((category) => category.id)),
+    )
     setFormError('')
     setImageError('')
     setModalOpen(true)
@@ -119,9 +141,13 @@ export function ProductsPage({
     setImagePreview(product.image_url)
     setSelectedImage(null)
     setEditing(product)
+    const assignedCategoryIds = product.category_ids?.length
+      ? product.category_ids
+      : [product.category_id]
     setDraft({
       name: product.name,
       category_id: product.category_id,
+      category_ids: assignedCategoryIds,
       description: product.description,
       price_ugx: product.price_ugx === 0 ? '' : String(product.price_ugx),
       image_url: product.image_url,
@@ -129,6 +155,18 @@ export function ProductsPage({
       is_featured: product.is_featured,
       sort_order: product.sort_order === 0 ? '' : String(product.sort_order),
     })
+    setCategorySearch('')
+    setExpandedCategories(new Set(
+      categories
+        .filter((category) => category.parent === null)
+        .filter((category) =>
+          assignedCategoryIds.includes(category.id)
+          || categories.some((child) =>
+            child.parent === category.id && assignedCategoryIds.includes(child.id),
+          ),
+        )
+        .map((category) => category.id),
+    ))
     setFormError('')
     setImageError('')
     setModalOpen(true)
@@ -186,9 +224,17 @@ export function ProductsPage({
       setFormError('Enter a product price.')
       return
     }
+    if (!draft.category_ids.length) {
+      setFormError('Select at least one menu category.')
+      return
+    }
 
     const productInput: ProductInput = {
       ...draft,
+      category_id: draft.category_ids.includes(draft.category_id)
+        ? draft.category_id
+        : draft.category_ids[0],
+      category_ids: draft.category_ids,
       price_ugx: Number(draft.price_ugx),
       sort_order: draft.sort_order.trim() ? Number(draft.sort_order) : 0,
     }
@@ -234,9 +280,47 @@ export function ProductsPage({
     }
   }
 
-  const visibleProducts = products.filter((product) =>
-    `${product.name} ${product.category_name}`.toLowerCase().includes(search.toLowerCase()),
-  )
+  const visibleProducts = products.filter((product) => {
+    const matchesSearch = `${product.name} ${product.category_name} ${(product.categories ?? [])
+      .map((category) => category.name)
+      .join(' ')}`.toLowerCase().includes(search.toLowerCase())
+    if (!matchesSearch || categoryFilterId === null) return matchesSearch
+    const selectedCategory = categories.find((category) => category.id === categoryFilterId)
+    const categoryIds = selectedCategory?.parent === null
+      ? [
+          categoryFilterId,
+          ...categories
+            .filter((category) => category.parent === categoryFilterId)
+            .map((category) => category.id),
+        ]
+      : [categoryFilterId]
+    return (product.category_ids ?? [product.category_id]).some((id) => categoryIds.includes(id))
+  })
+
+  const toggleCategoryAssignment = (categoryId: number, selected: boolean) => {
+    setDraft((current) => {
+      const next = new Set(current.category_ids)
+      if (selected) next.add(categoryId)
+      else next.delete(categoryId)
+      const categoryIds = Array.from(next)
+      return {
+        ...current,
+        category_ids: categoryIds,
+        category_id: categoryIds.includes(current.category_id)
+          ? current.category_id
+          : categoryIds[0] ?? 0,
+      }
+    })
+  }
+
+  const toggleCategoryExpansion = (categoryId: number) => {
+    setExpandedCategories((current) => {
+      const next = new Set(current)
+      if (next.has(categoryId)) next.delete(categoryId)
+      else next.add(categoryId)
+      return next
+    })
+  }
 
   return (
     <div className="menu-page">
@@ -264,6 +348,14 @@ export function ProductsPage({
         </form>
         <span className="toolbar-count">{visibleProducts.length} menu items</span>
       </div>
+      {categoryFilterId !== null && (
+        <div className="menu-category-filter">
+          Showing items for {categories.find((category) => category.id === categoryFilterId)?.name ?? 'selected category'}
+          <button type="button" onClick={onClearCategoryFilter}>
+            Clear filter <X size={13} />
+          </button>
+        </div>
+      )}
       {deleteError && !deleteConfirmation && <div className="form-error" role="alert">{deleteError}</div>}
       {categories.length === 0 && !loading && (
         <div className="info-banner">
@@ -296,7 +388,9 @@ export function ProductsPage({
                 </div>
               </div>
               <div className="menu-product-content">
-                <span className="menu-product-category">{product.category_name}</span>
+                <span className="menu-product-category">
+                  {(product.categories?.map((category) => category.name).join(' · ') || product.category_name)}
+                </span>
                 <h2>{product.name}</h2>
                 <p>{product.description || 'No description added.'}</p>
                 <div className="menu-product-footer">
@@ -432,19 +526,99 @@ export function ProductsPage({
                 placeholder="e.g. Lake fish fillet"
               />
             </FormField>
+            <section className="menu-category-assignment" aria-label="Menu category assignments">
+              <div className="menu-category-assignment-heading">
+                <strong>CATEGORIES</strong>
+                <span>Select one or more sections</span>
+              </div>
+              <label className="menu-category-search">
+                <Search size={15} />
+                <input
+                  type="search"
+                  value={categorySearch}
+                  onChange={(event) => setCategorySearch(event.target.value)}
+                  placeholder="Search categories"
+                  aria-label="Search categories"
+                />
+              </label>
+              {draft.category_ids.length > 0 && (
+                <div className="menu-category-selected">
+                  {draft.category_ids.map((categoryId) => {
+                    const category = categories.find((row) => row.id === categoryId)
+                    if (!category) return null
+                    const parent = categories.find((row) => row.id === category.parent)
+                    return (
+                      <span className="menu-category-selected-chip" key={category.id}>
+                        {parent ? `${parent.name} / ` : ''}{category.name}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${category.name}`}
+                          onClick={() => toggleCategoryAssignment(category.id, false)}
+                        >
+                          <X size={12} />
+                        </button>
+                      </span>
+                    )
+                  })}
+                </div>
+              )}
+              <div className="menu-category-tree">
+                {categories
+                  .filter((category) => category.parent === null)
+                  .map((parent) => {
+                    const children = categories.filter((category) => category.parent === parent.id)
+                    const query = categorySearch.trim().toLowerCase()
+                    const parentMatches = parent.name.toLowerCase().includes(query)
+                    const matchingChildren = children.filter((child) =>
+                      !query || parentMatches || child.name.toLowerCase().includes(query),
+                    )
+                    if (query && !parentMatches && matchingChildren.length === 0) return null
+                    const expanded = Boolean(query) || expandedCategories.has(parent.id)
+                    return (
+                      <div className="menu-category-tree-group" key={parent.id}>
+                        <div className="menu-category-tree-row">
+                          <button
+                            type="button"
+                            className="menu-category-expand"
+                            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${parent.name}`}
+                            aria-expanded={expanded}
+                            disabled={children.length === 0}
+                            onClick={() => toggleCategoryExpansion(parent.id)}
+                          >
+                            {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                          </button>
+                          <label className="menu-category-option">
+                            <input
+                              type="checkbox"
+                              checked={draft.category_ids.includes(parent.id)}
+                              onChange={(event) => toggleCategoryAssignment(parent.id, event.target.checked)}
+                            />
+                            <span>{parent.name}</span>
+                            {!parent.is_visible && <small>Hidden</small>}
+                          </label>
+                        </div>
+                        {expanded && matchingChildren.length > 0 && (
+                          <div className="menu-category-tree-children">
+                            {matchingChildren.map((child) => (
+                              <label className="menu-category-option" key={child.id}>
+                                <input
+                                  type="checkbox"
+                                  checked={draft.category_ids.includes(child.id)}
+                                  onChange={(event) => toggleCategoryAssignment(child.id, event.target.checked)}
+                                />
+                                <span>{child.name}</span>
+                                {!child.is_visible && <small>Hidden</small>}
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                {categories.length === 0 && <p className="menu-category-tree-empty">Create a category before assigning menu items.</p>}
+              </div>
+            </section>
             <div className="form-grid">
-              <FormField label="Category">
-                <select
-                  required
-                  value={draft.category_id || ''}
-                  onChange={(event) => setDraft({ ...draft, category_id: Number(event.target.value) })}
-                >
-                  <option value="" disabled>Select category</option>
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>{category.name}</option>
-                  ))}
-                </select>
-              </FormField>
               <FormField label="Price (UGX)">
                 <input
                   type="number"

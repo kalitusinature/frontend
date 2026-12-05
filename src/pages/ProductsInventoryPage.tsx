@@ -183,6 +183,7 @@ export function ProductsInventoryPage({
   const [movementExportBusy, setMovementExportBusy] = useState('')
   const [menuProducts, setMenuProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [categoryProductFilter, setCategoryProductFilter] = useState<number | null>(null)
   const [search, setSearch] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const [reportType, setReportType] = useState('stock_valuation')
@@ -951,8 +952,24 @@ export function ProductsInventoryPage({
 
       {error && <ErrorState message={error} retry={() => setRefreshKey((value) => value + 1)} />}
 
-      {activeTab === 'products' && <ProductsPage token={token} notify={notify} />}
-      {activeTab === 'categories' && <CategoriesPage token={token} notify={notify} />}
+      {activeTab === 'products' && (
+        <ProductsPage
+          token={token}
+          notify={notify}
+          categoryFilterId={categoryProductFilter}
+          onClearCategoryFilter={() => setCategoryProductFilter(null)}
+        />
+      )}
+      {activeTab === 'categories' && (
+        <CategoriesPage
+          token={token}
+          notify={notify}
+          onViewItems={(categoryId) => {
+            setCategoryProductFilter(categoryId)
+            setActiveTab('products')
+          }}
+        />
+      )}
 
       {activeTab === 'overview' && (
         loading ? <LoadingState label="Loading inventory overview…" /> : overview ? (

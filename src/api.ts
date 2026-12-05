@@ -769,7 +769,7 @@ export const api = {
       const form = new FormData()
       Object.entries(input).forEach(([key, value]) => {
         if (Array.isArray(value)) {
-          value.forEach((item) => form.append(key, String(item)))
+          form.set(key, JSON.stringify(value))
         } else {
           form.append(key, String(value))
         }

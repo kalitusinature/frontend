@@ -32,11 +32,27 @@ export interface Category {
   name: string
   slug: string
   description: string
-  parent?: number | null
+  parent: number | null
+  path: string
   image_url?: string
   icon?: string
   sort_order: number
-  is_active: boolean
+  is_visible: boolean
+  is_active?: boolean
+  item_count: number
+  total_item_count: number
+  created_at?: string
+  updated_at?: string
+}
+
+export interface ProductCategoryAssignment {
+  id: number
+  name: string
+  slug: string
+  path: string
+  parent: number | null
+  is_visible: boolean
+  sort_order: number
 }
 
 export interface Product {
@@ -45,6 +61,9 @@ export interface Product {
   slug: string
   category_id: number
   category_name: string
+  category_ids?: number[]
+  categories?: ProductCategoryAssignment[]
+  category_path?: string
   description: string
   price_ugx: number
   sku?: string
@@ -681,7 +700,15 @@ export interface SettingsAuditEntry {
 
 export type ProductInput = Omit<
   Product,
-  'id' | 'slug' | 'category_name' | 'created_at' | 'updated_at'
->
+  | 'id'
+  | 'slug'
+  | 'category_name'
+  | 'categories'
+  | 'created_at'
+  | 'updated_at'
+> & { category_ids: number[] }
 
-export type CategoryInput = Omit<Category, 'id' | 'slug'>
+export type CategoryInput = Pick<
+  Category,
+  'name' | 'slug' | 'description' | 'parent' | 'sort_order' | 'is_visible'
+>
