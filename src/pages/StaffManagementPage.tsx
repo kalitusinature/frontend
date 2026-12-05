@@ -13,15 +13,21 @@ import type {
 import { EmptyState, ErrorState, FormField, LoadingState, Modal, PageHeading, StatusPill } from '../components/ui'
 import { formatUGX } from '../utils'
 import { StaffRequestsPanel } from './StaffRequestsPanel'
+import { StaffLeaveRequestsPanel } from './StaffLeaveRequestsPanel'
 import './StaffManagementPage.css'
 
-type StaffTab = 'overview' | 'employees' | 'departments' | 'requests'
+type StaffTab = 'overview' | 'employees' | 'departments' | 'requests' | 'leave-requests'
+type StaffRequestNavigationTarget = {
+  tab: 'requests' | 'leave-requests'
+  requestId: number
+}
 
 const staffTabs: Array<{ value: StaffTab; label: string }> = [
   { value: 'overview', label: 'Staff overview' },
   { value: 'employees', label: 'Employee records' },
   { value: 'departments', label: 'Departments & positions' },
   { value: 'requests', label: 'Staff Requests' },
+  { value: 'leave-requests', label: 'Leave requests' },
 ]
 
 type EmployeeFormData = {
@@ -110,14 +116,21 @@ export function StaffManagementPage({
   canManageStaff,
   canManageRequests,
   isSuperuser,
+  requestNavigationTarget,
+  onRequestNavigationConsumed,
 }: {
   token: string
   notify: (message: string) => void
   canManageStaff: boolean
   canManageRequests: boolean
   isSuperuser: boolean
+  requestNavigationTarget: StaffRequestNavigationTarget | null
+  onRequestNavigationConsumed: () => void
 }) {
-  const [tab, setTab] = useState<StaffTab>(canManageStaff ? 'overview' : 'requests')
+  const [tab, setTab] = useState<StaffTab>(
+    requestNavigationTarget?.tab ?? (canManageStaff ? 'overview' : 'requests'),
+  )
+  const [requestTarget, setRequestTarget] = useState(requestNavigationTarget)
   const [overview, setOverview] = useState<StaffOverviewData | null>(null)
   const [employees, setEmployees] = useState<StaffEmployee[]>([])
   const [departments, setDepartments] = useState<StaffDepartment[]>([])
@@ -150,8 +163,17 @@ export function StaffManagementPage({
     id: number
   } | null>(null)
   const visibleStaffTabs = useMemo(() => staffTabs.filter((item) =>
-    item.value === 'requests' ? canManageRequests : canManageStaff
+    item.value === 'requests' || item.value === 'leave-requests'
+      ? canManageRequests
+      : canManageStaff
   ), [canManageRequests, canManageStaff])
+
+  useEffect(() => {
+    if (!requestNavigationTarget) return
+    setRequestTarget(requestNavigationTarget)
+    setTab(requestNavigationTarget.tab)
+    onRequestNavigationConsumed()
+  }, [onRequestNavigationConsumed, requestNavigationTarget])
 
   useEffect(() => {
     if (!visibleStaffTabs.some((item) => item.value === tab)) {
@@ -367,7 +389,10 @@ export function StaffManagementPage({
                 role="tab"
                 aria-selected={tab === item.value}
                 key={item.value}
-                onClick={() => setTab(item.value)}
+                onClick={() => {
+                  setTab(item.value)
+                  setRequestTarget(null)
+                }}
               >
                 {item.label}
               </button>
@@ -581,6 +606,14 @@ export function StaffManagementPage({
             <StaffRequestsPanel
               token={token}
               notify={notify}
+              initialRequestId={requestTarget?.tab === 'requests' ? requestTarget.requestId : null}
+            />
+          )}
+          {tab === 'leave-requests' && (
+            <StaffLeaveRequestsPanel
+              token={token}
+              notify={notify}
+              initialRequestId={requestTarget?.tab === 'leave-requests' ? requestTarget.requestId : null}
             />
           )}
         </>

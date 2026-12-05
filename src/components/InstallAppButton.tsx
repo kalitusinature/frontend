@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Download, Smartphone, X } from 'lucide-react'
 
 interface InstallPromptEvent extends Event {
@@ -145,7 +146,7 @@ export function InstallAppButton({
           {variant === 'signin' ? 'Install App Now' : 'Get the app'}
         </button>
       </div>
-      {showInstallModal && (
+      {showInstallModal && createPortal(
         <div className="modal-backdrop install-modal-backdrop">
           <section
             className="modal-card install-modal-card"
@@ -229,7 +230,8 @@ export function InstallAppButton({
               </button>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )

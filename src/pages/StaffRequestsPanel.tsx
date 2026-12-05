@@ -29,9 +29,11 @@ const prettyDate = (value: string) => {
 export function StaffRequestsPanel({
   token,
   notify,
+  initialRequestId = null,
 }: {
   token: string
   notify: (message: string) => void
+  initialRequestId?: number | null
 }) {
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
@@ -41,7 +43,7 @@ export function StaffRequestsPanel({
   const [toDate, setToDate] = useState('')
   const [pageNumber, setPageNumber] = useState(1)
   const [list, setList] = useState<StaffRequestList | null>(null)
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [selectedId, setSelectedId] = useState<number | null>(initialRequestId)
   const [selected, setSelected] = useState<EmployeeSelfServiceRequest | null>(null)
   const [loading, setLoading] = useState(true)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -70,6 +72,7 @@ export function StaffRequestsPanel({
       from: fromDate || undefined,
       to: toDate || undefined,
       page: pageNumber,
+      id: initialRequestId ?? undefined,
     })
       .then((result) => {
         if (!active) return
@@ -80,7 +83,11 @@ export function StaffRequestsPanel({
         if (!advanceAccountId && result.advance_accounts.length) {
           setAdvanceAccountId(String(result.advance_accounts[0].id))
         }
-        if (!selectedId && result.results.length) setSelectedId(result.results[0].id)
+        if (initialRequestId) {
+          setSelectedId(initialRequestId)
+        } else if (!selectedId && result.results.length) {
+          setSelectedId(result.results[0].id)
+        }
       })
       .catch((requestError: unknown) => {
         if (active) setError(requestError instanceof Error
@@ -89,7 +96,19 @@ export function StaffRequestsPanel({
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [token, query, typeFilter, statusFilter, departmentFilter, fromDate, toDate, pageNumber, refreshKey])
+  }, [token, query, typeFilter, statusFilter, departmentFilter, fromDate, toDate, pageNumber, refreshKey, initialRequestId])
+
+  useEffect(() => {
+    if (!initialRequestId) return
+    setSelectedId(initialRequestId)
+    setQuery('')
+    setTypeFilter('')
+    setStatusFilter('')
+    setDepartmentFilter('')
+    setFromDate('')
+    setToDate('')
+    setPageNumber(1)
+  }, [initialRequestId])
 
   useEffect(() => {
     if (!selectedId) {

@@ -41,6 +41,12 @@ import type {
   StaffCommunicationPreferences,
   StaffCommunicationPresence,
   StaffCommunicationSettings,
+  StaffNotificationActivityPage,
+  StaffNotificationCategory,
+  StaffNotificationPage,
+  StaffNotificationPreferences,
+  StaffAnnouncement,
+  StaffAnnouncementWorkspace,
   StaffCommunicationSocketTicket,
   StaffCommunicationUser,
   SystemConfiguration,
@@ -78,6 +84,7 @@ import type {
   StaffEmployee,
   StaffTask,
   StaffTasksWorkspace,
+  StaffLeaveRequest,
   StaffOverviewData,
   StaffPosition,
   StaffPositionDetails,
@@ -332,6 +339,92 @@ export const api = {
       method: 'DELETE',
       body: jsonBody({ endpoint }),
     })
+  },
+  staffNotifications(
+    token: string,
+    filters: {
+      status?: 'all' | 'unread' | 'read'
+      category?: StaffNotificationCategory | ''
+      q?: string
+      page?: number
+      page_size?: number
+    } = {},
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') params.set(key, String(value))
+    })
+    return request<StaffNotificationPage>(
+      `/staff/notifications/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  markStaffNotificationRead(token: string, notificationId: number) {
+    return request<{ id: number; read: boolean }>(
+      `/staff/notifications/${notificationId}/read/`,
+      token,
+      { method: 'POST', body: jsonBody({}) },
+    )
+  },
+  markAllStaffNotificationsRead(token: string) {
+    return request<{ updated: number }>(
+      '/staff/notifications/mark-all-read/',
+      token,
+      { method: 'POST', body: jsonBody({}) },
+    )
+  },
+  staffNotificationPreferences(token: string) {
+    return request<StaffNotificationPreferences>(
+      '/staff/notifications/preferences/',
+      token,
+    )
+  },
+  updateStaffNotificationPreferences(
+    token: string,
+    preferences: Partial<Pick<
+      StaffNotificationPreferences,
+      | 'enabled_categories'
+      | 'in_app_enabled'
+      | 'push_enabled'
+      | 'sound_enabled'
+      | 'reminder_interval_hours'
+    >>,
+  ) {
+    return request<StaffNotificationPreferences>(
+      '/staff/notifications/preferences/',
+      token,
+      { method: 'PATCH', body: jsonBody(preferences) },
+    )
+  },
+  staffNotificationActivity(token: string) {
+    return request<StaffNotificationActivityPage>(
+      '/staff/notifications/activity/?page=1&page_size=30',
+      token,
+    )
+  },
+  staffAnnouncements(token: string) {
+    return request<StaffAnnouncementWorkspace>(
+      '/staff/purchasing/announcements/',
+      token,
+    )
+  },
+  createStaffAnnouncement(
+    token: string,
+    announcement: {
+      title: string
+      message: string
+      priority: 'normal' | 'important' | 'urgent'
+      audience: 'all' | 'departments' | 'employees'
+      department_ids: number[]
+      employee_ids: number[]
+      publish_at?: string
+    },
+  ) {
+    return request<StaffAnnouncement>(
+      '/staff/purchasing/announcements/',
+      token,
+      { method: 'POST', body: jsonBody(announcement) },
+    )
   },
   updateStaffAccount(
     token: string,
@@ -1722,6 +1815,47 @@ export const api = {
       token,
     )
   },
+  employeeSelfServiceLeaveRequests(token: string, page = 1) {
+    const params = new URLSearchParams({ page: String(page) })
+    return request<EmployeeSelfServicePage<StaffLeaveRequest>>(
+      `/staff/purchasing/employee-self-service/leave-requests/?${params}`,
+      token,
+    )
+  },
+  submitEmployeeLeaveRequest(
+    token: string,
+    input: Pick<StaffLeaveRequest, 'leave_type' | 'start_date' | 'end_date' | 'reason'>,
+  ) {
+    return request<StaffLeaveRequest>(
+      '/staff/purchasing/employee-self-service/leave-requests/',
+      token,
+      { method: 'POST', body: jsonBody(input) },
+    )
+  },
+  staffLeaveRequests(
+    token: string,
+    filters: { q?: string; status?: string; department_id?: number; page?: number; id?: number } = {},
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') params.set(key, String(value))
+    })
+    return request<EmployeeSelfServicePage<StaffLeaveRequest>>(
+      `/staff/purchasing/staff-management/leave-requests/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  decideStaffLeaveRequest(
+    token: string,
+    requestId: number,
+    input: { status: 'approved' | 'rejected' | 'more_info'; comments: string },
+  ) {
+    return request<StaffLeaveRequest>(
+      `/staff/purchasing/staff-management/leave-requests/${requestId}/decision/`,
+      token,
+      { method: 'POST', body: jsonBody(input) },
+    )
+  },
   submitEmployeeSelfServiceRequest(token: string, input: Record<string, unknown>) {
     return request<EmployeeSelfServiceRequest>(
       '/staff/purchasing/employee-self-service/requests/',
@@ -1752,6 +1886,7 @@ export const api = {
       from?: string
       to?: string
       page?: number
+      id?: number
     } = {},
   ) {
     const params = new URLSearchParams()

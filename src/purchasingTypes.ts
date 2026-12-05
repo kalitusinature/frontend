@@ -984,6 +984,21 @@ export interface StaffTasksWorkspace {
   }
 }
 
+export interface StaffLeaveRequest {
+  id: number
+  employee_id: number
+  employee: string
+  department: string
+  leave_type: 'annual' | 'sick' | 'unpaid' | 'other'
+  start_date: string
+  end_date: string
+  reason: string
+  status: 'pending' | 'approved' | 'rejected' | 'more_info'
+  manager_comments: string
+  submitted_at: string
+  reviewed_at: string | null
+}
+
 export interface EmployeeAttendanceRecord {
   id: number
   date: string

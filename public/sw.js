@@ -48,7 +48,11 @@ self.addEventListener('push', (event) => {
   const body =
     typeof payload.body === 'string' ? payload.body : 'There is a new resort update.'
   const page =
-    payload.page === 'orders' || payload.page === 'reservations' || payload.page === 'tasks'
+    payload.page === 'orders'
+    || payload.page === 'reservations'
+    || payload.page === 'tasks'
+    || payload.page === 'staff'
+    || payload.page === 'employee-self-service'
       ? payload.page
       : 'dashboard'
   const reservationReference =
@@ -63,7 +67,12 @@ self.addEventListener('push', (event) => {
       icon: scopedUrl('icons/icon-192.png'),
       badge: scopedUrl('icons/icon-192.png'),
       tag: typeof payload.tag === 'string' ? payload.tag : undefined,
-      data: { page, reservationReference, taskId },
+      data: {
+        page,
+        reservationReference,
+        taskId,
+        actionUrl: typeof payload.url === 'string' ? payload.url : '',
+      },
     }),
   )
 })
@@ -72,6 +81,7 @@ self.addEventListener('notificationclick', (event) => {
   const page = event.notification.data?.page
   const reservationReference = event.notification.data?.reservationReference
   const taskId = event.notification.data?.taskId
+  const actionUrl = event.notification.data?.actionUrl
   event.notification.close()
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
@@ -83,15 +93,26 @@ self.addEventListener('notificationclick', (event) => {
           page,
           reservationReference,
           taskId,
+          actionUrl,
         })
         return
       }
-      const target = new URL(APP_SHELL)
-      if (page) target.searchParams.set('page', page)
-      if (reservationReference) {
-        target.searchParams.set('reservation', reservationReference)
+      let target = new URL(APP_SHELL)
+      if (typeof actionUrl === 'string' && actionUrl) {
+        try {
+          const actionTarget = new URL(actionUrl, self.location.origin)
+          if (actionTarget.origin === self.location.origin) target = actionTarget
+        } catch (error) {
+          console.error('Could not parse a staff notification destination.', error)
+        }
       }
-      if (taskId) target.searchParams.set('task', String(taskId))
+      if (target.href === APP_SHELL) {
+        if (page) target.searchParams.set('page', page)
+        if (reservationReference) {
+          target.searchParams.set('reservation', reservationReference)
+        }
+        if (taskId) target.searchParams.set('task', String(taskId))
+      }
       return self.clients.openWindow(target.href)
     }),
   )

@@ -51,6 +51,7 @@ import type { LoginResponse, StaffPageAccess, SystemConfiguration } from './type
 import { configureSystemPreferences, formatTodayLabel } from './utils'
 import { InstallAppButton } from './components/InstallAppButton'
 import { BrowserNotificationsButton } from './components/BrowserNotificationsButton'
+import { NotificationCenter } from './components/NotificationCenter'
 import { OfflineStatusIndicator } from './components/OfflineStatusIndicator'
 import { useStaffCommunicationRealtime } from './staffCommunicationRealtime'
 import { PageLoadingScreen } from './components/ui'
@@ -135,6 +136,24 @@ type IncomingCounts = {
   chats: number
 }
 
+type StaffRequestNavigationTarget = {
+  tab: 'requests' | 'leave-requests'
+  requestId: number
+}
+
+function staffRequestTargetFromUrl(search: string): StaffRequestNavigationTarget | null {
+  const params = new URLSearchParams(search)
+  if (params.get('page') !== 'staff') return null
+  const leaveRequestId = Number(params.get('leave_request'))
+  if (Number.isInteger(leaveRequestId) && leaveRequestId > 0) {
+    return { tab: 'leave-requests', requestId: leaveRequestId }
+  }
+  const requestId = Number(params.get('request'))
+  return Number.isInteger(requestId) && requestId > 0
+    ? { tab: 'requests', requestId }
+    : null
+}
+
 function App() {
   const passwordResetRequested =
     new URLSearchParams(window.location.search).get('reset') === '1'
@@ -158,6 +177,10 @@ function App() {
   })
   const [reservationNavigationReference, setReservationNavigationReference] =
     useState(() => new URLSearchParams(window.location.search).get('reservation') ?? '')
+  const [staffRequestNavigationTarget, setStaffRequestNavigationTarget] =
+    useState<StaffRequestNavigationTarget | null>(
+      () => staffRequestTargetFromUrl(window.location.search),
+    )
   const [taskNavigationId, setTaskNavigationId] = useState<number | null>(() => {
     const rawTaskId = new URLSearchParams(window.location.search).get('task')
     const taskId = Number(rawTaskId)
@@ -238,6 +261,9 @@ function App() {
     if (page === 'messages-calls') window.dispatchEvent(new Event('staff-communication-refresh-unread'))
     setActivePage(page)
   }
+  const clearStaffRequestNavigationTarget = useCallback(() => {
+    setStaffRequestNavigationTarget(null)
+  }, [])
 
   useEffect(() => {
     window.sessionStorage.setItem('kalitusi-admin-page', activePage)
@@ -309,31 +335,52 @@ function App() {
         page?: string
         reservationReference?: string
         taskId?: number | null
+        actionUrl?: string
       } | null
       if (message?.type !== 'push-notification-click') return
-      if (!message.page || !pageAllowed(pageAccess, message.page as PageId)) return
-      if (!navigation.some(({ id }) => id === message.page)) return
-      const page = message.page as PageId
+      let actionTarget: URL | null = null
+      if (message.actionUrl) {
+        try {
+          actionTarget = new URL(message.actionUrl, window.location.origin)
+        } catch {
+          return
+        }
+        if (actionTarget.origin !== window.location.origin) return
+      }
+      const requestedPage = actionTarget?.searchParams.get('page') ?? message.page
+      if (!requestedPage || !pageAllowed(pageAccess, requestedPage as PageId)) return
+      if (!navigation.some(({ id }) => id === requestedPage)) return
+      const page = requestedPage as PageId
       const alreadyOnPage = activePageRef.current === page
       activePageRef.current = page
       setActivePage(page)
+      if (page === 'staff') {
+        setStaffRequestNavigationTarget(
+          staffRequestTargetFromUrl(actionTarget?.search ?? ''),
+        )
+      }
       if (page !== 'reservations') setReservationNavigationReference('')
-      if (message.page === 'orders') setUnreadOrders(0)
-      if (message.page === 'reservations') {
+      if (page === 'orders') setUnreadOrders(0)
+      if (page === 'reservations') {
         setUnreadReservations(0)
         setReservationNavigationReference(
-          typeof message.reservationReference === 'string'
-            ? message.reservationReference
-            : '',
+          actionTarget?.searchParams.get('reservation')
+            || (typeof message.reservationReference === 'string'
+              ? message.reservationReference
+              : '')
         )
         if (alreadyOnPage) void markReservationsRead(token)
       }
-      if (message.page === 'chats') setUnreadChats(0)
-      if (message.page === 'tasks') {
-        setTaskNavigationId(
-          Number.isInteger(message.taskId) && Number(message.taskId) > 0
+      if (page === 'chats') setUnreadChats(0)
+      if (page === 'tasks') {
+        const linkedTaskId = Number(actionTarget?.searchParams.get('task'))
+        const taskId = Number.isInteger(linkedTaskId) && linkedTaskId > 0
+          ? linkedTaskId
+          : Number.isInteger(message.taskId) && Number(message.taskId) > 0
             ? Number(message.taskId)
-            : null,
+            : null
+        setTaskNavigationId(
+          taskId,
         )
       }
     }
@@ -569,6 +616,47 @@ function App() {
     systemConfiguration?.business_logo_url
     || `${import.meta.env.BASE_URL}Kalitusi_Nature_Resort_Sunset_Logo.png`
   const visibleNavigation = navigation.filter(({ id }) => pageAllowed(pageAccess, id))
+  const openStaffNotification = (notification: import('./types').StaffNotificationItem) => {
+    let target: URL
+    try {
+      target = new URL(notification.action_url || '/', window.location.origin)
+    } catch {
+      setNotice('This notification does not have a valid destination.')
+      return
+    }
+    if (target.origin !== window.location.origin) {
+      setNotice('External notification links are not allowed.')
+      return
+    }
+    const requestedPage = target.searchParams.get('page')
+    if (requestedPage === 'account') {
+      navigateToPage('account')
+      return
+    }
+    const page = navigation.find(({ id }) => id === requestedPage)?.id
+    if (!page || !pageAllowed(pageAccess, page)) {
+      setNotice('You do not have permission to open this notification destination.')
+      return
+    }
+    if (page === 'reservations') {
+      setReservationNavigationReference(target.searchParams.get('reservation') ?? '')
+    }
+    if (page === 'tasks') {
+      const taskId = Number(target.searchParams.get('task'))
+      setTaskNavigationId(Number.isInteger(taskId) && taskId > 0 ? taskId : null)
+    }
+    if (page === 'staff') {
+      setStaffRequestNavigationTarget(staffRequestTargetFromUrl(target.search))
+    }
+    if (page === 'orders' || page === 'purchases') {
+      navigateToPage(page, {
+        reference: target.searchParams.get('reference') ?? '',
+        sourceType: target.searchParams.get('sourceType') ?? '',
+      })
+      return
+    }
+    navigateToPage(page)
+  }
 
   return (
     <div className="admin-shell">
@@ -579,7 +667,7 @@ function App() {
           onClick={() => setSidebarOpen(false)}
         />
       )}
-      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
+      <aside id="app-navigation" className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup">
           <div className="brand-mark">
             <img
@@ -670,10 +758,12 @@ function App() {
         <header className="topbar">
           <button
             className="icon-button mobile-menu"
-            aria-label="Open navigation"
-            onClick={() => setSidebarOpen(true)}
+            aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={sidebarOpen}
+            aria-controls="app-navigation"
+            onClick={() => setSidebarOpen((open) => !open)}
           >
-            <Menu size={21} />
+            {sidebarOpen ? <X size={21} /> : <Menu size={21} />}
           </button>
           <div className="mobile-workspace-brand">
             <img
@@ -681,7 +771,8 @@ function App() {
               alt="Kalitusi Nature Resort"
             />
             <div className="mobile-workspace-copy">
-              <strong>Kalitusi Staff Portal</strong>
+              <strong>Kalitusi Staff</strong>
+              <small>{titleForPage(activePage)}</small>
             </div>
           </div>
           <div className="breadcrumb">
@@ -690,7 +781,11 @@ function App() {
             <strong>{titleForPage(activePage)}</strong>
           </div>
           <div className="topbar-right">
-            <OfflineStatusIndicator token={token} />
+            <OfflineStatusIndicator />
+            <NotificationCenter
+              token={token}
+              onOpenNotification={openStaffNotification}
+            />
             <InstallAppButton autoPrompt />
             <BrowserNotificationsButton
               token={token}
@@ -800,6 +895,8 @@ function App() {
               canManageStaff={Boolean(pageAccess?.pages.includes('staff'))}
               canManageRequests={Boolean(pageAccess?.pages.includes('staff-requests'))}
               isSuperuser={Boolean(pageAccess?.is_superuser)}
+              requestNavigationTarget={staffRequestNavigationTarget}
+              onRequestNavigationConsumed={clearStaffRequestNavigationTarget}
             />
           )}
           {activePage === 'attendance' && <AttendancePage {...pageProps} />}

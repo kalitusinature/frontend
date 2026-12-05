@@ -36,7 +36,7 @@ that signing identity. Do not delete the keystore: every app update must use the
 same signing key. For recovery on another machine, back up the key and arrange a
 secure transfer of its password rather than committing either file.
 
-The verified release APK is copied to `admin-portal/release/kalitusi-staff-1.0.1.apk`.
+The verified release APK is copied to `admin-portal/release/kalitusi-staff-1.0.2.apk`.
 The `release/` folder is Git-ignored so the binary is not committed.
 The generated release-certificate fingerprint is also written to
 `admin-portal/public/.well-known/assetlinks.json`.
@@ -55,7 +55,7 @@ phone or tablet, connect it, approve the computer prompt, and run from
 
 ```powershell
 adb devices -l
-adb install -r .\release\kalitusi-staff-1.0.1.apk
+adb install -r .\release\kalitusi-staff-1.0.2.apk
 ```
 
 Alternatively, copy the APK to the device or download it from its HTTPS hosting
@@ -65,10 +65,10 @@ account, and verify portal navigation, notifications, and calling/messaging.
 
 ## Publish the APK download
 
-The current signed APK is hosted at
+The previously signed APK is hosted at
 `https://downloads.admin.kalitusi.com/app/kalitusi-staff-1.0.0.apk`. To publish
-the replacement build, upload `kalitusi-staff-1.0.1.apk` to
-`https://downloads.admin.kalitusi.com/app/kalitusi-staff-1.0.1.apk` and update
+the replacement build, upload `kalitusi-staff-1.0.2.apk` to
+`https://downloads.admin.kalitusi.com/app/kalitusi-staff-1.0.2.apk` and update
 `VITE_ANDROID_APP_URL` in `.env.production` to that URL. The sign-in page's
 **Install App Now** callout opens the available browser-install options and uses
 this public build-time setting to display the Android app download link.

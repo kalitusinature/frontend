@@ -726,3 +726,76 @@ export type CategoryInput = Pick<
   Category,
   'name' | 'slug' | 'description' | 'parent' | 'sort_order' | 'is_visible'
 >
+
+export type StaffNotificationCategory =
+  | 'staff'
+  | 'inventory'
+  | 'approvals'
+  | 'payments'
+  | 'reservations'
+  | 'orders'
+  | 'system'
+
+export interface StaffNotificationItem {
+  id: number
+  category: StaffNotificationCategory
+  priority: 'normal' | 'important' | 'urgent'
+  title: string
+  message: string
+  related_type: string
+  related_id: string
+  action_url: string
+  page: string
+  target_reference: string
+  read_at: string | null
+  created_at: string
+}
+
+export interface StaffNotificationPage {
+  count: number
+  page: number
+  page_size: number
+  unread_count: number
+  results: StaffNotificationItem[]
+}
+
+export interface StaffNotificationPreferences {
+  categories: Array<{ id: StaffNotificationCategory; label: string }>
+  enabled_categories: StaffNotificationCategory[] | null
+  in_app_enabled: boolean
+  push_enabled: boolean
+  sound_enabled: boolean
+  reminder_interval_hours: number
+  can_manage_announcements: boolean
+}
+
+export interface StaffAnnouncement {
+  id: number
+  title: string
+  message: string
+  priority: 'normal' | 'important' | 'urgent'
+  audience: 'all' | 'departments' | 'employees'
+  department_ids: number[]
+  employee_ids: number[]
+  publish_at: string
+  dispatched_at: string | null
+}
+
+export interface StaffAnnouncementWorkspace {
+  announcements: StaffAnnouncement[]
+  departments: Array<{ id: number; name: string }>
+  employees: Array<{ id: number; name: string; department_id: number | null }>
+}
+
+export interface StaffNotificationActivityItem extends StaffNotificationItem {
+  recipient: string
+  recipient_id: number
+  push_status: 'not_requested' | 'sent' | 'failed'
+}
+
+export interface StaffNotificationActivityPage {
+  count: number
+  page: number
+  page_size: number
+  results: StaffNotificationActivityItem[]
+}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
+  AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
   CalendarDays,
@@ -19,6 +20,7 @@ import type {
   EmployeeSelfServiceOverviewData,
   EmployeeSelfServicePage,
   EmployeeSelfServiceRequest,
+  StaffLeaveRequest,
 } from '../purchasingTypes'
 import { EmptyState, ErrorState, LoadingState, PageHeading } from '../components/ui'
 import { formatTime, formatUGX, todayDateInput } from '../utils'
@@ -30,6 +32,7 @@ type SelfServiceTab =
   | 'salary'
   | 'payment'
   | 'advance'
+  | 'leave'
   | 'requests'
 
 const tabs: Array<{ id: SelfServiceTab; label: string }> = [
@@ -38,6 +41,7 @@ const tabs: Array<{ id: SelfServiceTab; label: string }> = [
   { id: 'salary', label: 'My Salary' },
   { id: 'payment', label: 'Request Payment' },
   { id: 'advance', label: 'Request Advance' },
+  { id: 'leave', label: 'Request Leave' },
   { id: 'requests', label: 'My Requests' },
 ]
 
@@ -83,6 +87,7 @@ export function EmployeeSelfServicePage({
   const [overview, setOverview] = useState<EmployeeSelfServiceOverviewData | null>(null)
   const [salary, setSalary] = useState<EmployeeSalaryData | null>(null)
   const [requestsPage, setRequestsPage] = useState<EmployeeSelfServicePage<EmployeeSelfServiceRequest> | null>(null)
+  const [leaveRequestsPage, setLeaveRequestsPage] = useState<EmployeeSelfServicePage<StaffLeaveRequest> | null>(null)
   const [attendancePage, setAttendancePage] = useState<EmployeeSelfServicePage<EmployeeAttendanceRecord> | null>(null)
   const [attendanceMonth, setAttendanceMonth] = useState(currentMonth)
   const [attendancePageNumber, setAttendancePageNumber] = useState(1)
@@ -99,6 +104,12 @@ export function EmployeeSelfServicePage({
   const [advanceAmount, setAdvanceAmount] = useState('')
   const [advanceReason, setAdvanceReason] = useState('')
   const [advanceMessage, setAdvanceMessage] = useState('')
+  const [leaveRequest, setLeaveRequest] = useState({
+    leave_type: 'annual' as StaffLeaveRequest['leave_type'],
+    start_date: todayDateInput('Africa/Kampala'),
+    end_date: todayDateInput('Africa/Kampala'),
+    reason: '',
+  })
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -109,12 +120,14 @@ export function EmployeeSelfServicePage({
       api.employeeSelfServiceOverview(token),
       api.employeeSelfServiceSalary(token),
       api.employeeSelfServiceRequests(token, requestPageNumber),
+      api.employeeSelfServiceLeaveRequests(token),
     ])
-      .then(([overviewData, salaryData, requestData]) => {
+      .then(([overviewData, salaryData, requestData, leaveData]) => {
         if (!active) return
         setOverview(overviewData)
         setSalary(salaryData)
         setRequestsPage(requestData)
+        setLeaveRequestsPage(leaveData)
       })
       .catch((requestError: unknown) => {
         if (active) {
@@ -199,6 +212,22 @@ export function EmployeeSelfServicePage({
     }
   }
 
+  const submitLeaveRequest = async (event: FormEvent) => {
+    event.preventDefault()
+    setSubmitting(true)
+    setError('')
+    try {
+      const created = await api.submitEmployeeLeaveRequest(token, leaveRequest)
+      setLeaveRequest((current) => ({ ...current, reason: '' }))
+      refresh()
+      notify(`Leave request submitted for ${formatDate(created.start_date)} – ${formatDate(created.end_date)}.`)
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not submit your leave request.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const cancelRequest = async (request: EmployeeSelfServiceRequest) => {
     if (!window.confirm(`Cancel request ${request.reference}?`)) return
     try {
@@ -213,7 +242,38 @@ export function EmployeeSelfServicePage({
   const attendanceTotals = attendancePage?.monthly_totals
   const payrolls = salary?.payrolls ?? []
   const requests = requestsPage?.results ?? []
+  const leaveRequests = leaveRequestsPage?.results ?? []
   const attendance = attendancePage?.results ?? []
+  const profileLinkRequired = !overview
+    && error.toLowerCase().includes('not linked to an active employee record')
+
+  if (profileLinkRequired) {
+    return (
+      <div className="self-service-page">
+        <PageHeading
+          eyebrow="YOUR WORKSPACE"
+          title="Employee Self-Service"
+          description="View your attendance and pay records, and send requests directly to management."
+        />
+        <section className="self-service-link-required" role="alert">
+          <AlertTriangle size={22} aria-hidden="true" />
+          <div className="self-service-link-required-copy">
+            <span className="self-service-eyebrow">PROFILE SETUP REQUIRED</span>
+            <h2>Employee profile not connected</h2>
+            <p>{error}</p>
+            <p>
+              Ask a superuser to open Staff Management, edit your employee record,
+              confirm it is active, and select this login under “Existing staff login”.
+              Your attendance and pay records will load after the account is linked.
+            </p>
+          </div>
+          <button type="button" className="button button-outline" onClick={refresh}>
+            I’ve been linked — try again
+          </button>
+        </section>
+      </div>
+    )
+  }
 
   return (
     <div className="self-service-page">
@@ -483,6 +543,84 @@ export function EmployeeSelfServicePage({
                 <h3>Repayment is agreed first</h3>
                 <p>If approved, management records the repayment amount and start payroll period. Deductions begin only after the advance is actually paid and the approved schedule is in place.</p>
               </aside>
+            </section>
+          )}
+
+          {tab === 'leave' && (
+            <section className="self-service-content self-service-form-layout" role="tabpanel">
+              <section className="self-service-panel self-service-form-panel">
+                <PanelHeading title="Request time off" detail="Your request will be sent to authorized management for review." />
+                <form className="self-service-form" onSubmit={(event) => void submitLeaveRequest(event)}>
+                  <label>
+                    <span>Leave type</span>
+                    <select
+                      value={leaveRequest.leave_type}
+                      onChange={(event) => setLeaveRequest({ ...leaveRequest, leave_type: event.target.value as StaffLeaveRequest['leave_type'] })}
+                    >
+                      <option value="annual">Annual leave</option>
+                      <option value="sick">Sick leave</option>
+                      <option value="unpaid">Unpaid leave</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </label>
+                  <div className="self-service-form-row">
+                    <label>
+                      <span>Start date</span>
+                      <input
+                        type="date"
+                        required
+                        min={todayDateInput('Africa/Kampala')}
+                        value={leaveRequest.start_date}
+                        onChange={(event) => setLeaveRequest({ ...leaveRequest, start_date: event.target.value })}
+                      />
+                    </label>
+                    <label>
+                      <span>End date</span>
+                      <input
+                        type="date"
+                        required
+                        min={leaveRequest.start_date}
+                        value={leaveRequest.end_date}
+                        onChange={(event) => setLeaveRequest({ ...leaveRequest, end_date: event.target.value })}
+                      />
+                    </label>
+                  </div>
+                  <label>
+                    <span>Reason</span>
+                    <textarea
+                      required
+                      rows={4}
+                      maxLength={4000}
+                      value={leaveRequest.reason}
+                      onChange={(event) => setLeaveRequest({ ...leaveRequest, reason: event.target.value })}
+                      placeholder="Share the details management needs to review your request."
+                    />
+                  </label>
+                  <button className="button button-primary" type="submit" disabled={submitting}>
+                    {submitting ? 'Submitting…' : 'Submit leave request'}
+                  </button>
+                </form>
+              </section>
+              <section className="self-service-panel">
+                <PanelHeading title="My leave requests" detail="Review the status and management feedback for your requests." />
+                {leaveRequests.length ? (
+                  <div className="self-service-request-list">
+                    {leaveRequests.map((row) => (
+                      <article className="self-service-request-card" key={row.id}>
+                        <div className="self-service-request-summary">
+                          <div>
+                            <small>{row.leave_type.replaceAll('_', ' ')} · {formatDate(row.submitted_at)}</small>
+                            <strong>{formatDate(row.start_date)} – {formatDate(row.end_date)}</strong>
+                            <span>{row.reason}</span>
+                            {row.manager_comments && <span className="self-service-management-comment">{row.manager_comments}</span>}
+                          </div>
+                          <StatusBadge status={row.status} />
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : <EmptyState title="No leave requests" description="Requests you submit will appear here." />}
+              </section>
             </section>
           )}
 

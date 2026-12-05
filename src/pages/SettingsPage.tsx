@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import {
   Building2,
+  Bell,
   Check,
   Clock3,
   KeyRound,
@@ -31,9 +32,10 @@ import type {
 } from '../purchasingTypes'
 import { formatDateTime } from '../utils'
 import { ErrorState, LoadingState, Modal, PageHeading } from '../components/ui'
+import { NotificationSettingsPanel } from '../components/NotificationCenter'
 import './SettingsPage.css'
 
-type SettingsTab = 'business' | 'general' | 'users' | 'accounting' | 'communications'
+type SettingsTab = 'business' | 'general' | 'users' | 'accounting' | 'communications' | 'notifications'
 
 const settingsTabs: Array<{
   id: SettingsTab
@@ -45,6 +47,7 @@ const settingsTabs: Array<{
   { id: 'users', label: 'Users & permissions', icon: UsersRound },
   { id: 'accounting', label: 'Accounting settings', icon: Shield },
   { id: 'communications', label: 'Messages', icon: MessageSquare },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
 ]
 
 const businessFields: Array<{
@@ -890,7 +893,11 @@ function SettingsPage({
           )
         )}
 
-        {capabilities.can_manage_business && activeTab !== 'users' && activeTab !== 'communications' && (
+        {activeTab === 'notifications' && (
+          <NotificationSettingsPanel token={token} />
+        )}
+
+        {capabilities.can_manage_business && activeTab !== 'users' && activeTab !== 'communications' && activeTab !== 'notifications' && (
           <AuditHistory entries={auditEntries.filter((entry) => entry.category === (activeTab === 'accounting' ? 'accounting' : activeTab))} warning={loadWarnings.audit} />
         )}
       </div>
