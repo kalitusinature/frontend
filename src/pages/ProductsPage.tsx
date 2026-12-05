@@ -677,7 +677,7 @@ export function ProductsPage({
         <Modal
           className="product-delete-modal"
           title={`Permanently delete "${deleteConfirmation.name}"?`}
-          subtitle="This is only allowed when it has no cart, order, review, or invoice references."
+          subtitle="Historical orders and invoices keep their saved item details. Deletion is blocked for active carts, active orders, and customer reviews."
           onClose={() => {
             if (deletingId !== deleteConfirmation.id) {
               setDeleteConfirmation(null)
