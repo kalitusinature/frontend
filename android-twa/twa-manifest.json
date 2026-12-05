@@ -1,0 +1,42 @@
+{
+  "packageId": "com.kalitusi.staffportal",
+  "host": "admin.kalitusi.com",
+  "name": "Kalitusi Resort Admin",
+  "launcherName": "Kalitusi Staff",
+  "display": "standalone",
+  "themeColor": "#0B2113",
+  "themeColorDark": "#0B2113",
+  "navigationColor": "#0B2113",
+  "navigationColorDark": "#0B2113",
+  "navigationDividerColor": "#0B2113",
+  "navigationDividerColorDark": "#0B2113",
+  "backgroundColor": "#F7F8F6",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://admin.kalitusi.com/icons/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://admin.kalitusi.com/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 24,
+  "orientation": "any",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "displayOverride": [],
+  "appVersion": "1.0.0"
+}

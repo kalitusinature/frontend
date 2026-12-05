@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "android:twa:update": "npx --yes @bubblewrap/cli@1.28.1 update --skipVersionUpgrade --manifest=android-twa/twa-manifest.json --directory=android-twa",
+    "android:twa:build": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-android-release.ps1"
   },
   "dependencies": {
     "html2pdf.js": "^0.14.0",

@@ -14,6 +14,14 @@ dist-ssr
 .env
 .env.*
 !.env.example
+*.jks
+*.keystore
+local.properties
+android-twa/.gradle/
+android-twa/**/build/
+android-twa/app-release-*.apk
+android-twa/*.idsig
+release/
 
 # Editor directories and files
 .vscode/*

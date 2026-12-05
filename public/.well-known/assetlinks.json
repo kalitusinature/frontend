@@ -1,0 +1,12 @@
+{
+    "target":  {
+                   "sha256_cert_fingerprints":  [
+                                                    "5B:06:86:01:55:5F:84:6F:09:25:5E:BE:7F:59:78:A8:36:BB:B1:56:D6:40:42:92:D8:66:40:2D:74:9F:55:F9"
+                                                ],
+                   "namespace":  "android_app",
+                   "package_name":  "com.kalitusi.staffportal"
+               },
+    "relation":  [
+                     "delegate_permission/common.handle_all_urls"
+                 ]
+}

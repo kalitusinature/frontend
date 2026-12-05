@@ -395,6 +395,10 @@
   position: relative;
 }
 
+.install-app-button {
+  white-space: nowrap;
+}
+
 .install-instructions {
   position: absolute;
   z-index: 15;
@@ -2612,12 +2616,26 @@
   background: #f8faf6;
 }
 
+.install-modal-card > .install-modal-apk-note {
+  margin-top: 13px;
+  padding: 11px 13px;
+  border: 1px solid #e8e1d4;
+  border-radius: 9px;
+  color: #74684f;
+  background: #fbf8f0;
+  font-size: 11px;
+}
+
 .install-modal-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 9px;
   margin-top: 23px;
+}
+
+.install-modal-actions .button {
+  min-height: 42px;
 }
 
 .sidebar-scrim {

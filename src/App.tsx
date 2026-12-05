@@ -604,7 +604,7 @@ function App() {
             <strong>{titleForPage(activePage)}</strong>
           </div>
           <div className="topbar-right">
-            <InstallAppButton />
+            <InstallAppButton autoPrompt />
             <BrowserNotificationsButton
               token={token}
               permission={notificationPermission}

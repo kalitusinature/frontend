@@ -1,13 +1,43 @@
 import { useEffect, useState } from 'react'
-import { Download, X } from 'lucide-react'
+import { Download, Smartphone, X } from 'lucide-react'
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
 }
 
-const INSTALL_PROMPT_DELAY = 30 * 60 * 1000
-const DISMISSED_KEY = 'kalitusi-admin-install-prompt-dismissed'
+interface InstallAppButtonProps {
+  autoPrompt?: boolean
+}
+
+const INSTALL_PROMPT_INTERVAL = 6 * 60 * 1000
+const installSubscribers = new Set<() => void>()
+let deferredInstallPrompt: InstallPromptEvent | null = null
+let installEventsInitialized = false
+let appInstalled = false
+
+function notifyInstallSubscribers() {
+  installSubscribers.forEach((subscriber) => subscriber())
+}
+
+function initializeInstallEvents() {
+  if (typeof window === 'undefined' || installEventsInitialized) return
+  installEventsInitialized = true
+
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault()
+    deferredInstallPrompt = event as InstallPromptEvent
+    notifyInstallSubscribers()
+  })
+
+  window.addEventListener('appinstalled', () => {
+    appInstalled = true
+    deferredInstallPrompt = null
+    notifyInstallSubscribers()
+  })
+}
+
+initializeInstallEvents()
 
 function isAppInstalled(): boolean {
   return (
@@ -16,86 +46,92 @@ function isAppInstalled(): boolean {
   )
 }
 
-export function InstallAppButton() {
-  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null)
+function getAndroidApkUrl(): string | null {
+  const configuredUrl = import.meta.env.VITE_ANDROID_APP_URL?.trim()
+  if (!configuredUrl) return null
+
+  try {
+    const url = new URL(configuredUrl, window.location.origin)
+    if (url.protocol !== 'https:' && url.origin !== window.location.origin) {
+      console.error('VITE_ANDROID_APP_URL must use HTTPS or a same-origin path.')
+      return null
+    }
+    return url.href
+  } catch (error) {
+    console.error('VITE_ANDROID_APP_URL is not a valid URL.', error)
+    return null
+  }
+}
+
+export function InstallAppButton({ autoPrompt = false }: InstallAppButtonProps) {
+  const [installPrompt, setInstallPrompt] = useState(deferredInstallPrompt)
+  const [installed, setInstalled] = useState(() => appInstalled || isAppInstalled())
   const [showInstallModal, setShowInstallModal] = useState(false)
-  const [showInstallInstructions, setShowInstallInstructions] = useState(false)
   const [installError, setInstallError] = useState('')
-  const [installed, setInstalled] = useState(isAppInstalled)
+  const [androidApkUrl] = useState(getAndroidApkUrl)
   const isIos =
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   const isAndroid = /Android/i.test(navigator.userAgent)
 
   useEffect(() => {
-    const handleInstallPrompt = (event: Event) => {
-      event.preventDefault()
-      setInstallPrompt(event as InstallPromptEvent)
-    }
-    const handleInstalled = () => {
-      setInstalled(true)
-      setInstallPrompt(null)
-      setShowInstallModal(false)
+    const syncInstallState = () => {
+      setInstallPrompt(deferredInstallPrompt)
+      setInstalled(appInstalled || isAppInstalled())
     }
 
-    window.addEventListener('beforeinstallprompt', handleInstallPrompt)
-    window.addEventListener('appinstalled', handleInstalled)
-
-    let timer = 0
-    if (!installed && !window.sessionStorage.getItem(DISMISSED_KEY)) {
-      timer = window.setTimeout(() => setShowInstallModal(true), INSTALL_PROMPT_DELAY)
-    }
-
+    installSubscribers.add(syncInstallState)
+    syncInstallState()
     return () => {
-      window.removeEventListener('beforeinstallprompt', handleInstallPrompt)
-      window.removeEventListener('appinstalled', handleInstalled)
-      window.clearTimeout(timer)
+      installSubscribers.delete(syncInstallState)
     }
-  }, [installed])
+  }, [])
 
-  const dismissModal = () => {
-    window.sessionStorage.setItem(DISMISSED_KEY, 'true')
-    setShowInstallModal(false)
-  }
+  useEffect(() => {
+    if (!autoPrompt || installed) return
+
+    setShowInstallModal(true)
+    const timer = window.setInterval(() => {
+      setShowInstallModal(true)
+    }, INSTALL_PROMPT_INTERVAL)
+
+    return () => window.clearInterval(timer)
+  }, [autoPrompt, installed])
 
   const install = async () => {
-    if (!installPrompt) {
-      setShowInstallInstructions(true)
-      return
-    }
+    if (!installPrompt) return
 
     try {
       await installPrompt.prompt()
       const choice = await installPrompt.userChoice
-      setInstallPrompt(null)
-      if (choice.outcome === 'accepted') {
-        setShowInstallModal(false)
-        window.sessionStorage.setItem(DISMISSED_KEY, 'true')
-      }
+      deferredInstallPrompt = null
+      notifyInstallSubscribers()
+      if (choice.outcome === 'accepted') setShowInstallModal(false)
     } catch (error: unknown) {
       console.error('Could not start the app installation prompt.', error)
       setInstallError('The app could not be installed. Try your browser menu instead.')
     }
   }
 
+  if (installed) return null
+
   return (
     <>
-      {!installed && (installPrompt || isIos || isAndroid) && (
-        <div className="install-app">
-          <button className="button button-outline button-small" onClick={() => void install()}>
-            <Download size={15} />
-            Install app
-          </button>
-          {(isIos || isAndroid) && showInstallInstructions && (
-            <span className="install-instructions" role="status">
-              {isIos
-                ? 'Open in Safari. Tap Share, then Add to Home Screen. Turn on Open as Web App if shown; remove any old shortcut first.'
-                : 'In Chrome, choose Install app from the menu, not Create shortcut. Remove any existing shortcut and install again.'}
-            </span>
-          )}
-        </div>
-      )}
-      {showInstallModal && !installed && (
+      <div className="install-app">
+        <button
+          type="button"
+          className="button button-outline button-small install-app-button"
+          onClick={() => {
+            setInstallError('')
+            setShowInstallModal(true)
+          }}
+          aria-haspopup="dialog"
+        >
+          <Download size={15} />
+          Get the app
+        </button>
+      </div>
+      {showInstallModal && (
         <div className="modal-backdrop install-modal-backdrop">
           <section
             className="modal-card install-modal-card"
@@ -104,54 +140,71 @@ export function InstallAppButton() {
             aria-labelledby="install-modal-title"
           >
             <button
+              type="button"
               className="icon-button install-modal-close"
               aria-label="Close install prompt"
-              onClick={dismissModal}
+              onClick={() => setShowInstallModal(false)}
             >
               <X size={18} />
             </button>
             <span className="install-modal-icon" aria-hidden="true">
-              <Download size={23} />
+              <Smartphone size={23} />
             </span>
             <span className="eyebrow">KALITUSI RESORT OPERATIONS</span>
-            <h2 id="install-modal-title">Download an App Now</h2>
+            <h2 id="install-modal-title">Take Kalitusi with you</h2>
             <p>
-              Add the admin portal to your device for quick access to incoming
-              orders and reservation requests.
+              Install the staff portal on your device for quick access to orders and
+              reservations.
             </p>
-            {isIos && (
+            {!installPrompt && (
               <p className="install-modal-instructions">
-                Open this page in <strong>Safari</strong>, tap <strong>Share</strong>, then choose{' '}
-                <strong>Add to Home Screen</strong>. If shown, turn on{' '}
-                <strong>Open as Web App</strong> before tapping Add. Remove any existing browser
-                shortcut and install it this way.
-              </p>
-            )}
-            {!isIos && !installPrompt && (
-              <p className="install-modal-instructions">
-                {isAndroid ? (
+                {isIos ? (
                   <>
-                    In Chrome, open the menu and choose <strong>Install app</strong>, not{' '}
-                    <strong>Create shortcut</strong>. If you already added a shortcut, remove it
-                    and install the app again.
+                    In <strong>Safari</strong>, tap <strong>Share</strong>, then{' '}
+                    <strong>Add to Home Screen</strong>.
+                  </>
+                ) : isAndroid ? (
+                  <>
+                    In <strong>Chrome</strong>, open the menu and choose{' '}
+                    <strong>Install app</strong> or <strong>Add to Home screen</strong>.
                   </>
                 ) : (
                   <>
-                    Open your browser menu and choose <strong>Install app</strong>, not{' '}
-                    <strong>Create shortcut</strong>.
+                    In your browser menu, choose <strong>Install app</strong> or{' '}
+                    <strong>Install this site as an app</strong>.
                   </>
                 )}
               </p>
             )}
-            {installError && <p className="form-error">{installError}</p>}
+            {!androidApkUrl && (
+              <p className="install-modal-apk-note">
+                The Android APK is not published yet. You can install the live web app now;
+                the APK download will appear here once a signed build is hosted.
+              </p>
+            )}
+            {installError && <p className="form-error" role="alert">{installError}</p>}
             <div className="install-modal-actions">
               {installPrompt && (
-                <button className="button button-primary" onClick={() => void install()}>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => void install()}
+                >
                   <Download size={16} />
                   Install app
                 </button>
               )}
-              <button className="button button-outline" onClick={dismissModal}>
+              {androidApkUrl && (
+                <a className="button button-primary" href={androidApkUrl}>
+                  <Download size={16} />
+                  Download Android APK
+                </a>
+              )}
+              <button
+                type="button"
+                className="button button-outline"
+                onClick={() => setShowInstallModal(false)}
+              >
                 Maybe later
               </button>
             </div>
