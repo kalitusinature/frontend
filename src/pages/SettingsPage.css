@@ -404,6 +404,42 @@
   cursor: pointer;
 }
 
+.settings-delete-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #b63a32;
+}
+
+.settings-button.danger {
+  border-color: #b63a32;
+  background: #b63a32;
+  color: #fff;
+}
+
+.settings-button.danger:hover:not(:disabled) {
+  border-color: #982c26;
+  background: #982c26;
+}
+
+.settings-delete-confirmation {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-delete-confirmation > p {
+  margin: 0;
+  color: #68766e;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.settings-delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 .settings-form-footer {
   display: flex;
   align-items: center;

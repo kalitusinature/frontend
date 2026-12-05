@@ -636,6 +636,38 @@ export interface StaffPageAccess {
   is_superuser: boolean
 }
 
+export interface TransactionalDataSummary {
+  orders: number
+  reservations: number
+  payments: number
+  payment_receipts: number
+  order_items: number
+  customer_reviews: number
+  stock_deduction_records: number
+  linked_sales_documents: number
+  inventory_movements_preserved: number
+  journal_entries_preserved: number
+  cash_transactions_preserved: number
+}
+
+export interface TransactionalDataPurgeResult {
+  deleted: {
+    orders: number
+    reservations: number
+    payments: number
+    payment_receipts: number
+    order_items: number
+    customer_reviews: number
+    stock_deduction_records: number
+  }
+  preserved: {
+    sales_documents: number
+    inventory_movements: number
+    journal_entries: number
+    cash_transactions: number
+  }
+}
+
 export interface SettingsAuditEntry {
   id: number
   category: string

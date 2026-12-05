@@ -9,6 +9,7 @@ import {
   Save,
   Settings2,
   Shield,
+  Trash2,
   UsersRound,
   X,
 } from 'lucide-react'
@@ -29,7 +30,7 @@ import type {
   PurchasingSettings,
 } from '../purchasingTypes'
 import { formatDateTime } from '../utils'
-import { ErrorState, LoadingState, PageHeading } from '../components/ui'
+import { ErrorState, LoadingState, Modal, PageHeading } from '../components/ui'
 import './SettingsPage.css'
 
 type SettingsTab = 'business' | 'general' | 'users' | 'accounting' | 'communications'
@@ -132,6 +133,8 @@ function SettingsPage({
     roles: [] as string[],
   })
   const [temporaryPassword, setTemporaryPassword] = useState('')
+  const [deleteConfirmation, setDeleteConfirmation] = useState<StaffUser | null>(null)
+  const [deleteError, setDeleteError] = useState('')
   const logoPreviewUrl = useMemo(
     () => logoFile ? URL.createObjectURL(logoFile) : '',
     [logoFile],
@@ -377,6 +380,28 @@ function SettingsPage({
       notify('A temporary password was generated. Copy it before closing this page.')
     } catch (cause: unknown) {
       notify(`Password could not be reset. ${getErrorMessage(cause, 'Try again.')}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const deleteStaffUser = async () => {
+    if (!deleteConfirmation) return
+    const user = deleteConfirmation
+    setBusy(true)
+    setDeleteError('')
+    try {
+      await api.deleteStaffUser(token, user.id)
+      setUsers((current) => current.filter((entry) => entry.id !== user.id))
+      setRoleDrafts((current) => {
+        const next = { ...current }
+        delete next[user.id]
+        return next
+      })
+      setDeleteConfirmation(null)
+      notify(`Staff account ${user.username} deleted.`)
+    } catch (cause: unknown) {
+      setDeleteError(getErrorMessage(cause, 'The staff account could not be deleted.'))
     } finally {
       setBusy(false)
     }
@@ -704,6 +729,19 @@ function SettingsPage({
                             <div className="settings-table-actions">
                               <button type="button" className="settings-button secondary small" disabled={busy || user.is_superuser} onClick={() => void updateUser(user, { is_active: !user.is_active })}>{user.is_active ? 'Deactivate' : 'Activate'}</button>
                               <button type="button" className="settings-text-button" disabled={busy || user.is_superuser} onClick={() => void resetPassword(user)}>Reset password</button>
+                              {!user.is_superuser && (
+                                <button
+                                  type="button"
+                                  className="settings-text-button settings-delete-user"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    setDeleteError('')
+                                    setDeleteConfirmation(user)
+                                  }}
+                                >
+                                  <Trash2 size={14} /> Delete
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -856,6 +894,44 @@ function SettingsPage({
           <AuditHistory entries={auditEntries.filter((entry) => entry.category === (activeTab === 'accounting' ? 'accounting' : activeTab))} warning={loadWarnings.audit} />
         )}
       </div>
+      {deleteConfirmation && (
+        <Modal
+          title={`Delete staff account "${deleteConfirmation.username}"?`}
+          subtitle="This permanently removes the login account. Linked employee and payroll records are retained; accounts referenced by protected history cannot be deleted."
+          onClose={() => {
+            if (!busy) {
+              setDeleteConfirmation(null)
+              setDeleteError('')
+            }
+          }}
+        >
+          <div className="settings-delete-confirmation">
+            <p>This action cannot be undone. Deactivate the account instead if you only need to revoke access temporarily.</p>
+            {deleteError && <div className="form-error" role="alert">{deleteError}</div>}
+            <div className="settings-delete-actions">
+              <button
+                type="button"
+                className="settings-button secondary"
+                disabled={busy}
+                onClick={() => {
+                  setDeleteConfirmation(null)
+                  setDeleteError('')
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="settings-button danger"
+                disabled={busy}
+                onClick={() => void deleteStaffUser()}
+              >
+                <Trash2 size={15} /> {busy ? 'Deleting…' : 'Delete staff account'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </section>
   )
 }

@@ -616,6 +616,24 @@
   white-space: nowrap;
 }
 
+.staff-delete-confirmation {
+  display: grid;
+  gap: 16px;
+}
+
+.staff-delete-confirmation > p {
+  margin: 0;
+  color: #68766e;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.staff-delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 .organization-filters {
   align-items: stretch;
 }

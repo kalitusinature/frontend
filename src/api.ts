@@ -47,6 +47,8 @@ import type {
   SettingsAuditEntry,
   SupportTicket,
   TemporaryPasswordResponse,
+  TransactionalDataPurgeResult,
+  TransactionalDataSummary,
 } from './types'
 import type {
   FinanceAccount,
@@ -334,6 +336,15 @@ export const api = {
   staffPageAccess(token: string) {
     return request<StaffPageAccess>('/staff/page-access/', token)
   },
+  transactionalDataSummary(token: string) {
+    return request<TransactionalDataSummary>('/staff/data-management/', token)
+  },
+  purgeTransactionalData(token: string, confirmation: string) {
+    return request<TransactionalDataPurgeResult>('/staff/data-management/', token, {
+      method: 'POST',
+      body: jsonBody({ confirmation }),
+    })
+  },
   createStaffUser(token: string, input: StaffCreateInput) {
     return request<TemporaryPasswordResponse>('/staff/accounts/', token, {
       method: 'POST',
@@ -354,6 +365,11 @@ export const api = {
     return request<StaffUser>(`/staff/accounts/${id}/`, token, {
       method: 'PATCH',
       body: jsonBody(updates),
+    })
+  },
+  deleteStaffUser(token: string, id: number) {
+    return request<void>(`/staff/accounts/${id}/`, token, {
+      method: 'DELETE',
     })
   },
   resetStaffUserPassword(token: string, id: number) {
@@ -1748,6 +1764,13 @@ export const api = {
       `/staff/purchasing/staff-management/employees/${employeeId}/`,
       token,
       { method: 'PATCH', body: jsonBody(input) },
+    )
+  },
+  deleteStaffEmployee(token: string, employeeId: number) {
+    return request<void>(
+      `/staff/purchasing/staff-management/employees/${employeeId}/`,
+      token,
+      { method: 'DELETE' },
     )
   },
   staffDepartments(

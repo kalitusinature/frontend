@@ -1,0 +1,259 @@
+.data-management-page {
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+}
+
+.data-management-warning,
+.data-management-preserve,
+.data-management-completion {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 16px 18px;
+  border: 1px solid #f0d7b3;
+  border-radius: 13px;
+  background: #fffaf3;
+  color: #80602d;
+}
+
+.data-management-warning-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: #fff0d9;
+  color: #b76a14;
+}
+
+.data-management-warning strong,
+.data-management-preserve strong,
+.data-management-completion strong {
+  display: block;
+  color: #624a26;
+  font-size: 13px;
+}
+
+.data-management-warning p,
+.data-management-preserve p,
+.data-management-completion p {
+  margin: 5px 0 0;
+  color: #806f56;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.data-management-panel {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #e6ece8;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.data-management-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  color: #54745b;
+}
+
+.data-management-eyebrow {
+  color: #88948d;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .08em;
+}
+
+.data-management-panel-heading h2 {
+  margin: 5px 0 0;
+  color: #293d32;
+  font-size: 16px;
+}
+
+.data-management-panel-heading p {
+  margin: 5px 0 0;
+  color: #849087;
+  font-size: 11px;
+}
+
+.data-management-table-wrap {
+  overflow-x: auto;
+}
+
+.data-management-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.data-management-table th,
+.data-management-table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid #edf1ee;
+  color: #58685f;
+  font-size: 12px;
+}
+
+.data-management-table th {
+  color: #839087;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.data-management-table td:last-child,
+.data-management-table th:last-child {
+  width: 140px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-management-preserve {
+  border-color: #d3e6d8;
+  background: #f5fbf6;
+  color: #438053;
+}
+
+.data-management-preserve > svg {
+  flex: 0 0 auto;
+}
+
+.data-management-preserve strong {
+  color: #315d3b;
+}
+
+.data-management-preserve p {
+  color: #607967;
+}
+
+.data-management-preserve-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 11px;
+}
+
+.data-management-preserve-counts span {
+  padding: 5px 8px;
+  border: 1px solid #deebe0;
+  border-radius: 20px;
+  background: #fff;
+  color: #466c4e;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.data-management-completion {
+  border-color: #d3e6d8;
+  background: #f5fbf6;
+}
+
+.data-management-completion strong {
+  color: #315d3b;
+}
+
+.data-management-completion p {
+  color: #607967;
+}
+
+.data-management-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.data-management-actions > span {
+  color: #7f8b83;
+  font-size: 11px;
+}
+
+.data-management-confirmation {
+  display: grid;
+  gap: 16px;
+}
+
+.data-management-confirmation-summary {
+  padding: 14px;
+  border: 1px solid #f0d7b3;
+  border-radius: 10px;
+  background: #fffaf3;
+  color: #735a36;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.data-management-confirmation-summary strong {
+  color: #624a26;
+}
+
+.data-management-confirmation-summary ul {
+  display: grid;
+  gap: 5px;
+  margin: 9px 0;
+  padding-left: 19px;
+}
+
+.data-management-confirmation-summary p {
+  margin: 10px 0 0;
+}
+
+.data-management-confirm-label {
+  display: grid;
+  gap: 8px;
+  color: #46564c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.data-management-confirm-label code {
+  display: inline-block;
+  width: fit-content;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #f1f4f1;
+  color: #3d5144;
+  font-size: 11px;
+}
+
+.data-management-confirm-label input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #dfe7e2;
+  border-radius: 8px;
+  color: #34463c;
+  font: inherit;
+}
+
+.data-management-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 600px) {
+  .data-management-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .data-management-actions .button {
+    width: 100%;
+  }
+
+  .data-management-confirm-actions {
+    flex-direction: column-reverse;
+  }
+
+  .data-management-confirm-actions .button {
+    width: 100%;
+  }
+}

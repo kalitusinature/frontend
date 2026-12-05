@@ -3,6 +3,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   CreditCard,
+  Database,
   FileText,
   Gauge,
   LogOut,
@@ -41,6 +42,7 @@ import { AttendancePage } from './pages/AttendancePage'
 import { EmployeeSelfServicePage } from './pages/EmployeeSelfServicePage'
 import { MyAccountPage } from './pages/MyAccountPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { DataManagementPage } from './pages/DataManagementPage'
 import { LoginPage } from './pages/LoginPage'
 import type { LoginResponse, StaffPageAccess, SystemConfiguration } from './types'
 import { configureSystemPreferences, formatTodayLabel } from './utils'
@@ -75,6 +77,7 @@ export type PageId =
   | 'employee-self-service'
   | 'finance'
   | 'settings'
+  | 'data'
   | 'account'
 
 const navigation = [
@@ -96,6 +99,7 @@ const navigation = [
   { id: 'invoices', label: 'Invoices', icon: FileText },
   { id: 'lodges', label: 'Lodges & cottages', icon: TreePalm },
   { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'data', label: 'Data', icon: Database },
 ] as const
 
 function titleForPage(page: PageId): string {
@@ -106,6 +110,7 @@ function titleForPage(page: PageId): string {
 function pageAllowed(access: StaffPageAccess | null, page: PageId): boolean {
   if (page === 'account') return true
   if (!access) return false
+  if (page === 'data') return access.is_superuser
   const pages = new Set(access.pages)
   if (page === 'finance') return pages.has('finance') || pages.has('payroll')
   if (page === 'staff') return pages.has('staff') || pages.has('staff-requests')
@@ -697,6 +702,7 @@ function App() {
               {...pageProps}
               canManageStaff={Boolean(pageAccess?.pages.includes('staff'))}
               canManageRequests={Boolean(pageAccess?.pages.includes('staff-requests'))}
+              isSuperuser={Boolean(pageAccess?.is_superuser)}
             />
           )}
           {activePage === 'attendance' && <AttendancePage {...pageProps} />}
@@ -708,6 +714,7 @@ function App() {
               onConfigurationChange={handleConfigurationChange}
             />
           )}
+          {activePage === 'data' && <DataManagementPage {...pageProps} />}
           {activePage === 'account' && (
             <MyAccountPage
               token={token}

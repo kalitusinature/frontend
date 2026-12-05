@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Eye, Pencil, Plus, Search, Users } from 'lucide-react'
+import { Eye, Pencil, Plus, Search, Trash2, Users } from 'lucide-react'
 import { api } from '../api'
 import type {
   StaffDepartment,
@@ -109,11 +109,13 @@ export function StaffManagementPage({
   notify,
   canManageStaff,
   canManageRequests,
+  isSuperuser,
 }: {
   token: string
   notify: (message: string) => void
   canManageStaff: boolean
   canManageRequests: boolean
+  isSuperuser: boolean
 }) {
   const [tab, setTab] = useState<StaffTab>(canManageStaff ? 'overview' : 'requests')
   const [overview, setOverview] = useState<StaffOverviewData | null>(null)
@@ -128,6 +130,9 @@ export function StaffManagementPage({
   const [refreshKey, setRefreshKey] = useState(0)
   const [employeeModalOpen, setEmployeeModalOpen] = useState(false)
   const [employeeToEdit, setEmployeeToEdit] = useState<StaffEmployee | null>(null)
+  const [employeeDeleteConfirmation, setEmployeeDeleteConfirmation] = useState<StaffEmployee | null>(null)
+  const [employeeDeleteError, setEmployeeDeleteError] = useState('')
+  const [deletingEmployeeId, setDeletingEmployeeId] = useState<number | null>(null)
   const [departmentModalOpen, setDepartmentModalOpen] = useState(false)
   const [departmentToEdit, setDepartmentToEdit] = useState<StaffDepartment | null>(null)
   const [positionModalOpen, setPositionModalOpen] = useState(false)
@@ -263,6 +268,26 @@ export function StaffManagementPage({
     closePositionModal()
     reload()
     notify(message)
+  }
+  const deleteEmployee = async () => {
+    if (!employeeDeleteConfirmation) return
+    const employee = employeeDeleteConfirmation
+    setDeletingEmployeeId(employee.id)
+    setEmployeeDeleteError('')
+    try {
+      await api.deleteStaffEmployee(token, employee.id)
+      setEmployeeDeleteConfirmation(null)
+      reload()
+      notify(`Employee ${employee.name} deleted.`)
+    } catch (requestError: unknown) {
+      setEmployeeDeleteError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Could not delete this employee record.',
+      )
+    } finally {
+      setDeletingEmployeeId(null)
+    }
   }
   const initializeSuggestedDepartments = async () => {
     try {
@@ -444,6 +469,18 @@ export function StaffManagementPage({
                               >
                                 {employee.is_active ? 'Deactivate' : 'Reactivate'}
                               </button>
+                              {isSuperuser && (
+                                <button
+                                  type="button"
+                                  className="button button-outline button-small button-danger"
+                                  onClick={() => {
+                                    setEmployeeDeleteError('')
+                                    setEmployeeDeleteConfirmation(employee)
+                                  }}
+                                >
+                                  <Trash2 size={13} /> Delete
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -589,6 +626,45 @@ export function StaffManagementPage({
           onClose={() => setOrganizationDetail(null)}
           onEdit={() => editOrganizationDetail(organizationDetail)}
         />
+      )}
+      {employeeDeleteConfirmation && (
+        <Modal
+          title={`Delete employee record for "${employeeDeleteConfirmation.name}"?`}
+          subtitle="The linked login account will remain active but will no longer be linked to this employee record. Attendance, payroll, request, and assignment history is never deleted."
+          onClose={() => {
+            if (deletingEmployeeId !== employeeDeleteConfirmation.id) {
+              setEmployeeDeleteConfirmation(null)
+              setEmployeeDeleteError('')
+            }
+          }}
+        >
+          <div className="staff-delete-confirmation">
+            <p>This action cannot be undone. Records with protected history must be deactivated instead.</p>
+            {employeeDeleteError && <div className="form-error" role="alert">{employeeDeleteError}</div>}
+            <div className="staff-delete-actions">
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={deletingEmployeeId === employeeDeleteConfirmation.id}
+                onClick={() => {
+                  setEmployeeDeleteConfirmation(null)
+                  setEmployeeDeleteError('')
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="button button-danger button-outline"
+                disabled={deletingEmployeeId === employeeDeleteConfirmation.id}
+                onClick={() => void deleteEmployee()}
+              >
+                <Trash2 size={15} />
+                {deletingEmployeeId === employeeDeleteConfirmation.id ? 'Deleting…' : 'Delete employee'}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   )
