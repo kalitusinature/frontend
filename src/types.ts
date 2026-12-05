@@ -492,11 +492,25 @@ export interface DashboardData {
   pending_reservations: number
   reservations_total: number
   reservations_by_status: Partial<Record<ReservationStatus, number>>
+  activity_trend?: Array<{
+    date: string
+    orders: number
+    reservations: number
+  }>
   products_total: number
   categories_total: number
   lodges_total: number
   recent_orders: Order[]
   recent_reservations: Reservation[]
+}
+
+export interface InventoryOverviewSummary {
+  metrics: {
+    inventory_value: number | string
+    low_stock: number
+    out_of_stock: number
+    expiring_items: number
+  }
 }
 
 export type LodgeInput = Omit<Lodge, 'id' | 'slug' | 'images'> & {

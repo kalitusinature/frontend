@@ -631,6 +631,10 @@ function App() {
             <DashboardPage
               {...pageProps}
               onNavigate={navigateToPage}
+              canViewOrders={pageAllowed(pageAccess, 'orders')}
+              canViewReservations={pageAllowed(pageAccess, 'reservations')}
+              canViewProducts={pageAllowed(pageAccess, 'products')}
+              canViewInventory={pageAllowed(pageAccess, 'products')}
             />
           )}
           {activePage === 'orders' && (

@@ -8,6 +8,7 @@ import type {
   ExternalInventoryLocation,
   ExternalMenuProduct,
   ExternalOrderReport,
+  InventoryOverviewSummary,
   LodgeBlockout,
   Lodge,
   LodgeInput,
@@ -786,7 +787,7 @@ export const api = {
     return request<void>(`/staff/products/${id}/`, token, { method: 'DELETE' })
   },
   inventoryOverview(token: string) {
-    return request<any>('/staff/purchasing/inventory/overview/', token)
+    return request<InventoryOverviewSummary>('/staff/purchasing/inventory/overview/', token)
   },
   inventoryStock(token: string) {
     return request<any[]>('/staff/purchasing/inventory/stock/', token)
