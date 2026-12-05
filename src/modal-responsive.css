@@ -12,6 +12,10 @@
     border-radius: 14px;
   }
 
+  .modal-card.install-modal-card {
+    padding: 52px 20px 22px;
+  }
+
   .modal-card .modal-heading {
     gap: 8px;
     margin-bottom: 12px;

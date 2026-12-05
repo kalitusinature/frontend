@@ -8,6 +8,7 @@ interface InstallPromptEvent extends Event {
 
 interface InstallAppButtonProps {
   autoPrompt?: boolean
+  variant?: 'default' | 'signin'
 }
 
 const INSTALL_PROMPT_INTERVAL = 6 * 60 * 1000
@@ -63,7 +64,10 @@ function getAndroidApkUrl(): string | null {
   }
 }
 
-export function InstallAppButton({ autoPrompt = false }: InstallAppButtonProps) {
+export function InstallAppButton({
+  autoPrompt = false,
+  variant = 'default',
+}: InstallAppButtonProps) {
   const [installPrompt, setInstallPrompt] = useState(deferredInstallPrompt)
   const [installed, setInstalled] = useState(() => appInstalled || isAppInstalled())
   const [showInstallModal, setShowInstallModal] = useState(false)
@@ -117,10 +121,20 @@ export function InstallAppButton({ autoPrompt = false }: InstallAppButtonProps) 
 
   return (
     <>
-      <div className="install-app">
+      <div
+        className={`install-app${variant === 'signin' ? ' install-app-signin' : ''}`}
+      >
+        {variant === 'signin' && (
+          <div className="install-app-signin-copy">
+            <strong>Kalitusi Staff app</strong>
+            <span>Quick, easy access from your home screen.</span>
+          </div>
+        )}
         <button
           type="button"
-          className="button button-outline button-small install-app-button"
+          className={`button button-outline button-small install-app-button${
+            variant === 'signin' ? ' install-app-signin-button' : ''
+          }`}
           onClick={() => {
             setInstallError('')
             setShowInstallModal(true)
@@ -128,7 +142,7 @@ export function InstallAppButton({ autoPrompt = false }: InstallAppButtonProps) 
           aria-haspopup="dialog"
         >
           <Download size={15} />
-          Get the app
+          {variant === 'signin' ? 'Install App Now' : 'Get the app'}
         </button>
       </div>
       {showInstallModal && (
@@ -151,10 +165,10 @@ export function InstallAppButton({ autoPrompt = false }: InstallAppButtonProps) 
               <Smartphone size={23} />
             </span>
             <span className="eyebrow">KALITUSI RESORT OPERATIONS</span>
-            <h2 id="install-modal-title">Take Kalitusi with you</h2>
+            <h2 id="install-modal-title">Install the Kalitusi Staff app</h2>
             <p>
-              Install the staff portal on your device for quick access to orders and
-              reservations.
+              Get the staff portal on your device for quicker access to orders,
+              reservations, and daily operations.
             </p>
             {!installPrompt && (
               <p className="install-modal-instructions">
@@ -178,8 +192,14 @@ export function InstallAppButton({ autoPrompt = false }: InstallAppButtonProps) 
             )}
             {!androidApkUrl && (
               <p className="install-modal-apk-note">
-                The Android APK is not published yet. You can install the live web app now;
-                the APK download will appear here once a signed build is hosted.
+                The Android app download is not configured right now. You can still add
+                the live staff portal to your home screen using the instructions above.
+              </p>
+            )}
+            {androidApkUrl && isAndroid && (
+              <p className="install-modal-apk-note">
+                After the download completes, open the APK and follow Android’s install
+                prompts.
               </p>
             )}
             {installError && <p className="form-error" role="alert">{installError}</p>}
@@ -197,7 +217,7 @@ export function InstallAppButton({ autoPrompt = false }: InstallAppButtonProps) 
               {androidApkUrl && (
                 <a className="button button-primary" href={androidApkUrl}>
                   <Download size={16} />
-                  Download Android APK
+                  Download Android app
                 </a>
               )}
               <button

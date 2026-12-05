@@ -11,10 +11,10 @@
   align-items: flex-start;
   gap: 13px;
   padding: 16px 18px;
-  border: 1px solid #f0d7b3;
+  border: 1px solid #f0c4aa;
   border-radius: 13px;
-  background: #fffaf3;
-  color: #80602d;
+  background: #fff8f3;
+  color: #b94b0a;
 }
 
 .data-management-warning-icon {
@@ -24,15 +24,15 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: 10px;
-  background: #fff0d9;
-  color: #b76a14;
+  background: #fff0e6;
+  color: #b94b0a;
 }
 
 .data-management-warning strong,
 .data-management-preserve strong,
 .data-management-completion strong {
   display: block;
-  color: #624a26;
+  color: #b94b0a;
   font-size: 13px;
 }
 
@@ -40,7 +40,7 @@
 .data-management-preserve p,
 .data-management-completion p {
   margin: 5px 0 0;
-  color: #806f56;
+  color: #b94b0a;
   font-size: 12px;
   line-height: 1.55;
 }
@@ -182,16 +182,16 @@
 
 .data-management-confirmation-summary {
   padding: 14px;
-  border: 1px solid #f0d7b3;
+  border: 1px solid #f0c4aa;
   border-radius: 10px;
-  background: #fffaf3;
-  color: #735a36;
+  background: #fff8f3;
+  color: #b94b0a;
   font-size: 12px;
   line-height: 1.55;
 }
 
 .data-management-confirmation-summary strong {
-  color: #624a26;
+  color: #b94b0a;
 }
 
 .data-management-confirmation-summary ul {

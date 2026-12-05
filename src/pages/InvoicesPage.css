@@ -228,14 +228,14 @@
 
 .invoice-product-add .invoice-add-custom-item {
   margin-left: auto;
-  border-color: #efc99f;
-  background: #fff3e5;
+  border-color: #f0c4aa;
+  background: #fff0e6;
   color: #874719;
 }
 
 .invoice-product-add .invoice-add-custom-item:hover:not(:disabled) {
-  border-color: #e3b27e;
-  background: #ffead2;
+  border-color: #f0c4aa;
+  background: #fff0e6;
 }
 
 .invoice-line-list {
@@ -315,7 +315,7 @@
 
 .invoice-inline-notice {
   margin: 0;
-  color: #71592d;
+  color: #b94b0a;
   font-size: 11px;
   line-height: 1.5;
 }

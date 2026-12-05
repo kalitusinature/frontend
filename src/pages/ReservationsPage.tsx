@@ -115,15 +115,17 @@ export function ReservationsPage({
   token,
   notify,
   embedded = false,
+  initialSearch = '',
 }: {
   token: string
   notify: (message: string) => void
   embedded?: boolean
+  initialSearch?: string
 }) {
   const [status, setStatus] = useState<ReservationStatus | 'all'>('all')
   const [source, setSource] = useState<ReservationSource | 'all'>('all')
   const [lodgeFilter, setLodgeFilter] = useState<number | 'all'>('all')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialSearch)
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [ordering, setOrdering] = useState<'-created_at' | 'check_in'>('-created_at')

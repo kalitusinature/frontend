@@ -69,9 +69,9 @@ The current signed APK is hosted at
 `https://downloads.admin.kalitusi.com/app/kalitusi-staff-1.0.0.apk`. To publish
 the replacement build, upload `kalitusi-staff-1.0.1.apk` to
 `https://downloads.admin.kalitusi.com/app/kalitusi-staff-1.0.1.apk` and update
-`VITE_ANDROID_APP_URL` in `.env.production` to that URL. The **Get the app**
-dialog uses this public build-time setting to display the Android APK download
-link.
+`VITE_ANDROID_APP_URL` in `.env.production` to that URL. The sign-in page's
+**Install App Now** callout opens the available browser-install options and uses
+this public build-time setting to display the Android app download link.
 
 Rebuild and deploy the portal after changing this setting. It is a public URL,
 not a secret. Do not commit the APK or signing credentials to Git.

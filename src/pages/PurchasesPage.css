@@ -322,8 +322,8 @@
 .purchases-status-partially-paid,
 .purchases-status-unpaid,
 .purchases-status-overdue {
-  color: #9a6a18;
-  background: #fff5dd;
+  color: #b94b0a;
+  background: #fff0e6;
 }
 
 .purchases-status-rejected,

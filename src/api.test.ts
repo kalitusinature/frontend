@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from './api'
 
@@ -53,5 +54,49 @@ describe('file download requests', () => {
     await api.downloadPurchasingReport('token', 'overview', {}, 'pdf')
 
     expect(new Headers(requestInit?.headers).get('Accept')).toBe('*/*')
+  })
+})
+
+describe('reservation notification endpoints', () => {
+  it('loads the unread count and marks reservations as read', async () => {
+    const requests: Array<{ url: string; method: string | undefined }> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push({ url: String(input), method: init?.method })
+        return new Response(
+          JSON.stringify(init?.method === 'POST' ? { marked_read: 2 } : { count: 2 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }),
+    )
+
+    await expect(api.unreadReservations('token')).resolves.toEqual({ count: 2 })
+    await expect(api.markReservationsRead('token')).resolves.toEqual({ marked_read: 2 })
+
+    expect(requests[0].url).toContain('/staff/reservations/unread/')
+    expect(requests[0].method).toBeUndefined()
+    expect(requests[1].url).toContain('/staff/reservations/mark-read/')
+    expect(requests[1].method).toBe('POST')
+  })
+})
+
+describe('offline API responses', () => {
+  it('returns the last successful authenticated GET when the network is unavailable', async () => {
+    vi.stubGlobal('crypto', globalThis.crypto)
+    const token = 'offline-api-test-token'
+    const cachedData = { orders: 3, reservations: 2 }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(cachedData), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })),
+    )
+
+    await expect(api.dashboard(token)).resolves.toEqual(cachedData)
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Network unavailable')))
+    await expect(api.dashboard(token)).resolves.toEqual(cachedData)
   })
 })

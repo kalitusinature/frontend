@@ -97,8 +97,8 @@
 
 .finance-tabs button[aria-selected="true"] {
   color: #332300;
-  background: #ffa500;
-  box-shadow: 0 2px 8px rgba(179, 105, 0, 0.2);
+  background: #f36b21;
+  box-shadow: 0 2px 8px rgba(188, 74, 9, 0.2);
   font-weight: 720;
 }
 
@@ -435,7 +435,7 @@
 }
 
 .finance-balance-summary-card.is-payable {
-  --finance-summary-accent: #c68a38;
+  --finance-summary-accent: #f36b21;
 }
 
 .finance-balance-summary-card.is-profit {
@@ -686,8 +686,8 @@
 }
 
 .finance-overview-card--expense {
-  --finance-metric-color: #c88936;
-  --finance-metric-glow: rgba(200, 137, 54, 0.1);
+  --finance-metric-color: #f36b21;
+  --finance-metric-glow: rgba(243, 107, 33, 0.1);
 }
 
 .finance-overview-card--profit,
@@ -851,7 +851,7 @@
 }
 
 .finance-chart-legend-item.is-expense {
-  color: #c68a38;
+  color: #f36b21;
 }
 
 .finance-chart-legend-item.is-profit {
@@ -955,7 +955,7 @@
 .finance-chart-bar.is-expense {
   grid-column: 2;
   justify-self: start;
-  background: #d6a253;
+  background: #f36b21;
 }
 
 .finance-chart-bar.is-profit {

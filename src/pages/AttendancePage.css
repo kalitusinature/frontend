@@ -126,8 +126,8 @@
 }
 
 .attendance-summary-card.is-hours .attendance-summary-icon {
-  color: #87672d;
-  background: #faf5e9;
+  color: #b94b0a;
+  background: #fff8f3;
 }
 
 .attendance-summary-card.is-leave .attendance-summary-icon {
@@ -440,8 +440,8 @@
 }
 
 .attendance-correction-reason {
-  border-color: #e8dfc7;
-  background: #fffdf8;
+  border-color: #f0c4aa;
+  background: #fff8f3;
 }
 
 .attendance-register-footer {

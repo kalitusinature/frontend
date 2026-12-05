@@ -17,7 +17,7 @@
   --line: #e4e9e1;
   --surface: #ffffff;
   --page: #f6f8f3;
-  --orange: #eab308;
+  --orange: #f36b21;
   --green: #16803c;
   --red: #b94a45;
   --shadow: 0 14px 36px rgba(20, 44, 24, 0.08);
@@ -63,7 +63,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid rgba(234, 179, 8, 0.45);
+  outline: 3px solid rgba(243, 107, 33, 0.45);
   outline-offset: 2px;
 }
 

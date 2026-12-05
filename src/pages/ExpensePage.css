@@ -91,8 +91,8 @@
 }
 
 .expenses-summary-card.is-pending {
-  --expense-summary-color: #b17a2e;
-  --expense-summary-bg: #fbf3e5;
+  --expense-summary-color: #b94b0a;
+  --expense-summary-bg: #fff0e6;
 }
 
 .expenses-summary-card.is-approved {
@@ -218,7 +218,7 @@
 }
 
 .expense-request-card.is-pending {
-  --expense-status-color: #d3a048;
+  --expense-status-color: #f36b21;
 }
 
 .expense-request-card.is-approved {
@@ -268,8 +268,8 @@
 }
 
 .expense-status-badge.is-pending {
-  --expense-status-text: #9b6b22;
-  --expense-status-bg: #fbf3e3;
+  --expense-status-text: #b94b0a;
+  --expense-status-bg: #fff0e6;
 }
 
 .expense-status-badge.is-approved {
@@ -427,8 +427,8 @@
   align-self: center;
   border-radius: 8px;
   padding: 9px 11px;
-  color: #8c7047;
-  background: #fbf7ef;
+  color: #b94b0a;
+  background: #fff8f3;
   font-size: 9px;
   line-height: 1.45;
 }
@@ -459,11 +459,11 @@
 }
 
 .expense-category-notice {
-  border: 1px solid #ead9b9;
+  border: 1px solid #f0c4aa;
   border-radius: 9px;
   padding: 10px 12px;
-  color: #765e39;
-  background: #fffaf0;
+  color: #b94b0a;
+  background: #fff8f3;
   font-size: 10px;
   line-height: 1.5;
 }

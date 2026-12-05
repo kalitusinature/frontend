@@ -464,7 +464,7 @@
   padding: 12px 14px;
   border: 1px solid #f3dfce;
   border-radius: 10px;
-  background: #fff9f3;
+  background: #fff8f3;
   color: #80502e;
   font-size: 12px;
   line-height: 1.5;
@@ -476,9 +476,9 @@
 }
 
 .settings-inline-warning {
-  border-color: #f0d7b6;
-  background: #fffaf1;
-  color: #815316;
+  border-color: #f0c4aa;
+  background: #fff8f3;
+  color: #b94b0a;
 }
 
 .settings-threshold {

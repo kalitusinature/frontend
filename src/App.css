@@ -220,7 +220,7 @@
   height: 31px;
   place-items: center;
   border-radius: 50%;
-  color: #fff6ed;
+  color: #fff8f3;
   background: #9c7156;
   font-size: 12px;
   font-weight: 700;
@@ -291,6 +291,78 @@
 .today-label {
   color: #77877f;
   font-size: 12px;
+}
+
+.offline-status {
+  display: flex;
+  min-width: 0;
+  max-width: 360px;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid #dcece1;
+  border-radius: 999px;
+  color: #226442;
+  background: #f0f8f2;
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.offline-status-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: #38a169;
+}
+
+.offline-status-label,
+.offline-status-last-sync,
+.offline-status-warning {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.offline-status-label {
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.offline-status-last-sync {
+  color: #65756c;
+  white-space: nowrap;
+}
+
+.offline-status-offline {
+  border-color: #f0c4aa;
+  color: #b94b0a;
+  background: #fff8f3;
+}
+
+.offline-status-offline .offline-status-dot {
+  background: #f36b21;
+}
+
+.offline-status-syncing {
+  border-color: #d8e6f4;
+  color: #345b7e;
+  background: #f0f6fc;
+}
+
+.offline-status-syncing .offline-status-dot {
+  background: #4a86b5;
+  animation: offline-status-pulse 1.2s ease-in-out infinite;
+}
+
+.offline-status-warning {
+  color: #b94b0a;
+  white-space: nowrap;
+}
+
+@keyframes offline-status-pulse {
+  50% {
+    opacity: 0.35;
+  }
 }
 
 .user-chip {
@@ -397,6 +469,62 @@
 
 .install-app-button {
   white-space: nowrap;
+}
+
+.install-app-signin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 13px;
+  border: 1px solid #f0c4aa;
+  border-radius: 12px;
+  background: linear-gradient(115deg, #fff8f3, #fff);
+}
+
+.install-app-signin-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.install-app-signin-copy strong {
+  color: #284330;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.install-app-signin-copy span {
+  color: #738175;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.install-app-signin .install-app-signin-button {
+  min-height: 41px;
+  flex: 0 0 auto;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid #f36b21;
+  border-radius: 9px;
+  color: #fff;
+  background: #f36b21;
+  box-shadow: 0 3px 8px rgba(188, 74, 9, 0.18);
+  font-size: 10px;
+  font-weight: 800;
+  transition: background 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.install-app-signin .install-app-signin-button:hover {
+  border-color: #dc5710;
+  background: #dc5710;
+  box-shadow: 0 5px 12px rgba(188, 74, 9, 0.24);
+  transform: translateY(-1px);
+}
+
+.install-app-signin .install-app-signin-button:focus-visible {
+  outline: 3px solid rgba(243, 107, 33, 0.3);
+  outline-offset: 2px;
 }
 
 .install-instructions {
@@ -508,8 +636,8 @@
 }
 
 .metric-amber {
-  color: #ae7641;
-  background: #fff2df;
+  color: #b94b0a;
+  background: #fff0e6;
 }
 
 .metric-blue {
@@ -584,7 +712,7 @@
 }
 
 .inventory-stat-amber strong {
-  color: #ae7641;
+  color: #b94b0a;
 }
 
 .inventory-stat-red strong {
@@ -946,8 +1074,8 @@
 
 .status-new,
 .status-pending {
-  color: #9c6c39;
-  background: #fff2de;
+  color: #b94b0a;
+  background: #fff0e6;
 }
 
 .status-accepted,
@@ -1207,7 +1335,7 @@
 .payment-link {
   padding: 0;
   border: 0;
-  color: #9b764c;
+  color: #b94b0a;
   background: transparent;
   font-size: 9px;
   text-align: left;
@@ -1274,7 +1402,7 @@
 }
 
 .order-note {
-  color: #a17b55;
+  color: #b94b0a;
   font-size: 10px;
 }
 
@@ -1681,7 +1809,7 @@
 }
 
 .featured-label {
-  color: #a57d4e;
+  color: #b94b0a;
   font-size: 9px;
 }
 
@@ -1819,7 +1947,7 @@
   place-items: center;
   overflow: hidden;
   color: #71917d;
-  background: linear-gradient(135deg, #e6efe8, #f3f4ea);
+  background: linear-gradient(135deg, #e6efe8, #fff8f3);
 }
 
 .lodge-image > img {
@@ -2010,10 +2138,10 @@
 .info-banner {
   margin: -5px 0 15px;
   padding: 11px 14px;
-  border: 1px solid #e8dfc7;
+  border: 1px solid #f0c4aa;
   border-radius: 8px;
-  color: #86704e;
-  background: #fffaf0;
+  color: #b94b0a;
+  background: #fff8f3;
   font-size: 11px;
 }
 
@@ -2158,7 +2286,7 @@
 
 .order-detail-note {
   margin: 13px 0 0;
-  color: #8c7657;
+  color: #b94b0a;
   font-size: 11px;
   line-height: 1.5;
 }
@@ -2167,10 +2295,10 @@
 .reservation-cancellation-reason {
   margin: 12px 0 0;
   padding: 10px 12px;
-  border: 1px solid #f0dfc8;
+  border: 1px solid #f0c4aa;
   border-radius: 8px;
-  color: #765d3c;
-  background: #fffaf2;
+  color: #b94b0a;
+  background: #fff8f3;
   font-size: 11px;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -2182,7 +2310,7 @@
 
 .order-cancellation-reason strong,
 .reservation-cancellation-reason strong {
-  color: #624729;
+  color: #b94b0a;
 }
 
 .order-detail-actions {
@@ -2217,16 +2345,16 @@
   align-items: flex-start;
   gap: 10px;
   padding: 12px;
-  border: 1px solid #f0dfc8;
+  border: 1px solid #f0c4aa;
   border-radius: 9px;
-  color: #795b32;
-  background: #fffaf2;
+  color: #b94b0a;
+  background: #fff8f3;
 }
 
 .cancellation-notice svg {
   flex: 0 0 auto;
   margin-top: 1px;
-  color: #b38339;
+  color: #b94b0a;
 }
 
 .cancellation-notice p {
@@ -2565,7 +2693,7 @@
 .install-modal-card {
   position: relative;
   width: min(100%, 440px);
-  padding: 34px 30px 28px;
+  padding: 52px 30px 28px;
   text-align: center;
 }
 
@@ -2588,20 +2716,29 @@
 }
 
 .install-modal-card > .eyebrow {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
   color: #a17959;
   font-size: 9px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .install-modal-card h2 {
-  margin: 10px 0 0;
+  max-width: 19ch;
+  margin: 12px auto 0;
   color: #2e4539;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 25px;
   font-weight: 500;
+  line-height: 1.22;
+  text-wrap: balance;
 }
 
 .install-modal-card > p {
-  margin: 10px 0 0;
+  max-width: 42ch;
+  margin: 12px auto 0;
   color: #78867e;
   font-size: 12px;
   line-height: 1.65;
@@ -2619,10 +2756,10 @@
 .install-modal-card > .install-modal-apk-note {
   margin-top: 13px;
   padding: 11px 13px;
-  border: 1px solid #e8e1d4;
+  border: 1px solid #f0c4aa;
   border-radius: 9px;
-  color: #74684f;
-  background: #fbf8f0;
+  color: #b94b0a;
+  background: #fff8f3;
   font-size: 11px;
 }
 
@@ -2647,8 +2784,25 @@
     display: none;
   }
 
+  .install-app-signin {
+    gap: 9px;
+    padding: 11px;
+  }
+
   .install-modal-card {
-    padding: 31px 20px 22px;
+    padding: 52px 20px 22px;
+  }
+}
+
+@media (max-width: 380px) {
+  .install-app-signin {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .install-app-signin .install-app-signin-button {
+    justify-content: center;
+    width: 100%;
   }
 }
 
@@ -3403,8 +3557,8 @@
 }
 
 .metric-amber {
-  color: #a76a34;
-  background: #fff3e5;
+  color: #b94b0a;
+  background: #fff0e6;
 }
 
 .metric-blue {
@@ -4033,9 +4187,9 @@
 }
 
 .calendar-reservation.is-pending {
-  border-color: #d3a444;
-  color: #755c21;
-  background: #fbf3de;
+  border-color: #f36b21;
+  color: #b94b0a;
+  background: #fff0e6;
 }
 
 .calendar-reservation.is-checked_in {
@@ -4107,7 +4261,7 @@
 }
 
 .calendar-day-booking.is-pending {
-  border-left-color: #d3a444;
+  border-left-color: #f36b21;
 }
 
 .calendar-day-booking.is-checked_in {
@@ -4224,7 +4378,7 @@
 }
 
 .calendar-legend-dot.is-pending {
-  background: #d3a444;
+  background: #f36b21;
 }
 
 .calendar-legend-dot.is-checked_in {
@@ -4508,7 +4662,7 @@
   }
 
   .calendar-grid.calendar-month .calendar-reservation.is-pending::before {
-    background: #d3a444;
+    background: #f36b21;
   }
 
   .calendar-grid.calendar-month .calendar-reservation.is-declined::before,
@@ -5089,19 +5243,19 @@
 }
 
 .brand-mark {
-  border-color: rgba(250, 204, 21, 0.25);
-  color: #fde68a;
-  background: rgba(234, 179, 8, 0.11);
+  border-color: rgba(243, 107, 33, 0.25);
+  color: #ffb184;
+  background: rgba(243, 107, 33, 0.11);
 }
 
 .nav-item-active,
 .nav-item-active:hover {
-  border-color: rgba(250, 204, 21, 0.2);
+  border-color: rgba(243, 107, 33, 0.2);
   background: rgba(42, 112, 55, 0.68);
 }
 
 .nav-item-active > svg {
-  color: #facc15;
+  color: #f36b21;
 }
 
 .page-heading .eyebrow {
@@ -5128,8 +5282,8 @@
 }
 
 .metric-amber {
-  color: #805d00;
-  background: #fef3c7;
+  color: #b94b0a;
+  background: #fff0e6;
 }
 
 .metric-blue,
@@ -5139,8 +5293,8 @@
 }
 
 .metric-violet {
-  color: #695000;
-  background: #fff7cc;
+  color: #b94b0a;
+  background: #fff0e6;
 }
 
 .metric-card::after {
@@ -5168,8 +5322,8 @@
 
 .status-new,
 .status-pending {
-  color: #795800;
-  background: #fff3bf;
+  color: #b94b0a;
+  background: #fff0e6;
 }
 
 .status-accepted,
@@ -5182,8 +5336,8 @@
 }
 
 .status-preparing {
-  color: #624900;
-  background: #fff4c2;
+  color: #b94b0a;
+  background: #fff0e6;
 }
 
 .status-declined,
@@ -5193,20 +5347,20 @@
 }
 
 .status-tab[aria-pressed="true"] {
-  border-color: #f3d75b;
+  border-color: #f36b21;
   color: #244b20;
-  background: #fff6c9;
+  background: #fff0e6;
 }
 
 .status-tab:hover {
   color: #315d31;
-  background: #f4f6df;
+  background: #fff8f3;
 }
 
 .search-form:focus-within,
 .filter-control:focus-within {
-  border-color: #d7b51e;
-  box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.13);
+  border-color: #f36b21;
+  box-shadow: 0 0 0 3px rgba(243, 107, 33, 0.13);
 }
 
 .data-table th {
@@ -5237,16 +5391,16 @@
 }
 
 .availability.unavailable {
-  color: #6b5b1d;
+  color: #b94b0a;
 }
 
 .availability.unavailable > span {
-  background: #eab308;
+  background: #f36b21;
 }
 
 .lodge-state {
   color: #214e25;
-  background: rgba(255, 247, 204, 0.96);
+  background: rgba(255, 240, 230, 0.96);
 }
 
 .lodge-state-off {
@@ -5264,8 +5418,13 @@
 .form-field select:focus,
 .form-field textarea:focus,
 .login-form .form-field input:focus {
-  border-color: #d7b51e;
-  box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.14);
+  border-color: #f36b21;
+  box-shadow: 0 0 0 3px rgba(243, 107, 33, 0.14);
+}
+
+.login-form .form-field input:focus {
+  border-color: #f36b21;
+  box-shadow: 0 0 0 3px rgba(243, 107, 33, 0.16);
 }
 
 .toggle-row > input {
@@ -5282,35 +5441,35 @@
 
 .login-showcase::before,
 .login-showcase::after {
-  border-color: rgba(250, 204, 21, 0.16);
+  border-color: rgba(243, 107, 33, 0.2);
 }
 
 .login-brand-mark {
-  border-color: rgba(250, 204, 21, 0.32);
-  color: #fde68a;
-  background: rgba(234, 179, 8, 0.12);
+  border-color: rgba(243, 107, 33, 0.4);
+  color: #ffb184;
+  background: rgba(243, 107, 33, 0.12);
 }
 
 .login-kicker {
-  color: #d5dda9;
+  color: #ffc2a3;
 }
 
 .login-kicker > span {
-  background: #facc15;
-  box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.13);
+  background: #f36b21;
+  box-shadow: 0 0 0 5px rgba(243, 107, 33, 0.18);
 }
 
 .login-showcase-copy h2 em {
-  color: #f6d84a;
+  color: #f36b21;
 }
 
 .login-icon {
-  color: #166534;
-  background: #fdf4c8;
+  color: #b94b0a;
+  background: #fff0e6;
 }
 
 .login-card .eyebrow {
-  color: #718338;
+  color: #b94b0a;
 }
 
 .login-card h1 {
@@ -5318,7 +5477,7 @@
 }
 
 .payment-link {
-  color: #805d00;
+  color: #b94b0a;
 }
 
 .brand-lockup > div:nth-child(2) {
@@ -5338,7 +5497,7 @@
 }
 
 .payment-partial {
-  color: #a56d18;
+  color: #b94b0a;
 }
 
 .payment-receipts-filters {
@@ -5807,7 +5966,7 @@
 
 .status-tab[aria-pressed="true"] {
   border-color: #111811;
-  color: #facc15;
+  color: #f36b21;
   background: #111811;
 }
 
@@ -6097,7 +6256,7 @@
 
   .orders-mobile-note {
     margin: 7px 0 0;
-    color: #8e7656;
+    color: #b94b0a;
     font-size: 9px;
     line-height: 1.4;
   }
@@ -6253,7 +6412,7 @@
 }
 
 .menu-featured-badge {
-  color: #795b1a;
+  color: #b94b0a;
 }
 
 .menu-availability > span {
@@ -6453,7 +6612,7 @@
   padding: 0 6px;
   border-radius: 999px;
   color: #173c28;
-  background: #f5d85c;
+  background: #f36b21;
   box-shadow: 0 2px 8px rgba(8, 24, 14, 0.16);
   font-size: 10px;
   font-weight: 750;
@@ -6462,7 +6621,7 @@
 
 .nav-item-active .nav-count-badge {
   color: #1b3d2c;
-  background: #ffdf63;
+  background: #f36b21;
 }
 
 @media (max-width: 780px) {
@@ -6594,10 +6753,10 @@
 .account-required-notice {
   margin-bottom: 16px;
   padding: 13px 15px;
-  border: 1px solid #e8c66a;
+  border: 1px solid #f0c4aa;
   border-radius: 9px;
-  color: #654b14;
-  background: #fff8df;
+  color: #b94b0a;
+  background: #fff0e6;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -6679,24 +6838,24 @@
   gap: 18px;
   margin-top: 14px;
   padding: 14px;
-  border: 1px solid #e8c66a;
+  border: 1px solid #f0c4aa;
   border-radius: 9px;
-  color: #604813;
-  background: #fff9e6;
+  color: #b94b0a;
+  background: #fff8f3;
 }
 
 .account-temporary-password p {
   margin: 5px 0 8px;
-  color: #806b39;
+  color: #b94b0a;
   font-size: 11px;
 }
 
 .account-temporary-password code {
   display: inline-block;
   padding: 6px 8px;
-  border: 1px solid rgba(111, 85, 24, 0.18);
+  border: 1px solid rgba(243, 107, 33, 0.18);
   border-radius: 5px;
-  background: #fffdf6;
+  background: #fff8f3;
   font-size: 13px;
   user-select: all;
 }
@@ -6830,7 +6989,7 @@
   margin-top: 27px;
   border: 3px solid #e4eee5;
   border-top-color: #347b4a;
-  border-right-color: #c89b56;
+  border-right-color: #f36b21;
   border-radius: 50%;
   animation: page-loading-spin 850ms linear infinite;
 }
@@ -6864,7 +7023,7 @@
   width: 38%;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #347b4a, #c89b56);
+  background: linear-gradient(90deg, #347b4a, #f36b21);
   animation: page-loading-progress 1.5s ease-in-out infinite;
 }
 
@@ -7319,7 +7478,7 @@
     height: auto;
     min-height: 78px;
     grid-template-columns: minmax(0, 1fr) 40px 44px;
-    grid-template-rows: auto auto;
+    grid-template-rows: auto auto auto;
     align-content: center;
     gap: 10px 12px;
     padding: 12px 16px 13px;
@@ -7382,6 +7541,19 @@
     grid-column: 1 / -1;
     grid-row: 2;
     justify-self: end;
+  }
+
+  .topbar-right .offline-status {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    width: 100%;
+    max-width: none;
+    justify-content: center;
+    border-radius: 12px;
+  }
+
+  .offline-status-last-sync {
+    display: none;
   }
 
   .topbar-right .install-app .button,

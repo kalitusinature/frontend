@@ -51,6 +51,10 @@ self.addEventListener('push', (event) => {
     payload.page === 'orders' || payload.page === 'reservations'
       ? payload.page
       : 'dashboard'
+  const reservationReference =
+    typeof payload.reservation_reference === 'string'
+      ? payload.reservation_reference
+      : ''
 
   event.waitUntil(
     self.registration.showNotification(title, {
@@ -58,23 +62,33 @@ self.addEventListener('push', (event) => {
       icon: scopedUrl('icons/icon-192.png'),
       badge: scopedUrl('icons/icon-192.png'),
       tag: typeof payload.tag === 'string' ? payload.tag : undefined,
-      data: { page },
+      data: { page, reservationReference },
     }),
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   const page = event.notification.data?.page
+  const reservationReference = event.notification.data?.reservationReference
   event.notification.close()
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
         if (new URL(client.url).origin !== self.location.origin) continue
         void client.focus()
-        client.postMessage({ type: 'push-notification-click', page })
+        client.postMessage({
+          type: 'push-notification-click',
+          page,
+          reservationReference,
+        })
         return
       }
-      return self.clients.openWindow(APP_SHELL)
+      const target = new URL(APP_SHELL)
+      if (page) target.searchParams.set('page', page)
+      if (reservationReference) {
+        target.searchParams.set('reservation', reservationReference)
+      }
+      return self.clients.openWindow(target.href)
     }),
   )
 })

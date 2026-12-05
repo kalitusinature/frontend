@@ -37,8 +37,8 @@
 
 .self-service-tabs button[aria-selected="true"] {
   color: #332300;
-  background: #ffa500;
-  box-shadow: 0 2px 8px rgba(179, 105, 0, 0.18);
+  background: #f36b21;
+  box-shadow: 0 2px 8px rgba(188, 74, 9, 0.18);
   font-weight: 720;
 }
 
@@ -161,13 +161,13 @@
 }
 
 .self-service-metric.warning > span {
-  color: #94643d;
-  background: #fbf3e9;
+  color: #b94b0a;
+  background: #fff0e6;
 }
 
 .self-service-metric.highlight > span {
-  color: #936600;
-  background: #fff5dc;
+  color: #b94b0a;
+  background: #fff0e6;
 }
 
 .self-service-metric > div {
@@ -259,7 +259,7 @@
 
 .self-service-chart-bar.status-late,
 .self-service-chart-bar.status-half_day {
-  background: #e5bd63;
+  background: #f36b21;
 }
 
 .self-service-attendance-chart small {
@@ -343,9 +343,9 @@
 .self-service-status.status-partially_paid,
 .self-service-status.status-late,
 .self-service-status.status-half_day {
-  border-color: #f0e2bc;
-  color: #896820;
-  background: #fff9e9;
+  border-color: #f0c4aa;
+  color: #b94b0a;
+  background: #fff8f3;
 }
 
 .self-service-status.status-rejected,
@@ -609,9 +609,9 @@
 }
 
 .self-service-request-details .self-service-management-comment {
-  border-left: 3px solid #e4a126;
+  border-left: 3px solid #f36b21;
   padding: 9px 11px;
-  background: #fff9eb;
+  background: #fff8f3;
 }
 
 .self-service-payment-events,

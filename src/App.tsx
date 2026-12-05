@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react'
 import { ApiError, api } from './api'
+import { clearOfflineCache } from './offlineCache'
 import { DashboardPage } from './pages/DashboardPage'
 import { LodgesPage } from './pages/LodgesPage'
 import { OrdersPage } from './pages/OrdersPage'
@@ -48,6 +49,7 @@ import type { LoginResponse, StaffPageAccess, SystemConfiguration } from './type
 import { configureSystemPreferences, formatTodayLabel } from './utils'
 import { InstallAppButton } from './components/InstallAppButton'
 import { BrowserNotificationsButton } from './components/BrowserNotificationsButton'
+import { OfflineStatusIndicator } from './components/OfflineStatusIndicator'
 import { useStaffCommunicationRealtime } from './staffCommunicationRealtime'
 import { PageLoadingScreen } from './components/ui'
 import './App.css'
@@ -82,22 +84,22 @@ export type PageId =
 
 const navigation = [
   { id: 'dashboard', label: 'Dashboard', icon: Gauge },
+  { id: 'reservations', label: 'Reservations', icon: CalendarDays },
   { id: 'orders', label: 'Orders', icon: ReceiptText },
   { id: 'pos', label: 'Point of Sale', icon: ScanLine },
-  { id: 'chats', label: 'Customer chat', icon: MessageCircle },
-  { id: 'support-tickets', label: 'Support tickets', icon: Mail },
-  { id: 'messages-calls', label: 'Messages', icon: MessageSquare },
+  { id: 'lodges', label: 'Lodges & cottages', icon: TreePalm },
   { id: 'products', label: 'Products & Inventory', icon: PackageSearch },
   { id: 'purchases', label: 'Purchases & Suppliers', icon: ShoppingCart },
   { id: 'expenses', label: 'Expenses', icon: Receipt },
+  { id: 'payment-receipts', label: 'Payment receipts', icon: CreditCard },
+  { id: 'invoices', label: 'Invoices', icon: FileText },
+  { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
+  { id: 'chats', label: 'Customer chat', icon: MessageCircle },
+  { id: 'support-tickets', label: 'Support tickets', icon: Mail },
+  { id: 'messages-calls', label: 'Messages', icon: MessageSquare },
   { id: 'staff', label: 'Staff Management', icon: UsersRound },
   { id: 'attendance', label: 'Attendance', icon: ClipboardCheck },
   { id: 'employee-self-service', label: 'Employee Self-Service', icon: UserRound },
-  { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
-  { id: 'reservations', label: 'Reservations', icon: CalendarDays },
-  { id: 'payment-receipts', label: 'Payment receipts', icon: CreditCard },
-  { id: 'invoices', label: 'Invoices', icon: FileText },
-  { id: 'lodges', label: 'Lodges & cottages', icon: TreePalm },
   { id: 'settings', label: 'Settings', icon: Settings },
   { id: 'data', label: 'Data', icon: Database },
 ] as const
@@ -142,10 +144,16 @@ function App() {
     () => window.sessionStorage.getItem('kalitusi-admin-user') ?? '',
   )
   const [activePage, setActivePage] = useState<PageId>(() => {
+    const requestedPage = new URLSearchParams(window.location.search).get('page')
+    if (requestedPage === 'account') return 'account'
+    const notificationPage = navigation.find(({ id }) => id === requestedPage)?.id
+    if (notificationPage) return notificationPage
     const savedPage = window.sessionStorage.getItem('kalitusi-admin-page')
     if (savedPage === 'account') return 'account'
     return navigation.find(({ id }) => id === savedPage)?.id ?? 'dashboard'
   })
+  const [reservationNavigationReference, setReservationNavigationReference] =
+    useState(() => new URLSearchParams(window.location.search).get('reservation') ?? '')
   const [transactionNavigationTarget, setTransactionNavigationTarget] = useState<{
     page: 'orders' | 'purchases'
     reference: string
@@ -172,11 +180,26 @@ function App() {
     Boolean(pageAccess?.pages.includes('messages-calls')),
   )
   const activePageRef = useRef<PageId>(activePage)
+  const reservationReadToken = useRef('')
   const preferencesToken = useRef('')
+  const canViewReservations = pageAllowed(pageAccess, 'reservations')
   const todayLabel = useMemo(
     () => formatTodayLabel(systemConfiguration ?? undefined),
     [systemConfiguration],
   )
+  const markReservationsRead = useCallback(async (authToken: string) => {
+    try {
+      await api.markReservationsRead(authToken)
+      return true
+    } catch (error: unknown) {
+      setNotice(
+        error instanceof Error
+          ? `Reservation notifications could not be marked as read. ${error.message}`
+          : 'Reservation notifications could not be marked as read.',
+      )
+      return false
+    }
+  }, [])
 
   useEffect(() => {
     if (!passwordResetRequested) return
@@ -194,9 +217,14 @@ function App() {
         ? { page, ...transactionTarget }
         : null,
     )
+    const alreadyOnPage = activePageRef.current === page
     activePageRef.current = page
+    if (page !== 'reservations') setReservationNavigationReference('')
     if (page === 'orders') setUnreadOrders(0)
-    if (page === 'reservations') setUnreadReservations(0)
+    if (page === 'reservations') {
+      setUnreadReservations(0)
+      if (alreadyOnPage && token) void markReservationsRead(token)
+    }
     if (page === 'chats') setUnreadChats(0)
     if (page === 'messages-calls') window.dispatchEvent(new Event('staff-communication-refresh-unread'))
     setActivePage(page)
@@ -205,6 +233,25 @@ function App() {
   useEffect(() => {
     window.sessionStorage.setItem('kalitusi-admin-page', activePage)
   }, [activePage])
+
+  useEffect(() => {
+    if (activePage !== 'reservations') {
+      reservationReadToken.current = ''
+      return
+    }
+    if (!token || !canViewReservations) return
+    if (reservationReadToken.current === token) return
+
+    let active = true
+    reservationReadToken.current = token
+    void markReservationsRead(token).then((markedRead) => {
+      if (!active) return
+      if (!markedRead) reservationReadToken.current = ''
+    })
+    return () => {
+      active = false
+    }
+  }, [activePage, canViewReservations, markReservationsRead, token])
 
   useEffect(() => {
     if (!token || checkingToken || activePage === 'account') return
@@ -248,15 +295,29 @@ function App() {
     if (!token || !('serviceWorker' in navigator)) return
 
     const handleNotificationClick = (event: MessageEvent<unknown>) => {
-      const message = event.data as { type?: string; page?: string } | null
+      const message = event.data as {
+        type?: string
+        page?: string
+        reservationReference?: string
+      } | null
       if (message?.type !== 'push-notification-click') return
       if (!message.page || !pageAllowed(pageAccess, message.page as PageId)) return
       if (!navigation.some(({ id }) => id === message.page)) return
       const page = message.page as PageId
+      const alreadyOnPage = activePageRef.current === page
       activePageRef.current = page
       setActivePage(page)
+      if (page !== 'reservations') setReservationNavigationReference('')
       if (message.page === 'orders') setUnreadOrders(0)
-      if (message.page === 'reservations') setUnreadReservations(0)
+      if (message.page === 'reservations') {
+        setUnreadReservations(0)
+        setReservationNavigationReference(
+          typeof message.reservationReference === 'string'
+            ? message.reservationReference
+            : '',
+        )
+        if (alreadyOnPage) void markReservationsRead(token)
+      }
       if (message.page === 'chats') setUnreadChats(0)
     }
 
@@ -264,7 +325,7 @@ function App() {
     return () => {
       navigator.serviceWorker.removeEventListener('message', handleNotificationClick)
     }
-  }, [pageAccess, token])
+  }, [markReservationsRead, pageAccess, token])
 
   useEffect(() => {
     previousIncomingCounts.current = null
@@ -302,10 +363,13 @@ function App() {
         setPageAccess(access)
         setPageAccessError('')
         const accessPages = new Set(access.pages)
-        const [data, chats] = await Promise.all([
+        const [data, reservations, chats] = await Promise.all([
           accessPages.has('dashboard')
             ? api.dashboard(token)
             : Promise.resolve({ new_orders: 0, pending_reservations: 0 }),
+          accessPages.has('reservations')
+            ? api.unreadReservations(token)
+            : Promise.resolve({ count: 0 }),
           accessPages.has('chats')
             ? api.unreadChats(token)
             : Promise.resolve({ count: 0 }),
@@ -313,7 +377,7 @@ function App() {
         if (!active) return
         const counts = {
           orders: data.new_orders,
-          reservations: data.pending_reservations,
+          reservations: reservations.count,
           chats: chats.count,
         }
         const previous = previousIncomingCounts.current
@@ -427,6 +491,11 @@ function App() {
           : 'Signed out locally; the server could not be notified.',
       )
     } finally {
+      try {
+        await clearOfflineCache(token)
+      } catch (error) {
+        console.error('Could not clear offline data during sign-out.', error)
+      }
       window.sessionStorage.removeItem('kalitusi-admin-token')
       window.sessionStorage.removeItem('kalitusi-admin-user')
       setToken('')
@@ -604,6 +673,7 @@ function App() {
             <strong>{titleForPage(activePage)}</strong>
           </div>
           <div className="topbar-right">
+            <OfflineStatusIndicator token={token} />
             <InstallAppButton autoPrompt />
             <BrowserNotificationsButton
               token={token}
@@ -669,7 +739,13 @@ function App() {
               }
             />
           )}
-          {activePage === 'reservations' && <ReservationsPage {...pageProps} />}
+          {activePage === 'reservations' && (
+            <ReservationsPage
+              key={reservationNavigationReference}
+              {...pageProps}
+              initialSearch={reservationNavigationReference}
+            />
+          )}
           {activePage === 'payment-receipts' && (
             <PaymentReceiptsPage {...pageProps} />
           )}

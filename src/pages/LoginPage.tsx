@@ -295,7 +295,7 @@ export function LoginPage({
             </button>
           </form>
         )}
-        <InstallAppButton />
+        {mode === 'login' && <InstallAppButton variant="signin" />}
         <div className="login-footnote">
           <LockKeyhole size={14} />
           <span>Secure staff access · your session stays in this browser tab</span>

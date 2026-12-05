@@ -23,7 +23,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #d29a37;
+  background: #f36b21;
 }
 
 .communication-connection.connected .communication-connection-dot {
@@ -40,10 +40,10 @@
   align-items: center;
   gap: 9px;
   padding: 12px 14px;
-  border: 1px solid #f0dfc5;
+  border: 1px solid #f0c4aa;
   border-radius: 11px;
-  background: #fffaf1;
-  color: #815c28;
+  background: #fff8f3;
+  color: #b94b0a;
   font-size: 12px;
 }
 

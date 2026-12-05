@@ -97,6 +97,13 @@ import type {
   SupplierPayment,
   SupplierStatement,
 } from './purchasingTypes'
+import {
+  beginOfflineSync,
+  endOfflineSync,
+  readOfflineResponse,
+  setNetworkAvailable,
+  storeOfflineResponse,
+} from './offlineCache'
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ??
@@ -176,32 +183,61 @@ async function request<T>(
   }
   if (token) headers.set('Authorization', `Token ${token}`)
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers,
-  })
-
-  if (response.status === 204) return undefined as T
-
-  const text = await response.text()
-  let data: unknown = text
-  if (text) {
+  const cacheable = (init.method ?? 'GET').toUpperCase() === 'GET' && Boolean(token)
+  if (cacheable) beginOfflineSync()
+  try {
+    let response: Response
     try {
-      data = JSON.parse(text) as unknown
-    } catch {
-      data = text
+      response = await fetch(`${API_BASE_URL}${path}`, {
+        ...init,
+        headers,
+      })
+      setNetworkAvailable(true)
+    } catch (requestError) {
+      if (requestError instanceof TypeError) setNetworkAvailable(false)
+      if (cacheable && requestError instanceof TypeError) {
+        try {
+          const cached = await readOfflineResponse<T>(token!, path)
+          if (cached) return cached.value
+        } catch (cacheError) {
+          console.error('Could not read the encrypted offline response cache.', cacheError)
+        }
+      }
+      throw requestError
     }
-  }
 
-  if (isHtmlResponse(data, response)) {
-    throw new ApiError(formatError(data, response, path), response.status)
-  }
+    if (response.status === 204) return undefined as T
 
-  if (!response.ok) {
-    throw new ApiError(formatError(data, response, path), response.status)
-  }
+    const text = await response.text()
+    let data: unknown = text
+    if (text) {
+      try {
+        data = JSON.parse(text) as unknown
+      } catch {
+        data = text
+      }
+    }
 
-  return data as T
+    if (isHtmlResponse(data, response)) {
+      throw new ApiError(formatError(data, response, path), response.status)
+    }
+
+    if (!response.ok) {
+      throw new ApiError(formatError(data, response, path), response.status)
+    }
+
+    if (cacheable && typeof data !== 'string') {
+      try {
+        await storeOfflineResponse(token!, path, data)
+      } catch (cacheError) {
+        console.error('Could not update the encrypted offline response cache.', cacheError)
+      }
+    }
+
+    return data as T
+  } finally {
+    if (cacheable) endOfflineSync()
+  }
 }
 
 async function requestAllPages<T>(
@@ -410,6 +446,15 @@ export const api = {
   },
   unreadChats(token: string) {
     return request<{ count: number }>('/staff/chats/unread/', token)
+  },
+  unreadReservations(token: string) {
+    return request<{ count: number }>('/staff/reservations/unread/', token)
+  },
+  markReservationsRead(token: string) {
+    return request<{ marked_read: number }>('/staff/reservations/mark-read/', token, {
+      method: 'POST',
+      body: jsonBody({}),
+    })
   },
   staffCommunicationSettings(token: string) {
     return request<StaffCommunicationSettings>('/staff/communications/settings/', token)
