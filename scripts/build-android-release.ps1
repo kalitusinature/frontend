@@ -182,7 +182,7 @@ try {
 
     $releaseDirectory = Join-Path $portalRoot 'release'
     New-Item -ItemType Directory -Path $releaseDirectory -Force | Out-Null
-    $apkOutputPath = Join-Path $releaseDirectory 'kalitusi-staff-1.0.0.apk'
+    $apkOutputPath = Join-Path $releaseDirectory 'kalitusi-staff-1.0.1.apk'
     Copy-Item -Path $apk.FullName -Destination $apkOutputPath -Force
 
     $assetLinksDirectory = Join-Path $portalRoot 'public\.well-known'
