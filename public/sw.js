@@ -48,13 +48,14 @@ self.addEventListener('push', (event) => {
   const body =
     typeof payload.body === 'string' ? payload.body : 'There is a new resort update.'
   const page =
-    payload.page === 'orders' || payload.page === 'reservations'
+    payload.page === 'orders' || payload.page === 'reservations' || payload.page === 'tasks'
       ? payload.page
       : 'dashboard'
   const reservationReference =
     typeof payload.reservation_reference === 'string'
       ? payload.reservation_reference
       : ''
+  const taskId = Number.isInteger(payload.task_id) ? payload.task_id : null
 
   event.waitUntil(
     self.registration.showNotification(title, {
@@ -62,7 +63,7 @@ self.addEventListener('push', (event) => {
       icon: scopedUrl('icons/icon-192.png'),
       badge: scopedUrl('icons/icon-192.png'),
       tag: typeof payload.tag === 'string' ? payload.tag : undefined,
-      data: { page, reservationReference },
+      data: { page, reservationReference, taskId },
     }),
   )
 })
@@ -70,6 +71,7 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   const page = event.notification.data?.page
   const reservationReference = event.notification.data?.reservationReference
+  const taskId = event.notification.data?.taskId
   event.notification.close()
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
@@ -80,6 +82,7 @@ self.addEventListener('notificationclick', (event) => {
           type: 'push-notification-click',
           page,
           reservationReference,
+          taskId,
         })
         return
       }
@@ -88,6 +91,7 @@ self.addEventListener('notificationclick', (event) => {
       if (reservationReference) {
         target.searchParams.set('reservation', reservationReference)
       }
+      if (taskId) target.searchParams.set('task', String(taskId))
       return self.clients.openWindow(target.href)
     }),
   )

@@ -76,6 +76,8 @@ import type {
   StaffDepartment,
   StaffDepartmentDetails,
   StaffEmployee,
+  StaffTask,
+  StaffTasksWorkspace,
   StaffOverviewData,
   StaffPosition,
   StaffPositionDetails,
@@ -1658,6 +1660,37 @@ export const api = {
   },
   staffOverview(token: string) {
     return request<StaffOverviewData>('/staff/purchasing/staff-management/overview/', token)
+  },
+  staffTasks(token: string) {
+    return request<StaffTasksWorkspace>('/staff/purchasing/staff-tasks/', token)
+  },
+  createStaffTask(
+    token: string,
+    input: {
+      title: string
+      description: string
+      employee_id: number
+      due_date: string
+      allotted_hours: string
+      visible_to_employees: boolean
+    },
+  ) {
+    return request<StaffTask>('/staff/purchasing/staff-tasks/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  staffTaskAction(
+    token: string,
+    taskId: number,
+    action: 'complete' | 'confirm' | 'reject' | 'approve-deduction',
+    comment = '',
+  ) {
+    return request<StaffTask>(
+      `/staff/purchasing/staff-tasks/${taskId}/${action}/`,
+      token,
+      { method: 'POST', body: jsonBody({ comment }) },
+    )
   },
   employeeSelfServiceOverview(token: string) {
     return request<EmployeeSelfServiceOverviewData>(

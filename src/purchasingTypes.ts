@@ -743,6 +743,14 @@ export interface FinancePayrollCalculation {
   overtime_ugx: string
   missed_day_deduction_ugx: string
   short_hours_deduction_ugx: string
+  task_deduction_ugx?: string
+  task_deductions?: Array<{
+    task_id: number
+    title: string
+    hours: string
+    amount_ugx: string
+    approved_by_id: number
+  }>
   deductions_ugx: string
   advance_repayment_ugx: string
   paye_ugx: string
@@ -935,6 +943,45 @@ export interface EmployeeSelfServicePage<T> {
     code: string
     name: string
   }>
+}
+
+export type StaffTaskStatus = 'assigned' | 'submitted' | 'rejected' | 'confirmed'
+
+export interface StaffTask {
+  id: number
+  title: string
+  description: string
+  employee_id: number
+  employee_name: string
+  due_date: string
+  allotted_hours: string
+  visible_to_employees: boolean
+  status: StaffTaskStatus
+  completion_comment: string
+  review_comment: string
+  created_by: string
+  created_at: string
+  submitted_at: string | null
+  reviewed_at: string | null
+  payroll_review_candidate: boolean
+  deduction_approved: boolean
+  deduction_amount_ugx: string | null
+  payroll_applied: boolean
+  can_complete: boolean
+  can_review: boolean
+  can_approve_deduction: boolean
+}
+
+export interface StaffTasksWorkspace {
+  tasks: StaffTask[]
+  employees: Array<{ id: number; name: string }>
+  can_manage: boolean
+  is_superuser: boolean
+  summary: {
+    open: number
+    awaiting_review: number
+    payroll_review: number
+  }
 }
 
 export interface EmployeeAttendanceRecord {

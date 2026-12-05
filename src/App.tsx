@@ -8,6 +8,7 @@ import {
   Gauge,
   LogOut,
   Landmark,
+  ListTodo,
   Mail,
   Menu,
   MessageCircle,
@@ -41,6 +42,7 @@ import { ExpensePage } from './pages/ExpensePage'
 import { StaffManagementPage } from './pages/StaffManagementPage'
 import { AttendancePage } from './pages/AttendancePage'
 import { EmployeeSelfServicePage } from './pages/EmployeeSelfServicePage'
+import { StaffTasksPage } from './pages/StaffTasksPage'
 import { MyAccountPage } from './pages/MyAccountPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { DataManagementPage } from './pages/DataManagementPage'
@@ -77,6 +79,7 @@ export type PageId =
   | 'staff'
   | 'attendance'
   | 'employee-self-service'
+  | 'tasks'
   | 'finance'
   | 'settings'
   | 'data'
@@ -100,6 +103,7 @@ const navigation = [
   { id: 'staff', label: 'Staff Management', icon: UsersRound },
   { id: 'attendance', label: 'Attendance', icon: ClipboardCheck },
   { id: 'employee-self-service', label: 'Employee Self-Service', icon: UserRound },
+  { id: 'tasks', label: 'Staff Tasks', icon: ListTodo },
   { id: 'settings', label: 'Settings', icon: Settings },
   { id: 'data', label: 'Data', icon: Database },
 ] as const
@@ -154,6 +158,11 @@ function App() {
   })
   const [reservationNavigationReference, setReservationNavigationReference] =
     useState(() => new URLSearchParams(window.location.search).get('reservation') ?? '')
+  const [taskNavigationId, setTaskNavigationId] = useState<number | null>(() => {
+    const rawTaskId = new URLSearchParams(window.location.search).get('task')
+    const taskId = Number(rawTaskId)
+    return Number.isInteger(taskId) && taskId > 0 ? taskId : null
+  })
   const [transactionNavigationTarget, setTransactionNavigationTarget] = useState<{
     page: 'orders' | 'purchases'
     reference: string
@@ -299,6 +308,7 @@ function App() {
         type?: string
         page?: string
         reservationReference?: string
+        taskId?: number | null
       } | null
       if (message?.type !== 'push-notification-click') return
       if (!message.page || !pageAllowed(pageAccess, message.page as PageId)) return
@@ -319,6 +329,13 @@ function App() {
         if (alreadyOnPage) void markReservationsRead(token)
       }
       if (message.page === 'chats') setUnreadChats(0)
+      if (message.page === 'tasks') {
+        setTaskNavigationId(
+          Number.isInteger(message.taskId) && Number(message.taskId) > 0
+            ? Number(message.taskId)
+            : null,
+        )
+      }
     }
 
     navigator.serviceWorker.addEventListener('message', handleNotificationClick)
@@ -787,6 +804,13 @@ function App() {
           )}
           {activePage === 'attendance' && <AttendancePage {...pageProps} />}
           {activePage === 'employee-self-service' && <EmployeeSelfServicePage {...pageProps} />}
+          {activePage === 'tasks' && (
+            <StaffTasksPage
+              token={token}
+              notify={setNotice}
+              initialTaskId={taskNavigationId}
+            />
+          )}
           {activePage === 'settings' && (
             <SettingsPage
               token={token}

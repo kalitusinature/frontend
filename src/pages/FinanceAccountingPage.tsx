@@ -1192,7 +1192,7 @@ function CreatePayrollModal({
             <p>Overtime is paid at 1× the normal hourly rate. The standard day is 8 hours. PAYE and NSSF are not automatically calculated.</p>
             <div className="table-wrap">
               <table className="data-table">
-                <thead><tr><th>Employee</th><th>Days worked / scheduled</th><th>Missed</th><th>Short hours</th><th>Overtime</th><th>Base pay</th><th>Overtime pay</th><th>Deductions</th><th>Net pay</th></tr></thead>
+                <thead><tr><th>Employee</th><th>Days worked / scheduled</th><th>Missed</th><th>Short hours</th><th>Overtime</th><th>Base pay</th><th>Overtime pay</th><th>Task deductions</th><th>Total deductions</th><th>Net pay</th></tr></thead>
                 <tbody>{preview.lines.map((line: FinancePayrollCalculation) => (
                   <tr key={line.employee_id}>
                     <td><strong>{line.employee_name}</strong><small>{line.employee_number} · {line.pay_basis}</small></td>
@@ -1202,6 +1202,12 @@ function CreatePayrollModal({
                     <td>{line.overtime_hours} h</td>
                     <td>{formatUGX(Number(line.basic_salary_ugx))}</td>
                     <td>{formatUGX(Number(line.overtime_ugx))}</td>
+                    <td>
+                      {formatUGX(Number(line.task_deduction_ugx ?? 0))}
+                      {line.task_deductions?.length ? (
+                        <small>{line.task_deductions.map((task) => task.title).join(', ')}</small>
+                      ) : null}
+                    </td>
                     <td>{formatUGX(Number(line.deductions_ugx))}</td>
                     <td><strong>{formatUGX(Number(line.net_salary_ugx))}</strong></td>
                   </tr>
