@@ -4,8 +4,11 @@ import {
   ArrowRight,
   BedDouble,
   Clock3,
+  Moon,
   Package,
   RefreshCw,
+  Sun,
+  Sunrise,
   TrendingUp,
   UtensilsCrossed,
 } from 'lucide-react'
@@ -39,9 +42,26 @@ const orderFlowStatuses: { status: OrderStatus; label: string }[] = [
   { status: 'cancelled', label: 'Cancelled' },
 ]
 
+function getTimeGreeting() {
+  const hour = new Date().getHours()
+  if (hour >= 5 && hour < 12) return 'Good morning'
+  if (hour >= 12 && hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
+function formatGreetingName(name: string) {
+  const firstName = name.trim().split('@')[0].replace(/[._-]+/g, ' ')
+  return firstName
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
+    .join(' ') || 'there'
+}
+
 export function DashboardPage({
   token,
   onNavigate,
+  greetingName,
   canViewOrders,
   canViewReservations,
   canViewProducts,
@@ -49,11 +69,13 @@ export function DashboardPage({
 }: {
   token: string
   onNavigate: (page: PageId) => void
+  greetingName: string
   canViewOrders: boolean
   canViewReservations: boolean
   canViewProducts: boolean
   canViewInventory: boolean
 }) {
+  const [greeting] = useState(getTimeGreeting)
   const [refreshKey, setRefreshKey] = useState(0)
   const [result, setResult] = useState<{
     key: string
@@ -77,6 +99,11 @@ export function DashboardPage({
     canViewInventory && inventoryResult?.key !== requestKey
   const hasOperationsAccess =
     canViewOrders || canViewReservations || canViewProducts || canViewInventory
+  const hasAllMetricAccess =
+    canViewOrders && canViewReservations && canViewProducts && canViewInventory
+  const greetingNameLabel = formatGreetingName(greetingName)
+  const GreetingIcon =
+    greeting === 'Good morning' ? Sunrise : greeting === 'Good afternoon' ? Sun : Moon
   const orderFlow = data
     ? orderFlowStatuses.flatMap(({ status, label }) => {
         const count = data.orders_by_status[status] ?? 0
@@ -172,7 +199,18 @@ export function DashboardPage({
             />
           )}
           {hasOperationsAccess && (
-            <div className="metric-grid">
+            <>
+              <section className="dashboard-greeting-card" aria-label="Daily greeting">
+                <div className="dashboard-greeting-copy">
+                  <span className="dashboard-greeting-eyebrow">WELCOME BACK</span>
+                  <h2>{greeting}, {greetingNameLabel}</h2>
+                  <p>Hope your day is going well. Here&apos;s the latest across Kalitusi.</p>
+                </div>
+                <span className="dashboard-greeting-icon" aria-hidden="true">
+                  <GreetingIcon size={28} strokeWidth={1.8} />
+                </span>
+              </section>
+              <div className={`metric-grid${hasAllMetricAccess ? ' metric-grid-four' : ''}`}>
               {canViewOrders && (
                 <MetricCard
                   label="New orders"
@@ -220,7 +258,8 @@ export function DashboardPage({
                   onClick={() => onNavigate('products')}
                 />
               )}
-            </div>
+              </div>
+            </>
           )}
 
           {(canViewOrders || canViewReservations) && (

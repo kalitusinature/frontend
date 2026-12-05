@@ -813,6 +813,7 @@ function App() {
             <DashboardPage
               {...pageProps}
               onNavigate={navigateToPage}
+              greetingName={username}
               canViewOrders={pageAllowed(pageAccess, 'orders')}
               canViewReservations={pageAllowed(pageAccess, 'reservations')}
               canViewProducts={pageAllowed(pageAccess, 'products')}

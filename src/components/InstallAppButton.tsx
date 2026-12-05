@@ -205,25 +205,38 @@ export function InstallAppButton({
             )}
             {installError && <p className="form-error" role="alert">{installError}</p>}
             <div className="install-modal-actions">
-              {installPrompt && (
-                <button
-                  type="button"
-                  className="button button-primary"
-                  onClick={() => void install()}
+              {(installPrompt || androidApkUrl) && (
+                <div
+                  className={`install-modal-app-options${
+                    installPrompt && androidApkUrl ? ' has-two-options' : ''
+                  }`}
                 >
-                  <Download size={16} />
-                  Install app
-                </button>
-              )}
-              {androidApkUrl && (
-                <a className="button button-primary" href={androidApkUrl}>
-                  <Download size={16} />
-                  Download Android app
-                </a>
+                  {installPrompt && (
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      onClick={() => void install()}
+                    >
+                      <Download size={16} />
+                      Install Web App
+                    </button>
+                  )}
+                  {androidApkUrl && (
+                    <a
+                      className="button button-primary"
+                      href={androidApkUrl}
+                      aria-label="Download Android App"
+                      title="Download Android App"
+                    >
+                      <Download size={16} />
+                      Android App
+                    </a>
+                  )}
+                </div>
               )}
               <button
                 type="button"
-                className="button button-outline"
+                className="button button-outline install-modal-later"
                 onClick={() => setShowInstallModal(false)}
               >
                 Maybe later
