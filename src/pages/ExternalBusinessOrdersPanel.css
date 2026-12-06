@@ -1,6 +1,13 @@
 .external-orders {
   display: grid;
+  min-width: 0;
   gap: 18px;
+}
+
+.external-report {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
 }
 
 .external-orders-heading,
@@ -23,9 +30,15 @@
   font-size: 1.35rem;
 }
 
+.external-orders-heading > div {
+  min-width: 0;
+}
+
 .external-orders-heading p {
   margin: 0;
+  max-width: 680px;
   color: #68756e;
+  line-height: 1.5;
 }
 
 .external-workspace-tabs,
@@ -144,6 +157,21 @@
   color: #264537;
   font-size: 0.96rem;
   text-transform: capitalize;
+}
+
+.external-breakdown {
+  min-width: 0;
+}
+
+.external-breakdown .empty-inline,
+.external-report > .table-wrap > .empty-inline {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #e5ebe7;
+  border-radius: 10px;
+  color: #718078;
+  background: #fff;
+  line-height: 1.5;
 }
 
 .external-export-actions {
@@ -279,6 +307,25 @@
   padding-right: 4px;
 }
 
+.external-order-create-modal {
+  display: flex;
+  width: min(920px, 100%);
+  max-height: min(92dvh, 900px);
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.external-order-create-modal .modal-heading {
+  flex: 0 0 auto;
+}
+
+.external-order-create-modal .external-order-form {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+  overscroll-behavior: contain;
+}
+
 .external-order-form h3,
 .external-draft-heading h3 {
   margin: 8px 0 0;
@@ -326,13 +373,37 @@
     flex-direction: column;
   }
 
+  .external-orders-heading > .button {
+    width: 100%;
+    justify-content: center;
+  }
+
   .external-order-toolbar {
     align-items: stretch;
   }
 
+  .external-order-toolbar .search-form {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
   .external-order-toolbar > label,
   .external-order-toolbar > select {
-    flex: 1 1 135px;
+    min-width: 0;
+    flex: 1 1 calc(50% - 6px);
+  }
+
+  .external-order-toolbar > label input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .external-order-toolbar > select {
+    min-height: 42px;
+  }
+
+  .external-report .external-order-toolbar > label {
+    flex: 1 1 calc(50% - 6px);
   }
 
   .external-order-toolbar > .toolbar-count {
@@ -356,13 +427,107 @@
   }
 
   .external-export-actions {
+    width: 100%;
     flex-wrap: wrap;
     margin-left: 0;
+  }
+
+  .external-export-actions .button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .external-report .table-wrap {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .external-report-table,
+  .external-breakdown-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .external-report-table thead,
+  .external-breakdown-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .external-report-table tbody,
+  .external-breakdown-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .external-report-table tbody tr,
+  .external-breakdown-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid #e5ebe7;
+    border-radius: 11px;
+    background: #e5ebe7;
+  }
+
+  .external-report-table tbody td,
+  .external-breakdown-table tbody td {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: 5px;
+    padding: 10px;
+    border: 0;
+    background: #fff;
+    overflow-wrap: anywhere;
+  }
+
+  .external-report-table tbody td::before,
+  .external-breakdown-table tbody td::before {
+    color: #718078;
+    content: attr(data-label);
+    font-size: 0.7rem;
+    font-weight: 650;
+    text-transform: capitalize;
   }
 
   .external-confirm-delivery,
   .external-cancel {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .external-order-create-modal {
+    max-height: min(94dvh, 900px);
+  }
+}
+
+@media (max-width: 420px) {
+  .external-order-toolbar > label,
+  .external-order-toolbar > select {
+    flex-basis: 100%;
+  }
+
+  .external-order-create-modal {
+    padding: 16px;
+  }
+
+  .external-report-table tbody tr,
+  .external-breakdown-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .external-modal-actions .button {
+    min-height: 42px;
+    flex: 1 1 0;
+    justify-content: center;
   }
 }

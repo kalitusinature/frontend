@@ -484,15 +484,20 @@ export function ExternalBusinessOrdersPanel({
                 <SummaryCard label="Outstanding" value={formatUGX(report.summary.outstanding_ugx)} />
               </div>
               <div className="table-wrap">
-                <table className="data-table external-orders-table">
+                <table className="data-table external-orders-table external-report-table">
                   <thead><tr><th>Order</th><th>Date</th><th>Business</th><th>Food items</th><th>Sales</th><th>Food cost</th><th>Gross profit</th><th>Paid / due</th></tr></thead>
                   <tbody>{report.rows.map((row) => (
                     <tr key={String(row.order)}>
-                      <td>{row.order}</td><td>{row.date}</td><td>{row.customer}</td><td>{row.items}</td>
-                      <td>{formatUGX(Number(row.sales_ugx))}</td>
-                      <td>{formatUGX(Number(row.ingredient_and_preparation_cost_ugx))}</td>
-                      <td>{formatUGX(Number(row.gross_profit_ugx))}</td>
-                      <td>{formatUGX(Number(row.paid_ugx))} / {formatUGX(Number(row.outstanding_ugx))}</td>
+                      <td data-label="Order">{row.order}</td>
+                      <td data-label="Date">{row.date}</td>
+                      <td data-label="Business">{row.customer}</td>
+                      <td data-label="Food items">{row.items}</td>
+                      <td data-label="Sales">{formatUGX(Number(row.sales_ugx))}</td>
+                      <td data-label="Food cost">{formatUGX(Number(row.ingredient_and_preparation_cost_ugx))}</td>
+                      <td data-label="Gross profit">{formatUGX(Number(row.gross_profit_ugx))}</td>
+                      <td data-label="Paid / due">
+                        {formatUGX(Number(row.paid_ugx))} / {formatUGX(Number(row.outstanding_ugx))}
+                      </td>
                     </tr>
                   ))}</tbody>
                 </table>
@@ -509,7 +514,7 @@ export function ExternalBusinessOrdersPanel({
       )}
 
       {createOpen && (
-        <Modal title="Create external business order" subtitle="The customer is recorded as a Kalitusi customer; no external business account is created." onClose={() => !saving && setCreateOpen(false)}>
+        <Modal className="external-order-create-modal" title="Create external business order" subtitle="The customer is recorded as a Kalitusi customer; no external business account is created." onClose={() => !saving && setCreateOpen(false)}>
           <form className="editor-form external-order-form" onSubmit={(event) => void createOrder(event)}>
             <h3>Customer information</h3>
             <div className="form-grid">
@@ -741,11 +746,11 @@ function BreakdownTable({
       <h3>{title}</h3>
       {rows.length ? (
         <div className="table-wrap">
-          <table className="data-table external-orders-table">
+          <table className="data-table external-orders-table external-breakdown-table">
             <thead><tr>{columns.map((column) => <th key={column}>{column.replaceAll('_', ' ')}</th>)}</tr></thead>
             <tbody>{rows.map((row, index) => (
               <tr key={`${String(row[columns[0]])}-${index}`}>
-                {columns.map((column) => <td key={column}>
+                {columns.map((column) => <td key={column} data-label={column.replaceAll('_', ' ')}>
                   {column.endsWith('_ugx') ? formatUGX(Number(row[column])) : row[column]}
                 </td>)}
               </tr>

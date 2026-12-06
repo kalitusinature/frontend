@@ -710,3 +710,46 @@
   .recipe-ingredient-table td { padding: 9px 8px; }
   .recipe-ingredient-table td.recipe-ingredient-identity { padding: 10px; }
 }
+
+.product-heading-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.product-catalog-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.product-catalog-summary > div { display: grid; gap: 6px; min-width: 0; padding: 14px 16px; border: 1px solid #e4ebe5; border-radius: 12px; background: linear-gradient(135deg, #fff, #f8fbf8); }
+.product-catalog-summary span { color: #78877f; font-size: 10px; font-weight: 650; }
+.product-catalog-summary strong { color: #244734; font-family: Georgia, serif; font-size: 22px; line-height: 1; }
+.product-department-tabs { display: flex; gap: 5px; overflow-x: auto; border-bottom: 1px solid #e3e8e5; scrollbar-width: thin; }
+.product-department-tabs button { display: inline-flex; min-height: 42px; flex: 0 0 auto; align-items: center; gap: 8px; border: 0; border-bottom: 2px solid transparent; padding: 9px 12px; color: #66736d; background: transparent; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.product-department-tabs button:hover { color: #244734; background: #f7faf7; }
+.product-department-tabs button.active { border-bottom-color: #285447; color: #1d493b; font-weight: 750; }
+.product-department-tabs button > span { min-width: 21px; padding: 3px 6px; border-radius: 999px; color: #68786d; background: #f0f4f1; font-size: 9px; text-align: center; }
+.product-department-tabs button.active > span { color: #2a6947; background: #e7f2e9; }
+.menu-category-tree-list { display: grid; gap: 7px; }
+.menu-category-node { min-width: 0; }
+.menu-category-node-row { display: flex; min-width: 0; align-items: center; gap: 6px; padding-top: 4px; padding-bottom: 4px; border-radius: 7px; }
+.menu-category-node-row:hover { background: #f7faf7; }
+.menu-category-node-row.is-hidden { opacity: .7; }
+.menu-category-node-view { display: grid; min-width: 0; flex: 1; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 9px; border: 0; padding: 6px 5px; color: #385344; background: transparent; text-align: left; cursor: pointer; }
+.menu-category-node-view > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 650; }
+.menu-category-node-view > small { color: #89958e; font-size: 9px; white-space: nowrap; }
+.menu-category-node-visibility { padding: 3px 6px; border-radius: 999px; color: #2f744d; background: #eaf5ee; font-size: 8px; font-weight: 700; }
+.menu-category-node-row.is-hidden .menu-category-node-visibility { color: #777e77; background: #eff1ee; }
+.menu-category-node-actions { display: flex; flex: 0 0 auto; gap: 3px; }
+.menu-category-node-actions .icon-button { display: grid; width: 27px; height: 27px; place-items: center; border: 1px solid #e5ebe6; border-radius: 7px; color: #5d7164; background: #fff; }
+.menu-category-node-actions .icon-button:hover:not(:disabled) { color: #315940; background: #f1f7f2; }
+.menu-category-node-children { margin-left: 13px; padding-left: 8px; border-left: 1px solid #dfe8e1; }
+
+@media (max-width: 780px) {
+  .product-catalog-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .product-catalog-summary > div { padding: 12px; }
+  .product-heading-actions { width: 100%; }
+}
+
+@media (max-width: 560px) {
+  .product-heading-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .product-heading-actions .button { min-width: 0; justify-content: center; padding-right: 8px; padding-left: 8px; font-size: 11px; }
+  .product-department-tabs button { min-height: 39px; padding: 8px 10px; font-size: 11px; }
+  .menu-category-node-view { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .menu-category-node-view > small { display: none; }
+  .menu-category-node-visibility { display: none; }
+  .menu-category-node-actions { gap: 2px; }
+  .menu-category-node-actions .icon-button { width: 25px; height: 25px; }
+}

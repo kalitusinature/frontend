@@ -184,6 +184,11 @@ export function ProductsInventoryPage({
   const [menuProducts, setMenuProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [categoryProductFilter, setCategoryProductFilter] = useState<number | null>(null)
+  const [categoryCreateRequest, setCategoryCreateRequest] = useState<{
+    id: number
+    parentId: number | null
+  } | null>(null)
+  const categoryCreateRequestId = useRef(0)
   const [search, setSearch] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const [reportType, setReportType] = useState('stock_valuation')
@@ -943,7 +948,10 @@ export function ProductsInventoryPage({
             type="button"
             role="tab"
             className={activeTab === tab.id ? 'active' : ''}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => {
+              if (tab.id !== 'categories') setCategoryCreateRequest(null)
+              setActiveTab(tab.id)
+            }}
           >
             {tab.label}
           </button>
@@ -958,12 +966,26 @@ export function ProductsInventoryPage({
           notify={notify}
           categoryFilterId={categoryProductFilter}
           onClearCategoryFilter={() => setCategoryProductFilter(null)}
+          onAddCategory={(parentId) => {
+            categoryCreateRequestId.current += 1
+            setCategoryCreateRequest({
+              id: categoryCreateRequestId.current,
+              parentId,
+            })
+            setActiveTab('categories')
+          }}
         />
       )}
       {activeTab === 'categories' && (
         <CategoriesPage
           token={token}
           notify={notify}
+          createRequest={categoryCreateRequest}
+          onCreateRequestHandled={(requestId) => {
+            setCategoryCreateRequest((current) =>
+              current?.id === requestId ? null : current,
+            )
+          }}
           onViewItems={(categoryId) => {
             setCategoryProductFilter(categoryId)
             setActiveTab('products')

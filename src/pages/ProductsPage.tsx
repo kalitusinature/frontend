@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+  type ReactElement,
+} from 'react'
 import {
   ChevronDown,
   ChevronRight,
@@ -37,22 +44,86 @@ const blankProduct = (categoryIds: number[] = []): ProductDraft => ({
   price_ugx: '',
   image_url: '',
   is_available: true,
+  is_menu_visible: true,
   is_featured: false,
   sort_order: '',
 })
+
+function getCategoryBranchIds(categoryId: number, categories: Category[]) {
+  const branchIds = new Set<number>([categoryId])
+  const pending = [categoryId]
+  while (pending.length) {
+    const parentId = pending.pop()
+    categories
+      .filter((category) => category.parent === parentId)
+      .forEach((category) => {
+        if (!branchIds.has(category.id)) {
+          branchIds.add(category.id)
+          pending.push(category.id)
+        }
+      })
+  }
+  return branchIds
+}
+
+function getCategoryRootId(categoryId: number, categories: Category[]) {
+  let current = categories.find((category) => category.id === categoryId)
+  const visited = new Set<number>()
+  while (current?.parent !== null && current?.parent !== undefined && !visited.has(current.id)) {
+    visited.add(current.id)
+    current = categories.find((category) => category.id === current?.parent)
+  }
+  return current?.id ?? null
+}
+
+function getCategoryNamePath(categoryId: number, categories: Category[]) {
+  const names: string[] = []
+  let current = categories.find((category) => category.id === categoryId)
+  const visited = new Set<number>()
+  while (current && !visited.has(current.id)) {
+    visited.add(current.id)
+    names.unshift(current.name)
+    current = categories.find((category) => category.id === current?.parent)
+  }
+  return names.join(' / ')
+}
+
+function isCategoryMenuVisible(categoryId: number, categories: Category[]) {
+  let current = categories.find((category) => category.id === categoryId)
+  const visited = new Set<number>()
+  while (current) {
+    if (visited.has(current.id)) return false
+    if (!current.is_visible) return false
+    visited.add(current.id)
+    if (current.parent === null) return true
+    const parentId = current.parent
+    current = categories.find((category) => category.id === parentId)
+  }
+  return false
+}
+
+function isProductOnMenu(product: Product, categories: Category[]) {
+  return product.is_menu_visible
+    && (product.category_ids ?? [product.category_id]).some((categoryId) =>
+      isCategoryMenuVisible(categoryId, categories),
+    )
+}
 
 export function ProductsPage({
   token,
   notify,
   categoryFilterId,
   onClearCategoryFilter,
+  onAddCategory,
 }: {
   token: string
   notify: (message: string) => void
   categoryFilterId: number | null
   onClearCategoryFilter: () => void
+  onAddCategory: (parentId: number | null) => void
 }) {
   const [search, setSearch] = useState('')
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState<number | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [deleteConfirmation, setDeleteConfirmation] = useState<Product | null>(null)
   const [editing, setEditing] = useState<Product | null>(null)
@@ -123,12 +194,23 @@ export function ProductsPage({
     setImagePreview('')
     setSelectedImage(null)
     setEditing(null)
-    const defaultCategory = categories.find((category) => category.parent === null) ?? categories[0]
+    const selectedCategoryId = categoryFilterId ?? selectedDepartmentId
+    const defaultGroupId = selectedDepartmentId
+      ?? categories.find((category) =>
+        category.parent === null && category.name.toLowerCase() === 'menu',
+      )?.id
+      ?? null
+    const selectedCategory = selectedCategoryId === null
+      ? undefined
+      : categories.find((category) => category.id === selectedCategoryId)
+    const defaultCategory = categoryFilterId !== null
+      ? selectedCategory
+      : categories.find((category) => category.parent === defaultGroupId)
+        ?? categories.find((category) => category.id === defaultGroupId)
+        ?? categories[0]
     setDraft(blankProduct(defaultCategory ? [defaultCategory.id] : []))
     setCategorySearch('')
-    setExpandedCategories(
-      new Set(categories.filter((category) => category.parent === null).map((category) => category.id)),
-    )
+    setExpandedCategories(new Set(categories.map((category) => category.id)))
     setFormError('')
     setImageError('')
     setModalOpen(true)
@@ -152,21 +234,20 @@ export function ProductsPage({
       price_ugx: product.price_ugx === 0 ? '' : String(product.price_ugx),
       image_url: product.image_url,
       is_available: product.is_available,
+      is_menu_visible: product.is_menu_visible,
       is_featured: product.is_featured,
       sort_order: product.sort_order === 0 ? '' : String(product.sort_order),
     })
     setCategorySearch('')
-    setExpandedCategories(new Set(
-      categories
-        .filter((category) => category.parent === null)
-        .filter((category) =>
-          assignedCategoryIds.includes(category.id)
-          || categories.some((child) =>
-            child.parent === category.id && assignedCategoryIds.includes(child.id),
-          ),
-        )
-        .map((category) => category.id),
-    ))
+    const expanded = new Set<number>()
+    assignedCategoryIds.forEach((categoryId) => {
+      let current = categories.find((category) => category.id === categoryId)
+      while (current?.parent !== null && current?.parent !== undefined) {
+        expanded.add(current.parent)
+        current = categories.find((category) => category.id === current?.parent)
+      }
+    })
+    setExpandedCategories(expanded)
     setFormError('')
     setImageError('')
     setModalOpen(true)
@@ -225,7 +306,7 @@ export function ProductsPage({
       return
     }
     if (!draft.category_ids.length) {
-      setFormError('Select at least one menu category.')
+      setFormError('Select at least one product category.')
       return
     }
 
@@ -249,12 +330,12 @@ export function ProductsPage({
       await api.saveProduct(token, productInput, editing?.id, selectedImage ?? undefined)
       closeEditor()
       setRefreshKey((value) => value + 1)
-      notify(editing ? 'Menu item updated.' : 'Menu item created.')
+      notify(editing ? 'Product updated.' : 'Product created.')
     } catch (requestError) {
       setFormError(
         requestError instanceof ApiError
           ? requestError.message
-          : 'Could not save this menu item.',
+          : 'Could not save this product.',
       )
     } finally {
       setSaving(false)
@@ -270,32 +351,44 @@ export function ProductsPage({
       await api.deleteProduct(token, product.id)
       setDeleteConfirmation(null)
       setRefreshKey((value) => value + 1)
-      notify(`Menu item "${product.name}" deleted.`)
+      notify(`Product "${product.name}" deleted.`)
     } catch (requestError) {
       setDeleteError(
-        requestError instanceof Error ? requestError.message : 'Could not delete this menu item.',
+        requestError instanceof Error ? requestError.message : 'Could not delete this product.',
       )
     } finally {
       setDeletingId(null)
     }
   }
 
+  const departmentCategories = categories.filter((category) => category.parent === null)
+  const activeCategoryId = categoryFilterId ?? selectedDepartmentId
+  const activeDepartmentId = activeCategoryId === null
+    ? null
+    : getCategoryRootId(activeCategoryId, categories)
+  const searchQuery = search.trim().toLowerCase()
   const visibleProducts = products.filter((product) => {
-    const matchesSearch = `${product.name} ${product.category_name} ${(product.categories ?? [])
+    const assignedCategoryIds = product.category_ids ?? [product.category_id]
+    const categorySearchText = assignedCategoryIds
+      .map((categoryId) => getCategoryNamePath(categoryId, categories))
+      .join(' ')
+    const matchesSearch = `${product.name} ${product.category_name} ${categorySearchText} ${(product.categories ?? [])
       .map((category) => category.name)
-      .join(' ')}`.toLowerCase().includes(search.toLowerCase())
-    if (!matchesSearch || categoryFilterId === null) return matchesSearch
-    const selectedCategory = categories.find((category) => category.id === categoryFilterId)
-    const categoryIds = selectedCategory?.parent === null
-      ? [
-          categoryFilterId,
-          ...categories
-            .filter((category) => category.parent === categoryFilterId)
-            .map((category) => category.id),
-        ]
-      : [categoryFilterId]
-    return (product.category_ids ?? [product.category_id]).some((id) => categoryIds.includes(id))
+      .join(' ')}`
+      .toLowerCase()
+      .includes(searchQuery)
+    if (!matchesSearch || activeCategoryId === null) return matchesSearch
+    const categoryIds = getCategoryBranchIds(activeCategoryId, categories)
+    return assignedCategoryIds.some((id) => categoryIds.has(id))
   })
+  const onMenuCount = products.filter((product) => isProductOnMenu(product, categories)).length
+  const notOnMenuCount = products.length - onMenuCount
+  const departmentProductCount = (departmentId: number) => {
+    const branchIds = getCategoryBranchIds(departmentId, categories)
+    return products.filter((product) =>
+      (product.category_ids ?? [product.category_id]).some((id) => branchIds.has(id)),
+    ).length
+  }
 
   const toggleCategoryAssignment = (categoryId: number, selected: boolean) => {
     setDraft((current) => {
@@ -322,36 +415,157 @@ export function ProductsPage({
     })
   }
 
+  const categorySearchQuery = categorySearch.trim().toLowerCase()
+  function categoryHasSearchMatch(categoryId: number, visited = new Set<number>()): boolean {
+    if (visited.has(categoryId)) return false
+    visited.add(categoryId)
+    if (!categorySearchQuery) return true
+    if (getCategoryNamePath(categoryId, categories).toLowerCase().includes(categorySearchQuery)) {
+      return true
+    }
+    return categories
+      .filter((category) => category.parent === categoryId)
+      .some((category) => categoryHasSearchMatch(category.id, new Set(visited)))
+  }
+
+  function renderCategoryTree(parentId: number | null): ReactElement[] {
+    return categories
+      .filter((category) => category.parent === parentId)
+      .filter((category) => categoryHasSearchMatch(category.id))
+      .map((category) => {
+        const children = categories.filter((row) => row.parent === category.id)
+        const expanded = Boolean(categorySearchQuery) || expandedCategories.has(category.id)
+        return (
+          <div className="menu-category-tree-group" key={category.id}>
+            <div className="menu-category-tree-row">
+              <button
+                type="button"
+                className="menu-category-expand"
+                aria-label={`${expanded ? 'Collapse' : 'Expand'} ${category.name}`}
+                aria-expanded={expanded}
+                disabled={children.length === 0}
+                onClick={() => toggleCategoryExpansion(category.id)}
+              >
+                {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              </button>
+              <label className="menu-category-option">
+                <input
+                  type="checkbox"
+                  checked={draft.category_ids.includes(category.id)}
+                  onChange={(event) => toggleCategoryAssignment(category.id, event.target.checked)}
+                />
+                <span>{category.name}</span>
+                {!category.is_visible && <small>Hidden</small>}
+              </label>
+            </div>
+            {expanded && children.length > 0 && (
+              <div className="menu-category-tree-children">
+                {renderCategoryTree(category.id)}
+              </div>
+            )}
+          </div>
+        )
+      })
+  }
+
   return (
     <div className="menu-page">
       <div className="compact-action-heading">
         <PageHeading
-          eyebrow="MENU MANAGEMENT"
-          title="Menu products"
-          description="Keep food and drinks up to date for your Odoo storefront."
+          eyebrow="PRODUCT CATALOG"
+          title="Products"
+          description="Manage menu items, farm products, bar stock, catering and other products."
           action={
-            <button type="button" className="button button-primary" onClick={openNew}>
-              <Plus size={17} /> Add product
-            </button>
+            <div className="product-heading-actions">
+              <button
+                type="button"
+                className="button button-outline"
+                onClick={() => onAddCategory(categoryFilterId ?? selectedDepartmentId)}
+              >
+                <Plus size={16} />
+                {categoryFilterId !== null || selectedDepartmentId !== null
+                  ? 'Add category'
+                  : 'Add product group'}
+              </button>
+              <button type="button" className="button button-primary" onClick={openNew}>
+                <Plus size={17} /> Add product
+              </button>
+            </div>
           }
         />
       </div>
+      <section className="product-catalog-summary" aria-label="Product catalog summary">
+        <div>
+          <span>All products</span>
+          <strong>{products.length}</strong>
+        </div>
+        <div>
+          <span>Shown on menu</span>
+          <strong>{onMenuCount}</strong>
+        </div>
+        <div>
+          <span>Not on menu</span>
+          <strong>{notOnMenuCount}</strong>
+        </div>
+        <div>
+          <span>Product groups</span>
+          <strong>{departmentCategories.length}</strong>
+        </div>
+      </section>
+      <nav className="product-department-tabs" role="tablist" aria-label="Product groups">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeCategoryId === null}
+          className={activeCategoryId === null ? 'active' : ''}
+          onClick={() => {
+            setSelectedDepartmentId(null)
+            onClearCategoryFilter()
+          }}
+        >
+          All products <span>{products.length}</span>
+        </button>
+        {departmentCategories.map((department) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeDepartmentId === department.id}
+            className={activeDepartmentId === department.id ? 'active' : ''}
+            key={department.id}
+            onClick={() => {
+              setSelectedDepartmentId(department.id)
+              onClearCategoryFilter()
+            }}
+          >
+            {department.name}
+            <span>{departmentProductCount(department.id)}</span>
+          </button>
+        ))}
+      </nav>
       <div className="toolbar menu-toolbar">
         <form className="search-form product-search" onSubmit={(event) => event.preventDefault()}>
           <Search size={16} />
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search menu"
-            aria-label="Search menu products"
+            placeholder="Search products or categories"
+            aria-label="Search products and categories"
           />
         </form>
-        <span className="toolbar-count">{visibleProducts.length} menu items</span>
+        <span className="toolbar-count">
+          {visibleProducts.length} of {products.length} products
+        </span>
       </div>
       {categoryFilterId !== null && (
         <div className="menu-category-filter">
           Showing items for {categories.find((category) => category.id === categoryFilterId)?.name ?? 'selected category'}
-          <button type="button" onClick={onClearCategoryFilter}>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedDepartmentId(null)
+              onClearCategoryFilter()
+            }}
+          >
             Clear filter <X size={13} />
           </button>
         </div>
@@ -359,7 +573,7 @@ export function ProductsPage({
       {deleteError && !deleteConfirmation && <div className="form-error" role="alert">{deleteError}</div>}
       {categories.length === 0 && !loading && (
         <div className="info-banner">
-          Add a category first, then you can create products in that menu section.
+          Add a product group or category first to organize your products.
         </div>
       )}
       {error && <ErrorState message={error} retry={() => setRefreshKey((value) => value + 1)} />}
@@ -381,15 +595,18 @@ export function ProductsPage({
                 )}
                 <div className="menu-product-badges">
                   {product.is_featured && <span className="menu-featured-badge">Featured</span>}
-                  <span className={`menu-availability ${product.is_available ? 'is-available' : 'is-hidden'}`}>
+                  <span className={`menu-availability ${isProductOnMenu(product, categories) ? 'is-available' : 'is-hidden'}`}>
                     <span />
-                    {product.is_available ? 'Available' : 'Hidden'}
+                    {isProductOnMenu(product, categories) ? 'On menu' : 'Not on menu'}
                   </span>
                 </div>
               </div>
               <div className="menu-product-content">
                 <span className="menu-product-category">
-                  {(product.categories?.map((category) => category.name).join(' · ') || product.category_name)}
+                  {(product.category_ids ?? [product.category_id])
+                    .map((categoryId) => getCategoryNamePath(categoryId, categories))
+                    .filter(Boolean)
+                    .join(' · ') || product.category_name}
                 </span>
                 <h2>{product.name}</h2>
                 <p>{product.description || 'No description added.'}</p>
@@ -424,16 +641,16 @@ export function ProductsPage({
       ) : (
         <div className="panel">
           <EmptyState
-            title={search ? 'No matching products' : 'Your menu is ready to grow'}
-            description={search ? 'Try another search term.' : 'Create the first product for your guests.'}
+            title={search ? 'No matching products' : 'This product group is empty'}
+            description={search ? 'Try another product or category name.' : 'Add a product or create a category to organize this group.'}
           />
         </div>
       )}
 
       {modalOpen && (
         <Modal
-          title={editing ? 'Edit menu item' : 'Add a menu item'}
-          subtitle="Changes appear on the storefront menu."
+          title={editing ? 'Edit product' : 'Add product'}
+          subtitle="Choose where this product belongs and whether it appears on the public menu."
           onClose={closeEditor}
         >
           <form onSubmit={save} className="editor-form">
@@ -526,10 +743,10 @@ export function ProductsPage({
                 placeholder="e.g. Lake fish fillet"
               />
             </FormField>
-            <section className="menu-category-assignment" aria-label="Menu category assignments">
+            <section className="menu-category-assignment" aria-label="Product category assignments">
               <div className="menu-category-assignment-heading">
                 <strong>CATEGORIES</strong>
-                <span>Select one or more sections</span>
+                <span>Select one or more categories at any level</span>
               </div>
               <label className="menu-category-search">
                 <Search size={15} />
@@ -546,10 +763,9 @@ export function ProductsPage({
                   {draft.category_ids.map((categoryId) => {
                     const category = categories.find((row) => row.id === categoryId)
                     if (!category) return null
-                    const parent = categories.find((row) => row.id === category.parent)
                     return (
                       <span className="menu-category-selected-chip" key={category.id}>
-                        {parent ? `${parent.name} / ` : ''}{category.name}
+                        {getCategoryNamePath(category.id, categories)}
                         <button
                           type="button"
                           aria-label={`Remove ${category.name}`}
@@ -563,59 +779,8 @@ export function ProductsPage({
                 </div>
               )}
               <div className="menu-category-tree">
-                {categories
-                  .filter((category) => category.parent === null)
-                  .map((parent) => {
-                    const children = categories.filter((category) => category.parent === parent.id)
-                    const query = categorySearch.trim().toLowerCase()
-                    const parentMatches = parent.name.toLowerCase().includes(query)
-                    const matchingChildren = children.filter((child) =>
-                      !query || parentMatches || child.name.toLowerCase().includes(query),
-                    )
-                    if (query && !parentMatches && matchingChildren.length === 0) return null
-                    const expanded = Boolean(query) || expandedCategories.has(parent.id)
-                    return (
-                      <div className="menu-category-tree-group" key={parent.id}>
-                        <div className="menu-category-tree-row">
-                          <button
-                            type="button"
-                            className="menu-category-expand"
-                            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${parent.name}`}
-                            aria-expanded={expanded}
-                            disabled={children.length === 0}
-                            onClick={() => toggleCategoryExpansion(parent.id)}
-                          >
-                            {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                          </button>
-                          <label className="menu-category-option">
-                            <input
-                              type="checkbox"
-                              checked={draft.category_ids.includes(parent.id)}
-                              onChange={(event) => toggleCategoryAssignment(parent.id, event.target.checked)}
-                            />
-                            <span>{parent.name}</span>
-                            {!parent.is_visible && <small>Hidden</small>}
-                          </label>
-                        </div>
-                        {expanded && matchingChildren.length > 0 && (
-                          <div className="menu-category-tree-children">
-                            {matchingChildren.map((child) => (
-                              <label className="menu-category-option" key={child.id}>
-                                <input
-                                  type="checkbox"
-                                  checked={draft.category_ids.includes(child.id)}
-                                  onChange={(event) => toggleCategoryAssignment(child.id, event.target.checked)}
-                                />
-                                <span>{child.name}</span>
-                                {!child.is_visible && <small>Hidden</small>}
-                              </label>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                {categories.length === 0 && <p className="menu-category-tree-empty">Create a category before assigning menu items.</p>}
+                {renderCategoryTree(null)}
+                {categories.length === 0 && <p className="menu-category-tree-empty">Create a category before assigning products.</p>}
               </div>
             </section>
             <div className="form-grid">
@@ -652,7 +817,15 @@ export function ProductsPage({
                     checked={draft.is_available}
                     onChange={(event) => setDraft({ ...draft, is_available: event.target.checked })}
                   />
-                  <span><strong>Available to order</strong><small>Show this product on the menu</small></span>
+                  <span><strong>Available to order</strong><small>Controls ordering independently from menu visibility.</small></span>
+                </label>
+                <label className="toggle-row">
+                  <input
+                    type="checkbox"
+                    checked={draft.is_menu_visible}
+                    onChange={(event) => setDraft({ ...draft, is_menu_visible: event.target.checked })}
+                  />
+                  <span><strong>Show on guest menu</strong><small>Hide it from the public menu without deleting it.</small></span>
                 </label>
                 <label className="toggle-row">
                   <input
@@ -707,7 +880,7 @@ export function ProductsPage({
                 onClick={() => void deleteProduct()}
               >
                 <Trash2 size={15} />
-                {deletingId === deleteConfirmation.id ? 'Deleting…' : 'Delete menu item'}
+                {deletingId === deleteConfirmation.id ? 'Deleting…' : 'Delete product'}
               </button>
             </div>
           </div>

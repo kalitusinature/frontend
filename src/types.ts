@@ -85,6 +85,7 @@ export interface Product {
   stock_deduction_stage?: 'confirmed' | 'prepared' | 'completed'
   image_url: string
   is_available: boolean
+  is_menu_visible: boolean
   is_featured: boolean
   sort_order: number
   created_at: string
