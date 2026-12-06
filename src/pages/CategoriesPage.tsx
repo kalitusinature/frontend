@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Pencil, Plus, Tags, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { ArrowLeft, Pencil, Plus, Tags, Trash2 } from 'lucide-react'
 import { ApiError, api } from '../api'
 import type { Category, CategoryInput } from '../types'
+import { ProductsPage } from './ProductsPage'
 import {
   EmptyState,
   ErrorState,
@@ -34,20 +35,21 @@ export function CategoriesPage({
   token,
   notify,
   onViewItems,
-  createRequest,
-  onCreateRequestHandled,
+  selectedProductCategoryId,
+  onClearCategoryFilter,
 }: {
   token: string
   notify: (message: string) => void
-  onViewItems?: (categoryId: number) => void
-  createRequest?: { id: number; parentId: number | null } | null
-  onCreateRequestHandled?: (id: number) => void
+  onViewItems: (categoryId: number) => void
+  selectedProductCategoryId: number | null
+  onClearCategoryFilter: () => void
 }) {
   const [refreshKey, setRefreshKey] = useState(0)
-  const [modalOpen, setModalOpen] = useState(Boolean(createRequest))
+  const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Category | null>(null)
   const [draft, setDraft] = useState<CategoryInput>(
-    () => blankCategory(createRequest?.parentId ?? null),
+    () => blankCategory(),
   )
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -67,6 +69,13 @@ export function CategoriesPage({
     () => categories.filter((category) => category.parent === null),
     [categories],
   )
+  const selectedGroup = topLevelCategories.find((category) => category.id === selectedGroupId) ?? null
+  const selectedProductCategory = categories.find(
+    (category) => category.id === selectedProductCategoryId,
+  ) ?? null
+  const groupCategories = selectedGroup
+    ? categories.filter((category) => category.parent === selectedGroup.id)
+    : []
   const categoryOptions = useMemo(() => {
     const options: Array<{ category: Category; depth: number }> = []
     const appendChildren = (parentId: number | null, depth: number) => {
@@ -163,7 +172,6 @@ export function CategoriesPage({
         slug: slugify(draft.slug),
       }, editing?.id)
       setModalOpen(false)
-      if (createRequest) onCreateRequestHandled?.(createRequest.id)
       setRefreshKey((value) => value + 1)
       notify(editing ? 'Category updated.' : 'Category created.')
     } catch (requestError) {
@@ -189,6 +197,7 @@ export function CategoriesPage({
     setDeleteError('')
     try {
       await api.deleteCategory(token, category.id)
+      if (category.id === selectedGroupId) setSelectedGroupId(null)
       setRefreshKey((value) => value + 1)
       notify(`Category "${category.name}" deleted.`)
     } catch (requestError) {
@@ -200,31 +209,21 @@ export function CategoriesPage({
     }
   }
 
-  const renderCategoryNode = (category: Category, depth = 0): ReactNode => {
+  const renderCategoryCard = (category: Category) => {
     const children = categories.filter((row) => row.parent === category.id)
     return (
-      <div className="menu-category-node" key={category.id}>
-        <div
-          className={`menu-category-node-row${!category.is_visible ? ' is-hidden' : ''}`}
-          style={{ paddingLeft: `${Math.min(depth, 6) * 14}px` }}
-        >
-          <button
-            type="button"
-            className="menu-category-node-view"
-            onClick={() => onViewItems?.(category.id)}
-            title={`View products in ${categoryNamePath(category)}`}
-          >
-            <span>{category.name}</span>
-            <small>{category.item_count ?? 0} direct</small>
-            <span className="menu-category-node-visibility">
-              {category.is_visible ? 'Visible' : 'Hidden'}
-            </span>
-          </button>
-          <div className="menu-category-node-actions">
+      <article
+        className={`panel menu-category-card${!category.is_visible ? ' is-muted' : ''}`}
+        key={category.id}
+      >
+        <div className="menu-category-card-top">
+          <span className="menu-category-icon"><Tags size={18} /></span>
+          <span className="menu-category-kind">CATEGORY</span>
+          <div className="menu-category-card-actions">
             <button
               type="button"
               className="icon-button"
-              aria-label={`Add category under ${category.name}`}
+              aria-label={`Add category under ${categoryNamePath(category)}`}
               title="Add nested category"
               onClick={() => openNew(category.id)}
             >
@@ -249,33 +248,101 @@ export function CategoriesPage({
             </button>
           </div>
         </div>
-        {children.length > 0 && (
-          <div className="menu-category-node-children">
-            {children.map((child) => renderCategoryNode(child, depth + 1))}
+        <button
+          type="button"
+          className="menu-category-card-open"
+          onClick={() => onViewItems(category.id)}
+          aria-label={`View products in ${categoryNamePath(category)}`}
+        >
+          <div className="menu-category-card-copy">
+            <div className="menu-category-title-row">
+              <h2>{category.name}</h2>
+              <span className="menu-category-count">
+                {category.total_item_count ?? category.item_count ?? 0} items
+              </span>
+            </div>
+            <p className={category.description ? '' : 'is-empty'}>
+              {category.description || 'No description added.'}
+            </p>
           </div>
-        )}
-      </div>
+          <div className="menu-category-card-bottom">
+            <code>{category.path || `/${category.slug}`}</code>
+            <span className={`menu-category-visibility ${category.is_visible ? 'is-visible' : 'is-hidden'}`}>
+              <span /> {category.is_visible ? 'Visible' : 'Hidden'}
+            </span>
+          </div>
+          <span className="menu-category-open-hint">
+            {children.length
+              ? `${children.length} nested categor${children.length === 1 ? 'y' : 'ies'} · View products`
+              : 'View products'}
+          </span>
+        </button>
+      </article>
     )
   }
 
   return (
     <>
-      <div className="compact-action-heading">
-        <PageHeading
-          eyebrow="PRODUCT STRUCTURE"
-          title="Product groups & categories"
-          description="Organise menu, farm, bar, catering, and custom products in a nested category tree."
-          action={
-            <button type="button" className="button button-primary" onClick={() => openNew()}>
-              <Plus size={17} /> Add product group
-            </button>
-          }
-        />
-      </div>
+      {!selectedProductCategory && (
+        <div className="compact-action-heading">
+          <PageHeading
+            eyebrow="PRODUCT STRUCTURE"
+            title={selectedGroup ? `${selectedGroup.name} categories` : 'Product groups'}
+            description={selectedGroup
+              ? `Choose a category in ${selectedGroup.name} to view its products.`
+              : 'Open a product group to manage its categories and products.'}
+            action={
+              selectedGroup ? (
+                <div className="product-heading-actions">
+                  <button
+                    type="button"
+                    className="button button-outline"
+                    onClick={() => setSelectedGroupId(null)}
+                  >
+                    <ArrowLeft size={16} /> Product groups
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    onClick={() => openNew(selectedGroup.id)}
+                  >
+                    <Plus size={17} /> Add category
+                  </button>
+                </div>
+              ) : (
+                <button type="button" className="button button-primary" onClick={() => openNew()}>
+                  <Plus size={17} /> Add product group
+                </button>
+              )
+            }
+          />
+        </div>
+      )}
       {deleteError && <div className="form-error" role="alert">{deleteError}</div>}
       {error && <ErrorState message={error} retry={() => setRefreshKey((value) => value + 1)} />}
-      {loading ? (
+      {selectedProductCategory ? (
+        <ProductsPage
+          token={token}
+          notify={notify}
+          categoryFilterId={selectedProductCategory.id}
+          onClearCategoryFilter={onClearCategoryFilter}
+          onAddCategory={openNew}
+        />
+      ) : loading ? (
         <LoadingState label="Loading menu categories…" />
+      ) : selectedGroup ? (
+        groupCategories.length ? (
+          <div className="menu-category-grid">
+            {groupCategories.map(renderCategoryCard)}
+          </div>
+        ) : (
+          <div className="panel">
+            <EmptyState
+              title={`No categories in ${selectedGroup.name}`}
+              description="Add a category to organize this product group."
+            />
+          </div>
+        )
       ) : topLevelCategories.length ? (
         <div className="menu-category-grid">
           {topLevelCategories.map((category) => {
@@ -284,11 +351,24 @@ export function CategoriesPage({
               <article
                 className={`panel menu-category-card ${!category.is_visible ? 'is-muted' : ''}`}
                 key={category.id}
+                onClick={(event) => {
+                  if (event.target instanceof Element && event.target.closest('button')) return
+                  setSelectedGroupId(category.id)
+                }}
               >
                 <div className="menu-category-card-top">
                   <span className="menu-category-icon"><Tags size={18} /></span>
                   <span className="menu-category-kind">PRODUCT GROUP</span>
                   <div className="menu-category-card-actions">
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Add category under ${category.name}`}
+                      title="Add category"
+                      onClick={() => openNew(category.id)}
+                    >
+                      <Plus size={16} />
+                    </button>
                     <button className="icon-button" aria-label={`Edit ${category.name}`} onClick={() => openEdit(category)}>
                       <Pencil size={16} />
                     </button>
@@ -303,38 +383,35 @@ export function CategoriesPage({
                     </button>
                   </div>
                 </div>
-                <div className="menu-category-card-copy">
-                  <div className="menu-category-title-row">
-                    <h2>{category.name}</h2>
-                    <span className="menu-category-count">
-                      {category.total_item_count ?? category.item_count ?? 0} items
+                <button
+                  type="button"
+                  className="menu-category-card-open"
+                  onClick={() => setSelectedGroupId(category.id)}
+                  aria-label={`Open ${category.name} categories`}
+                >
+                  <div className="menu-category-card-copy">
+                    <div className="menu-category-title-row">
+                      <h2>{category.name}</h2>
+                      <span className="menu-category-count">
+                        {category.total_item_count ?? category.item_count ?? 0} items
+                      </span>
+                    </div>
+                    <p className={category.description ? '' : 'is-empty'}>
+                      {category.description || 'No description added.'}
+                    </p>
+                  </div>
+                  <div className="menu-category-card-bottom">
+                    <code>{category.path || `/${category.slug}`}</code>
+                    <span className={`menu-category-visibility ${category.is_visible ? 'is-visible' : 'is-hidden'}`}>
+                      <span /> {category.is_visible ? 'Visible' : 'Hidden'}
                     </span>
                   </div>
-                  <p className={category.description ? '' : 'is-empty'}>
-                    {category.description || 'No description added.'}
-                  </p>
-                </div>
-                <section className="menu-category-subcategories" aria-label={`${category.name} categories`}>
-                  <div className="menu-category-subcategories-heading">
-                    <span>Categories</span>
-                    <button type="button" onClick={() => openNew(category.id)}>
-                      <Plus size={13} /> Add category
-                    </button>
-                  </div>
-                  {subcategories.length ? (
-                    <div className="menu-category-tree-list">
-                      {subcategories.map((subcategory) => renderCategoryNode(subcategory, 0))}
-                    </div>
-                  ) : (
-                    <p className="menu-category-subcategories-empty">No categories yet.</p>
-                  )}
-                </section>
-                <div className="menu-category-card-bottom">
-                  <code>{category.path || `/${category.slug}`}</code>
-                  <span className={`menu-category-visibility ${category.is_visible ? 'is-visible' : 'is-hidden'}`}>
-                    <span /> {category.is_visible ? 'Visible' : 'Hidden'}
+                  <span className="menu-category-open-hint">
+                    {subcategories.length
+                      ? `${subcategories.length} categor${subcategories.length === 1 ? 'y' : 'ies'} · Open group`
+                      : 'Open group'}
                   </span>
-                </div>
+                </button>
               </article>
             )
           })}
@@ -352,7 +429,6 @@ export function CategoriesPage({
           onClose={() => {
             if (!saving) {
               setModalOpen(false)
-              if (createRequest) onCreateRequestHandled?.(createRequest.id)
             }
           }}
         >
@@ -445,7 +521,6 @@ export function CategoriesPage({
             <FormActions
               onCancel={() => {
                 setModalOpen(false)
-                if (createRequest) onCreateRequestHandled?.(createRequest.id)
               }}
               saving={saving}
               submitLabel={editing ? 'Save changes' : 'Create category'}

@@ -21,7 +21,6 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { api } from '../api'
-import { ProductsPage } from './ProductsPage'
 import { CategoriesPage } from './CategoriesPage'
 import { InventoryRecipesPanel } from './InventoryRecipesPanel'
 import type { Category, Product } from '../types'
@@ -47,7 +46,6 @@ import './ProductsInventoryPage.css'
 
 type InventoryTab =
   | 'overview'
-  | 'products'
   | 'categories'
   | 'stock'
   | 'recipes'
@@ -56,8 +54,7 @@ type InventoryTab =
 
 const tabs: Array<{ id: InventoryTab; label: string }> = [
   { id: 'overview', label: 'Overview' },
-  { id: 'products', label: 'Products' },
-  { id: 'categories', label: 'Categories' },
+  { id: 'categories', label: 'Product groups' },
   { id: 'stock', label: 'Stock Management' },
   { id: 'recipes', label: 'Recipes & Ingredients' },
   { id: 'movements', label: 'Stock Movements' },
@@ -184,11 +181,6 @@ export function ProductsInventoryPage({
   const [menuProducts, setMenuProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [categoryProductFilter, setCategoryProductFilter] = useState<number | null>(null)
-  const [categoryCreateRequest, setCategoryCreateRequest] = useState<{
-    id: number
-    parentId: number | null
-  } | null>(null)
-  const categoryCreateRequestId = useRef(0)
   const [search, setSearch] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const [reportType, setReportType] = useState('stock_valuation')
@@ -257,16 +249,12 @@ export function ProductsInventoryPage({
       api.inventoryOverview(token),
       api.inventoryStock(token),
       api.inventoryLocations(token),
-      api.products(token),
-      api.categories(token),
     ])
-      .then(([overviewData, stockData, locationData, productRows, categoryRows]) => {
+      .then(([overviewData, stockData, locationData]) => {
         if (!active) return
         setOverview(overviewData)
         setStock(stockData)
         setLocations(locationData)
-        setMenuProducts(productRows)
-        setCategories(categoryRows)
         setError('')
       })
       .catch((requestError) => {
@@ -279,6 +267,37 @@ export function ProductsInventoryPage({
       active = false
     }
   }, [token, refreshKey])
+
+  useEffect(() => {
+    const needsProducts = activeTab === 'recipes'
+      || (activeTab === 'reports' && reportType === 'product_profitability')
+      || stockItemModal
+    const needsCategories = activeTab === 'reports'
+    if (!needsProducts && !needsCategories) return
+
+    let active = true
+    Promise.all([
+      needsProducts ? api.products(token) : Promise.resolve(null),
+      needsCategories ? api.categories(token) : Promise.resolve(null),
+    ])
+      .then(([productRows, categoryRows]) => {
+        if (!active) return
+        if (productRows) setMenuProducts(productRows)
+        if (categoryRows) setCategories(categoryRows)
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'Could not load catalog data for inventory tools.',
+          )
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [token, activeTab, reportType, stockItemModal, refreshKey])
 
   const movementQuery = {
     ...movementFilters,
@@ -949,7 +968,6 @@ export function ProductsInventoryPage({
             role="tab"
             className={activeTab === tab.id ? 'active' : ''}
             onClick={() => {
-              if (tab.id !== 'categories') setCategoryCreateRequest(null)
               setActiveTab(tab.id)
             }}
           >
@@ -960,36 +978,13 @@ export function ProductsInventoryPage({
 
       {error && <ErrorState message={error} retry={() => setRefreshKey((value) => value + 1)} />}
 
-      {activeTab === 'products' && (
-        <ProductsPage
-          token={token}
-          notify={notify}
-          categoryFilterId={categoryProductFilter}
-          onClearCategoryFilter={() => setCategoryProductFilter(null)}
-          onAddCategory={(parentId) => {
-            categoryCreateRequestId.current += 1
-            setCategoryCreateRequest({
-              id: categoryCreateRequestId.current,
-              parentId,
-            })
-            setActiveTab('categories')
-          }}
-        />
-      )}
       {activeTab === 'categories' && (
         <CategoriesPage
           token={token}
           notify={notify}
-          createRequest={categoryCreateRequest}
-          onCreateRequestHandled={(requestId) => {
-            setCategoryCreateRequest((current) =>
-              current?.id === requestId ? null : current,
-            )
-          }}
-          onViewItems={(categoryId) => {
-            setCategoryProductFilter(categoryId)
-            setActiveTab('products')
-          }}
+          selectedProductCategoryId={categoryProductFilter}
+          onViewItems={setCategoryProductFilter}
+          onClearCategoryFilter={() => setCategoryProductFilter(null)}
         />
       )}
 

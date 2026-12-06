@@ -108,6 +108,7 @@ import type {
 } from './purchasingTypes'
 import {
   beginOfflineSync,
+  clearOfflineResponses,
   endOfflineSync,
   readOfflineResponse,
   setNetworkAvailable,
@@ -119,6 +120,8 @@ const API_BASE_URL = (
   'https://api.kalitusi.com/api/v1'
 ).replace(/\/+$/, '')
 const DOWNLOAD_ACCEPT = '*/*'
+const CATALOG_CACHE_MAX_AGE_MS = 2 * 60 * 1000
+const inFlightRequests = new Map<string, Promise<unknown>>()
 
 function salesDocumentPath(category: SalesDocumentCategory): string {
   const routeCategory = category === 'cottage' ? 'cottages' : category
@@ -180,10 +183,11 @@ function formatError(data: unknown, response: Response, path: string): string {
     : 'The request could not be completed.'
 }
 
-async function request<T>(
+async function requestData<T>(
   path: string,
   token?: string,
   init: RequestInit = {},
+  cacheMaxAgeMs = 0,
 ): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
@@ -193,6 +197,17 @@ async function request<T>(
   if (token) headers.set('Authorization', `Token ${token}`)
 
   const cacheable = (init.method ?? 'GET').toUpperCase() === 'GET' && Boolean(token)
+  if (cacheable && cacheMaxAgeMs > 0) {
+    try {
+      const cached = await readOfflineResponse<T>(token!, path)
+      const cacheAge = cached ? Date.now() - cached.lastSyncedAt : -1
+      if (cached && cacheAge >= 0 && cacheAge <= cacheMaxAgeMs) {
+        return cached.value
+      }
+    } catch (cacheError) {
+      console.error('Could not read the encrypted catalog cache.', cacheError)
+    }
+  }
   if (cacheable) beginOfflineSync()
   try {
     let response: Response
@@ -246,6 +261,38 @@ async function request<T>(
     return data as T
   } finally {
     if (cacheable) endOfflineSync()
+  }
+}
+
+async function request<T>(
+  path: string,
+  token?: string,
+  init: RequestInit = {},
+  cacheMaxAgeMs = 0,
+): Promise<T> {
+  const cacheable = (init.method ?? 'GET').toUpperCase() === 'GET' && Boolean(token)
+  if (!cacheable) return requestData<T>(path, token, init, cacheMaxAgeMs)
+
+  const requestKey = `${token}:${path}`
+  const existing = inFlightRequests.get(requestKey)
+  if (existing) return existing as Promise<T>
+
+  const pending = requestData<T>(path, token, init, cacheMaxAgeMs)
+  inFlightRequests.set(requestKey, pending)
+  try {
+    return await pending
+  } finally {
+    if (inFlightRequests.get(requestKey) === pending) {
+      inFlightRequests.delete(requestKey)
+    }
+  }
+}
+
+async function invalidateCatalogCache(token: string, pathPrefix: string) {
+  try {
+    await clearOfflineResponses(token, pathPrefix)
+  } catch (cacheError: unknown) {
+    console.error(`Could not invalidate cached data for ${pathPrefix}.`, cacheError)
   }
 }
 
@@ -900,10 +947,13 @@ export const api = {
       { method: 'POST' },
     )
   },
-  products(token: string) {
-    return request<Product[]>('/staff/products/', token)
+  products(token: string, categoryId?: number) {
+    const path = categoryId === undefined
+      ? '/staff/products/'
+      : `/staff/products/?category=${categoryId}`
+    return request<Product[]>(path, token, {}, CATALOG_CACHE_MAX_AGE_MS)
   },
-  saveProduct(token: string, input: ProductInput, id?: number, imageFile?: File) {
+  async saveProduct(token: string, input: ProductInput, id?: number, imageFile?: File) {
     const path = id ? `/staff/products/${id}/` : '/staff/products/'
     let body: BodyInit = jsonBody(input)
     if (imageFile) {
@@ -918,13 +968,16 @@ export const api = {
       form.append('image_file', imageFile)
       body = form
     }
-    return request<Product>(path, token, {
+    const product = await request<Product>(path, token, {
       method: id ? 'PATCH' : 'POST',
       body,
     })
+    await invalidateCatalogCache(token, '/staff/products/')
+    return product
   },
-  deleteProduct(token: string, id: number) {
-    return request<void>(`/staff/products/${id}/`, token, { method: 'DELETE' })
+  async deleteProduct(token: string, id: number) {
+    await request<void>(`/staff/products/${id}/`, token, { method: 'DELETE' })
+    await invalidateCatalogCache(token, '/staff/products/')
   },
   inventoryOverview(token: string) {
     return request<InventoryOverviewSummary>('/staff/purchasing/inventory/overview/', token)
@@ -1262,17 +1315,22 @@ export const api = {
     return response.blob()
   },
   categories(token: string) {
-    return request<Category[]>('/staff/categories/', token)
+    return request<Category[]>('/staff/categories/', token, {}, CATALOG_CACHE_MAX_AGE_MS)
   },
-  saveCategory(token: string, input: CategoryInput, id?: number) {
+  async saveCategory(token: string, input: CategoryInput, id?: number) {
     const path = id ? `/staff/categories/${id}/` : '/staff/categories/'
-    return request<Category>(path, token, {
+    const category = await request<Category>(path, token, {
       method: id ? 'PATCH' : 'POST',
       body: jsonBody(input),
     })
+    await invalidateCatalogCache(token, '/staff/categories/')
+    await invalidateCatalogCache(token, '/staff/products/')
+    return category
   },
-  deleteCategory(token: string, id: number) {
-    return request<void>(`/staff/categories/${id}/`, token, { method: 'DELETE' })
+  async deleteCategory(token: string, id: number) {
+    await request<void>(`/staff/categories/${id}/`, token, { method: 'DELETE' })
+    await invalidateCatalogCache(token, '/staff/categories/')
+    await invalidateCatalogCache(token, '/staff/products/')
   },
   lodges(token: string) {
     return request<Lodge[]>('/staff/lodges/', token)

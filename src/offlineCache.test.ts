@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   clearOfflineCache,
+  clearOfflineResponses,
   getOfflineCacheInfo,
   readOfflineResponse,
   storeOfflineResponse,
@@ -49,6 +50,22 @@ describe('encrypted offline response cache', () => {
     await expect(readOfflineResponse(firstToken, path)).resolves.toBeNull()
     await expect(readOfflineResponse(secondToken, path)).resolves.toMatchObject({
       value: { username: 'second' },
+    })
+  })
+
+  it('invalidates only cached endpoints matching the requested prefix', async () => {
+    vi.stubGlobal('crypto', globalThis.crypto)
+    const token = nextToken()
+    await storeOfflineResponse(token, '/staff/products/', [{ id: 1 }])
+    await storeOfflineResponse(token, '/staff/products/?category=4', [{ id: 2 }])
+    await storeOfflineResponse(token, '/staff/categories/', [{ id: 3 }])
+
+    await clearOfflineResponses(token, '/staff/products/')
+
+    await expect(readOfflineResponse(token, '/staff/products/')).resolves.toBeNull()
+    await expect(readOfflineResponse(token, '/staff/products/?category=4')).resolves.toBeNull()
+    await expect(readOfflineResponse(token, '/staff/categories/')).resolves.toMatchObject({
+      value: [{ id: 3 }],
     })
   })
 

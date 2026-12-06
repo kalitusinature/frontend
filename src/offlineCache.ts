@@ -240,6 +240,30 @@ export async function readOfflineResponse<T>(
   }
 }
 
+export async function clearOfflineResponses(
+  token: string,
+  pathPrefix: string,
+): Promise<void> {
+  const owner = await ownerId(token)
+  const database = await openDatabase()
+  const readTransaction = database.transaction('responses', 'readonly')
+  const records = await requestResult(
+    readTransaction.objectStore('responses').index('owner').getAll(owner) as IDBRequest<CachedResponse[]>,
+  )
+  await transactionDone(readTransaction)
+
+  const matchingIds = records
+    .filter((record) => record.path.startsWith(pathPrefix))
+    .map((record) => record.id)
+  if (!matchingIds.length) return
+
+  const writeTransaction = database.transaction('responses', 'readwrite')
+  const store = writeTransaction.objectStore('responses')
+  matchingIds.forEach((id) => store.delete(id))
+  await transactionDone(writeTransaction)
+  notifyStatus()
+}
+
 export async function getOfflineCacheInfo(token: string): Promise<OfflineCacheInfo> {
   const owner = await ownerId(token)
   const database = await openDatabase()
