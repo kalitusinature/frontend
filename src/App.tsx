@@ -160,9 +160,11 @@ function staffRequestTargetFromUrl(search: string): StaffRequestNavigationTarget
 function App() {
   const passwordResetRequested =
     new URLSearchParams(window.location.search).get('reset') === '1'
+  const staffHandoffCode =
+    new URLSearchParams(window.location.hash.slice(1)).get('staff-login') ?? ''
   const [token, setToken] = useState(
     () =>
-      passwordResetRequested
+      passwordResetRequested || staffHandoffCode
         ? ''
         : window.sessionStorage.getItem('kalitusi-admin-token') ?? '',
   )
@@ -196,7 +198,9 @@ function App() {
   } | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notice, setNotice] = useState('')
-  const [checkingToken, setCheckingToken] = useState(Boolean(token))
+  const [checkingToken, setCheckingToken] = useState(
+    Boolean(token) || Boolean(staffHandoffCode),
+  )
   const [authError, setAuthError] = useState('')
   const [pageAccess, setPageAccess] = useState<StaffPageAccess | null>(null)
   const [pageAccessError, setPageAccessError] = useState('')
@@ -210,6 +214,7 @@ function App() {
     NotificationPermission | 'unsupported'
   >(() => ('Notification' in window ? Notification.permission : 'unsupported'))
   const previousIncomingCounts = useRef<IncomingCounts | null>(null)
+  const staffHandoffAttempted = useRef(false)
   const realtime = useStaffCommunicationRealtime(
     token,
     Boolean(pageAccess?.pages.includes('messages-calls')),
@@ -514,7 +519,7 @@ function App() {
     }
   }, [pageAccessRetry, token])
 
-  const handleLogin = (result: LoginResponse) => {
+  const handleLogin = useCallback((result: LoginResponse) => {
     window.sessionStorage.setItem('kalitusi-admin-token', result.token)
     window.sessionStorage.setItem('kalitusi-admin-user', result.username)
     setToken(result.token)
@@ -530,7 +535,30 @@ function App() {
     const page = result.must_change_password ? 'account' : 'dashboard'
     activePageRef.current = page
     setActivePage(page)
-  }
+  }, [])
+
+  useEffect(() => {
+    if (!staffHandoffCode || staffHandoffAttempted.current) return
+    staffHandoffAttempted.current = true
+
+    window.history.replaceState(
+      {},
+      document.title,
+      window.location.pathname + window.location.search,
+    )
+    window.sessionStorage.removeItem('kalitusi-admin-token')
+    window.sessionStorage.removeItem('kalitusi-admin-user')
+    void api.redeemStaffLoginHandoff(staffHandoffCode)
+      .then(handleLogin)
+      .catch((error: unknown) => {
+        setAuthError(
+          error instanceof ApiError
+            ? error.message
+            : 'Could not complete staff sign-in. Please sign in again.',
+        )
+        setCheckingToken(false)
+      })
+  }, [handleLogin, staffHandoffCode])
 
   const handleTokenChanged = (nextToken: string) => {
     window.sessionStorage.setItem('kalitusi-admin-token', nextToken)

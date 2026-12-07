@@ -352,6 +352,12 @@ export const api = {
       body: jsonBody({ username, password }),
     })
   },
+  redeemStaffLoginHandoff(code: string) {
+    return request<LoginResponse>('/auth/staff-handoff/exchange/', undefined, {
+      method: 'POST',
+      body: jsonBody({ code }),
+    })
+  },
   requestStaffPasswordReset(email: string) {
     return request<{ detail: string }>('/auth/password-reset/', undefined, {
       method: 'POST',
