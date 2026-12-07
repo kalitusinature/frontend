@@ -310,6 +310,23 @@ export interface SupportTicket {
   created_at: string
 }
 
+export type ServiceInquiryType =
+  | 'art-crafts'
+  | 'night-camping'
+  | 'outside-catering'
+  | 'fort-portal-tours'
+
+export interface ServiceInquiry {
+  id: number
+  service_type: ServiceInquiryType
+  service_type_label: string
+  name: string
+  email: string
+  phone: string
+  message: string
+  created_at: string
+}
+
 export interface Reservation {
   id: number
   reference: string

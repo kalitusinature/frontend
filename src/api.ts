@@ -30,6 +30,8 @@ import type {
   SalesDocument,
   SalesDocumentCategory,
   SalesDocumentInput,
+  ServiceInquiry,
+  ServiceInquiryType,
   StaffAccount,
   StaffCreateInput,
   StaffUser,
@@ -717,6 +719,18 @@ export const api = {
     const params = new URLSearchParams({ page: String(page) })
     return request<Paginated<SupportTicket>>(
       `/staff/support-tickets/?${params.toString()}`,
+      token,
+    )
+  },
+  serviceInquiries(
+    token: string,
+    page = 1,
+    serviceType?: ServiceInquiryType,
+  ) {
+    const params = new URLSearchParams({ page: String(page) })
+    if (serviceType) params.set('service_type', serviceType)
+    return request<Paginated<ServiceInquiry>>(
+      `/staff/service-inquiries/?${params.toString()}`,
       token,
     )
   },

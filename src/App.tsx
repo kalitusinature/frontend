@@ -31,6 +31,7 @@ import { LodgesPage } from './pages/LodgesPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { ChatPage } from './pages/ChatPage'
 import { SupportTicketsPage } from './pages/SupportTicketsPage'
+import { ServiceInquiriesPage } from './pages/ServiceInquiriesPage'
 import { ProductsInventoryPage } from './pages/ProductsInventoryPage'
 import { ReservationsPage } from './pages/ReservationsPage'
 import { POSPage } from './pages/POSPage'
@@ -70,6 +71,7 @@ export type PageId =
   | 'chats'
   | 'messages-calls'
   | 'support-tickets'
+  | 'service-inquiries'
   | 'products'
   | 'reservations'
   | 'payment-receipts'
@@ -100,6 +102,7 @@ const navigation = [
   { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
   { id: 'chats', label: 'Customer chat', icon: MessageCircle },
   { id: 'support-tickets', label: 'Support tickets', icon: Mail },
+  { id: 'service-inquiries', label: 'Service inquiries', icon: MessageSquare },
   { id: 'messages-calls', label: 'Messages', icon: MessageSquare },
   { id: 'staff', label: 'Staff Management', icon: UsersRound },
   { id: 'attendance', label: 'Attendance', icon: ClipboardCheck },
@@ -843,6 +846,9 @@ function App() {
           )}
           {activePage === 'support-tickets' && (
             <SupportTicketsPage token={token} />
+          )}
+          {activePage === 'service-inquiries' && (
+            <ServiceInquiriesPage token={token} />
           )}
           {activePage === 'products' && (
             <ProductsInventoryPage
