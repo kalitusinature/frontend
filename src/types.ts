@@ -127,7 +127,7 @@ export interface Order {
   id: number
   number: string
   status: OrderStatus
-  order_type: 'dine_in' | 'lodge' | 'external_business'
+  order_type: 'dine_in' | 'lodge' | 'farm_sale' | 'external_business'
   location: string
   guest_name: string
   phone: string

@@ -729,7 +729,7 @@ categoryFilterId: number
                     checked={draft.is_menu_visible}
                     onChange={(event) => setDraft({ ...draft, is_menu_visible: event.target.checked })}
                   />
-                  <span><strong>Show on guest menu</strong><small>Hide it from the public menu without deleting it.</small></span>
+                  <span><strong>Show on public website</strong><small>Hide it from the Farm page and public menu without deleting the product.</small></span>
                 </label>
                 <label className="toggle-row">
                   <input

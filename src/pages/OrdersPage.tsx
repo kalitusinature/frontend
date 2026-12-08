@@ -351,7 +351,11 @@ export function OrdersPage({
                     <td>
                       <div className="order-table-cell">
                         <strong>
-                          {order.order_type === 'dine_in' ? 'Dine in' : 'Lodge / cottage'}
+                          {order.order_type === 'dine_in'
+                            ? 'Dine in'
+                            : order.order_type === 'farm_sale'
+                              ? 'Farm Sale'
+                              : 'Lodge / cottage'}
                         </strong>
                         <small>{order.location}</small>
                       </div>
@@ -454,7 +458,13 @@ export function OrdersPage({
                   </div>
                   <div className="orders-mobile-field">
                     <span>Service</span>
-                    <strong>{order.order_type === 'dine_in' ? 'Dine in' : 'Lodge / cottage'}</strong>
+                    <strong>
+                      {order.order_type === 'dine_in'
+                        ? 'Dine in'
+                        : order.order_type === 'farm_sale'
+                          ? 'Farm Sale'
+                          : 'Lodge / cottage'}
+                    </strong>
                     <small>{order.location}</small>
                   </div>
                   <div className="orders-mobile-field">
@@ -570,7 +580,11 @@ export function OrdersPage({
             <div className="order-detail-field">
               <span>Service</span>
               <strong>
-                {selectedOrder.order_type === 'dine_in' ? 'Dine in' : 'Lodge / cottage'}
+                {selectedOrder.order_type === 'dine_in'
+                  ? 'Dine in'
+                  : selectedOrder.order_type === 'farm_sale'
+                    ? 'Farm Sale'
+                    : 'Lodge / cottage'}
               </strong>
             </div>
             <div className="order-detail-field">
