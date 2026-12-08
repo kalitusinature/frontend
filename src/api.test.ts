@@ -35,9 +35,11 @@ describe('sales document endpoints', () => {
       amount_paid_ugx: 0,
       items: [],
     })
+    await api.resendCottageInvoiceEmail('token', 42)
 
     expect(requestedUrls[0]).toContain('/staff/invoices/cottages/?page=1')
     expect(requestedUrls[1]).toContain('/staff/invoices/cottages/')
+    expect(requestedUrls[2]).toContain('/staff/invoices/cottages/42/resend-email/')
   })
 })
 

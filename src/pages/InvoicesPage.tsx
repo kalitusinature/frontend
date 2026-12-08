@@ -36,6 +36,7 @@ type Invoice = {
   number: string
   category: SalesDocumentCategory
   date: string
+  dueDate: string
   customerName: string
   companyName: string
   customerEmail: string
@@ -145,6 +146,7 @@ function createBlankInvoice(category: SalesDocumentCategory = 'menu'): Invoice {
     number: newInvoiceNumber(),
     category,
     date: localDate(),
+    dueDate: '',
     customerName: '',
     companyName: '',
     customerEmail: '',
@@ -251,6 +253,14 @@ function InvoiceDocument({ invoice, logoUrl }: { invoice: Invoice; logoUrl: stri
             <span className="invoice-document-meta-label">Date:</span>
             <strong className="invoice-document-meta-value invoice-document-date-value">{dateLabel}</strong>
           </div>
+          {invoice.dueDate && (
+            <div className="invoice-document-meta-line">
+              <span className="invoice-document-meta-label">Due date:</span>
+              <strong className="invoice-document-meta-value invoice-document-date-value">
+                {formatInvoiceDate(invoice.dueDate)}
+              </strong>
+            </div>
+          )}
         </div>
       </section>
       <table className="invoice-document-table">
@@ -302,7 +312,7 @@ function InvoiceDocument({ invoice, logoUrl }: { invoice: Invoice; logoUrl: stri
           <div className="invoice-document-payment-line">
             <span>AIRTEL PAY 4396292</span>
             <span>MOMO 571554</span>
-            <span>TEL. 0200 907 407</span>
+            <span>TEL. 0200907407 / 0393101675</span>
           </div>
           {invoice.note && <p className="invoice-document-note">{invoice.note}</p>}
         </div>
@@ -359,6 +369,7 @@ export function InvoicesPage({
   const [previewOpen, setPreviewOpen] = useState(false)
   const [clearItemsOpen, setClearItemsOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [resendingInvoiceId, setResendingInvoiceId] = useState<number | null>(null)
   const [ledgerPage, setLedgerPage] = useState(1)
   const [ledgerRefresh, setLedgerRefresh] = useState(0)
   const [ledgerResult, setLedgerResult] = useState<{
@@ -450,12 +461,16 @@ export function InvoicesPage({
       ? 'Unavailable'
       : `${ledgerCount} document${ledgerCount === 1 ? '' : 's'}`
 
+  const enteredItems = useMemo(
+    () => invoice.items.filter((item) => item.description.trim() || item.unitPrice.trim()),
+    [invoice.items],
+  )
   const total = useMemo(
-    () => invoice.items.reduce(
+    () => enteredItems.reduce(
       (sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0),
       0,
     ),
-    [invoice.items],
+    [enteredItems],
   )
   const paid = Number(invoice.amountPaid) || 0
 
@@ -507,8 +522,10 @@ export function InvoicesPage({
   }
 
   const validate = (): string => {
-    if (!invoice.items.length) return 'Add at least one item before printing or sharing.'
-    for (const item of invoice.items) {
+    if (!enteredItems.length && invoice.kind === 'receipt') {
+      return 'Add at least one item before creating a receipt.'
+    }
+    for (const item of enteredItems) {
       if (!item.description.trim()) return 'Enter a description for every invoice item.'
       if (!Number.isSafeInteger(Number(item.quantity)) || Number(item.quantity) < 1) {
         return 'Each quantity must be a whole number greater than zero.'
@@ -562,10 +579,11 @@ export function InvoicesPage({
       service: invoice.service.trim(),
       location: invoice.location.trim(),
       document_date: invoice.date,
+      due_date: invoice.dueDate || null,
       note: invoice.note.trim(),
       payment_method: invoice.paymentMethod,
       amount_paid_ugx: paid,
-      items: invoice.items.map((item) => ({
+      items: enteredItems.map((item) => ({
         ...(item.productId ? { product_id: item.productId } : {}),
         description: item.description.trim(),
         quantity: Number(item.quantity),
@@ -593,6 +611,7 @@ export function InvoicesPage({
         service: saved.service,
         location: saved.location,
         date: saved.document_date,
+        dueDate: saved.due_date ?? '',
         startDate: saved.start_date ?? '',
         endDate: saved.end_date ?? '',
         lodgeId: saved.lodge ?? undefined,
@@ -612,6 +631,24 @@ export function InvoicesPage({
       setError(saveError instanceof Error ? saveError.message : 'Could not save this document.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const resendInvoiceEmail = async (documentId: number) => {
+    setResendingInvoiceId(documentId)
+    setError('')
+    try {
+      await api.resendCottageInvoiceEmail(token, documentId)
+      setLedgerRefresh((value) => value + 1)
+      notify('Cottage invoice email resend requested.')
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Could not resend the cottage invoice email.',
+      )
+    } finally {
+      setResendingInvoiceId(null)
     }
   }
 
@@ -830,6 +867,7 @@ export function InvoicesPage({
       number: saved.number,
       category: saved.category,
       date: saved.document_date,
+      dueDate: saved.due_date ?? '',
       customerName: saved.customer_name,
       companyName: saved.company_name,
       customerEmail: saved.customer_email,
@@ -1000,6 +1038,15 @@ export function InvoicesPage({
                         }}
                       />
                     </FormField>
+                    {category === 'cottage' && (
+                      <FormField label="Invoice due date (optional)">
+                        <input
+                          type="date"
+                          value={invoice.dueDate}
+                          onChange={(event) => updateInvoice({ dueDate: event.target.value })}
+                        />
+                      </FormField>
+                    )}
                     <FormField label="Check-out">
                       <input
                         type="date"
@@ -1256,6 +1303,11 @@ export function InvoicesPage({
           {invoice.kind === 'receipt' && paid < 1 && (
             <p className="invoice-inline-notice">Enter the payment received before issuing a receipt.</p>
           )}
+          {invoice.kind === 'invoice' && enteredItems.length === 0 && (
+            <p className="invoice-inline-notice">
+              This empty invoice can be saved as a zero-value accounting record.
+            </p>
+          )}
           {error && <div className="form-error" role="alert">{error}</div>}
           <div className="invoice-actions">
             <button
@@ -1278,7 +1330,6 @@ export function InvoicesPage({
             <button
               type="button"
               className="button button-danger invoice-reset"
-              disabled={category === 'cottage' && cottageSource === 'reservation'}
               onClick={() => setClearItemsOpen(true)}
             >
               <Trash2 size={15} /> Clear items
@@ -1327,13 +1378,47 @@ export function InvoicesPage({
                   <strong>{formatUGX(saved.total_ugx)}</strong>
                   <small>Paid {formatUGX(saved.amount_paid_ugx)} · Due {formatUGX(saved.balance_ugx)}</small>
                 </div>
-                <button
-                  type="button"
-                  className="button button-outline button-small"
-                  onClick={() => loadSavedDocument(saved)}
-                >
-                  <Eye size={14} /> Open
-                </button>
+                {saved.category === 'cottage' && saved.document_type === 'invoice' && saved.reservation && (
+                  <div className={`invoice-email-status invoice-email-status-${saved.invoice_email_status || 'pending'}`}>
+                    <span>
+                      Invoice email: {saved.invoice_email_status === 'sent'
+                        ? 'Sent'
+                        : saved.invoice_email_status === 'failed'
+                          ? 'Failed'
+                          : 'Pending'}
+                      {saved.invoice_email_recipient ? ` · ${saved.invoice_email_recipient}` : ''}
+                    </span>
+                    {saved.invoice_email_sent_at && (
+                      <small>Sent {new Date(saved.invoice_email_sent_at).toLocaleString()}</small>
+                    )}
+                    {saved.invoice_email_last_attempt_at && saved.invoice_email_status !== 'sent' && (
+                      <small>Last attempt {new Date(saved.invoice_email_last_attempt_at).toLocaleString()}</small>
+                    )}
+                    {saved.invoice_email_error && <small>{saved.invoice_email_error}</small>}
+                  </div>
+                )}
+                <div className="invoice-ledger-actions">
+                  <button
+                    type="button"
+                    className="button button-outline button-small"
+                    onClick={() => loadSavedDocument(saved)}
+                  >
+                    <Eye size={14} /> Open
+                  </button>
+                  {saved.category === 'cottage' &&
+                    saved.document_type === 'invoice' &&
+                    saved.reservation &&
+                    ['', 'pending', 'sent', 'failed'].includes(saved.invoice_email_status) && (
+                      <button
+                        type="button"
+                        className="button button-outline button-small"
+                        disabled={resendingInvoiceId === saved.id}
+                        onClick={() => void resendInvoiceEmail(saved.id)}
+                      >
+                        {resendingInvoiceId === saved.id ? 'Sending…' : 'Resend Email'}
+                      </button>
+                    )}
+                </div>
               </article>
             ))}
           </div>
@@ -1367,7 +1452,7 @@ export function InvoicesPage({
       {clearItemsOpen && (
         <Modal
           title="Clear invoice items?"
-          subtitle="This removes the current line items and resets the amount paid. Saved ledger records are not deleted."
+          subtitle="This clears the current line items and resets the amount paid. An empty invoice can still be saved as a zero-value accounting record."
           onClose={() => setClearItemsOpen(false)}
         >
           <div className="invoice-clear-actions">
@@ -1381,7 +1466,7 @@ export function InvoicesPage({
                 mutateInvoice((current) => ({
                   ...current,
                   amountPaid: '0',
-                  items: [{ id: Date.now(), description: '', quantity: '1', unitPrice: '' }],
+                  items: [],
                 }))
                 setError('')
                 setClearItemsOpen(false)

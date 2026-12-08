@@ -936,6 +936,13 @@ export const api = {
       body: jsonBody(input),
     })
   },
+  resendCottageInvoiceEmail(token: string, documentId: number) {
+    return request<SalesDocument>(
+      `/staff/invoices/cottages/${documentId}/resend-email/`,
+      token,
+      { method: 'POST' },
+    )
+  },
   async downloadPaymentReceipt(token: string, paymentId: number) {
     const headers = new Headers({ Accept: DOWNLOAD_ACCEPT })
     headers.set('Authorization', `Token ${token}`)

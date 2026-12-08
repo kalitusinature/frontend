@@ -449,6 +449,7 @@ export interface SalesDocument {
   service: string
   location: string
   document_date: string
+  due_date: string | null
   start_date: string | null
   end_date: string | null
   note: string
@@ -460,6 +461,11 @@ export interface SalesDocument {
   lodge_name: string
   reservation: number | null
   reservation_reference: string
+  invoice_email_status: '' | 'pending' | 'sent' | 'failed'
+  invoice_email_recipient: string
+  invoice_email_last_attempt_at: string | null
+  invoice_email_sent_at: string | null
+  invoice_email_error: string
   created_at: string
   items: SalesDocumentItem[]
 }
@@ -473,6 +479,7 @@ export interface SalesDocumentInput {
   service: string
   location: string
   document_date: string
+  due_date?: string | null
   start_date?: string | null
   end_date?: string | null
   note: string
