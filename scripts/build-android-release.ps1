@@ -2,7 +2,8 @@ param(
     [string]$ReleaseNotes = 'Kalitusi Admin update.',
     [switch]$Mandatory,
     [int]$MinimumSupportedVersionCode = 1,
-    [switch]$DisableAnnouncement
+    [switch]$DisableAnnouncement,
+    [switch]$AllowPublishedVersionRebuild
 )
 
 $ErrorActionPreference = 'Stop'
@@ -57,7 +58,10 @@ if ($MinimumSupportedVersionCode -lt 1 -or $MinimumSupportedVersionCode -gt $rel
 $versionManifestPath = Join-Path $portalRoot 'public\version.json'
 if (Test-Path $versionManifestPath) {
     $currentRelease = Get-Content -Raw $versionManifestPath | ConvertFrom-Json
-    if ($releaseVersionCode -le [int]$currentRelease.versionCode) {
+    if ($releaseVersionCode -lt [int]$currentRelease.versionCode) {
+        throw "versionCode $releaseVersionCode is lower than the published versionCode $($currentRelease.versionCode)."
+    }
+    if ($releaseVersionCode -eq [int]$currentRelease.versionCode -and -not $AllowPublishedVersionRebuild) {
         throw "versionCode $releaseVersionCode must be higher than the published versionCode $($currentRelease.versionCode)."
     }
 }
@@ -220,7 +224,7 @@ try {
         enabled = -not $DisableAnnouncement
         versionName = $releaseVersionName
         versionCode = $releaseVersionCode
-        apkUrl = "https://admin.kalitusi.com/downloads/$apkFileName"
+        apkUrl = "https://downloads.admin.kalitusi.com/app/$apkFileName"
         apkSha256 = (Get-FileHash -Path $publicApkPath -Algorithm SHA256).Hash.ToLowerInvariant()
         apkSizeBytes = [long](Get-Item -Path $publicApkPath).Length
         releaseNotes = $ReleaseNotes.Trim()

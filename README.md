@@ -57,12 +57,19 @@ To publish a release:
    release script verifies the package and signer, creates a versioned APK in
    `public/downloads/`, and writes its SHA-256, size, and release metadata to
    `public/version.json`.
+   Use `-AllowPublishedVersionRebuild` only when rebuilding and re-signing the
+   same versionCode for a correction; normal releases must always use a higher
+   versionCode.
 3. Deploy the site with the APK and `version.json`. Announcements are enabled
    by default; use `-DisableAnnouncement` to stage a release without prompting
    staff. The `enabled`, `releaseNotes`, `mandatory`, and
    `minimumSupportedVersionCode` can be edited in `version.json` without
    rebuilding the APK. Keep the generated APK URL, checksum, size, and version
    fields intact when editing the feed.
+
+   Direct APK downloads are served from
+   `https://downloads.admin.kalitusi.com/app/`; the native updater only trusts
+   that Cloudflare host and `/app/` paths for APK downloads.
 
 The release script refuses a versionCode that is not higher than the published
 one, and it will not generate a replacement signing key if the original key

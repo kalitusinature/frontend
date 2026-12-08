@@ -36,6 +36,7 @@ final class UpdateManager {
     private static final String VERSION_ENDPOINT = "https://admin.kalitusi.com/version.json";
     private static final String PREFERENCES = "kalitusi_android_updates";
     private static final String TRUSTED_HOST = "admin.kalitusi.com";
+    private static final String TRUSTED_DOWNLOAD_HOST = "downloads.admin.kalitusi.com";
     private static final int TIMEOUT_MILLIS = 15000;
     private static final long MAX_MANIFEST_BYTES = 64 * 1024;
     private static final long MAX_APK_BYTES = 150L * 1024L * 1024L;
@@ -259,12 +260,12 @@ final class UpdateManager {
     private static URL validateTrustedUrl(String value) throws Exception {
         URL url = new URL(value);
         if (!"https".equalsIgnoreCase(url.getProtocol())
-                || !TRUSTED_HOST.equalsIgnoreCase(url.getHost())
+                || !TRUSTED_DOWNLOAD_HOST.equalsIgnoreCase(url.getHost())
                 || (url.getPort() != -1 && url.getPort() != 443)
                 || url.getUserInfo() != null
                 || url.getQuery() != null
                 || url.getRef() != null
-                || !url.getPath().startsWith("/downloads/")) {
+                || !url.getPath().startsWith("/app/")) {
             throw new IOException("The update APK URL is not trusted.");
         }
         return url;
@@ -272,7 +273,8 @@ final class UpdateManager {
 
     private static HttpsURLConnection openHttps(URL url) throws IOException {
         if (!"https".equalsIgnoreCase(url.getProtocol())
-                || !TRUSTED_HOST.equalsIgnoreCase(url.getHost())
+                || !(TRUSTED_HOST.equalsIgnoreCase(url.getHost())
+                || TRUSTED_DOWNLOAD_HOST.equalsIgnoreCase(url.getHost()))
                 || (url.getPort() != -1 && url.getPort() != 443)) {
             throw new IOException("The update server is not trusted.");
         }

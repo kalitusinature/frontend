@@ -1,12 +1,12 @@
 {
     "schemaVersion":  1,
-    "enabled": true,
+    "enabled":  true,
     "versionName":  "1.0.4",
     "versionCode":  5,
-    "apkUrl":  "https://admin.kalitusi.com/downloads/kalitusi-staff-1.0.4-5.apk",
-    "apkSha256":  "bcab6905158b1f388d855cbb56a71d4e364ed8c64bd172ea8784bd8a5aa764df",
+    "apkUrl":  "https://downloads.admin.kalitusi.com/app/kalitusi-staff-1.0.4-5.apk",
+    "apkSha256":  "7bbe04b465f9d9e2d6fea0853b45edbdbd6e6c2c4703c7a0587916de29488400",
     "apkSizeBytes":  3135195,
-    "releaseNotes":  "Kalitusi Admin update.",
+    "releaseNotes":  "Kalitusi Admin update with direct Cloudflare APK updates.",
     "releaseDate":  "2026-12-08",
     "mandatory":  false,
     "minimumSupportedVersionCode":  1
