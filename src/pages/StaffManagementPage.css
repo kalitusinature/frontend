@@ -1,12 +1,14 @@
 .staff-page {
   display: grid;
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
 .staff-page > .page-heading {
   align-items: flex-end;
   gap: clamp(18px, 3vw, 36px);
+  min-width: 0;
   margin-bottom: 0;
 }
 
@@ -18,6 +20,7 @@
 .staff-tabs {
   display: flex;
   min-width: 0;
+  max-width: 100%;
   flex: 0 1 auto;
   justify-content: flex-end;
   gap: 5px;
@@ -581,8 +584,10 @@
 }
 
 .staff-table-wrap {
+  min-width: 0;
   max-width: 100%;
   overflow: auto;
+  overscroll-behavior-x: contain;
 }
 
 .staff-table {

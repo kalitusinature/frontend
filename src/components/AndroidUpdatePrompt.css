@@ -1,0 +1,45 @@
+.android-update-modal .modal-heading > button {
+  display: none;
+}
+
+.android-update-modal .android-update-details {
+  display: grid;
+  gap: 18px;
+}
+
+.android-update-versions {
+  display: grid;
+  gap: 9px;
+  color: #64736b;
+  font-size: 13px;
+}
+
+.android-update-versions span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.android-update-versions strong {
+  color: #20362b;
+  font-size: 15px;
+}
+
+.android-update-release-notes {
+  margin: 0;
+  color: #65756c;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.android-update-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.android-update-error {
+  color: #a53d2e;
+  font-size: 12px;
+}

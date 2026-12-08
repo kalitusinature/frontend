@@ -830,6 +830,41 @@
   line-height: 1.5;
 }
 
+.android-about-card {
+  max-width: 760px;
+}
+
+.android-about-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.android-about-details > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.android-about-details dt {
+  color: #849189;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.android-about-details dd {
+  overflow-wrap: anywhere;
+  margin: 0;
+  color: #33463b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.android-about-details .android-about-notes {
+  grid-column: 1 / -1;
+}
+
 .settings-logo-copy input[type="file"] {
   position: absolute;
   width: 1px;
@@ -889,6 +924,10 @@
 
 @media (max-width: 540px) {
   .settings-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .android-about-details {
     grid-template-columns: minmax(0, 1fr);
   }
 

@@ -53,6 +53,7 @@ import { configureSystemPreferences, formatTodayLabel } from './utils'
 import { InstallAppButton } from './components/InstallAppButton'
 import { BrowserNotificationsButton } from './components/BrowserNotificationsButton'
 import { NotificationCenter } from './components/NotificationCenter'
+import { AndroidUpdatePrompt } from './components/AndroidUpdatePrompt'
 import { OfflineStatusIndicator } from './components/OfflineStatusIndicator'
 import { useStaffCommunicationRealtime } from './staffCommunicationRealtime'
 import { PageLoadingScreen } from './components/ui'
@@ -610,31 +611,44 @@ function App() {
   }
 
   if (checkingToken) {
-    return <PageLoadingScreen label="Checking your secure session…" delay={0} />
+    return (
+      <>
+        <AndroidUpdatePrompt />
+        <PageLoadingScreen label="Checking your secure session…" delay={0} />
+      </>
+    )
   }
 
   if (!token) {
-    return <LoginPage onLogin={handleLogin} initialError={authError} />
+    return (
+      <>
+        <AndroidUpdatePrompt />
+        <LoginPage onLogin={handleLogin} initialError={authError} />
+      </>
+    )
   }
   if (!pageAccess) {
     return (
-      <main className="page-access-error" role="alert">
-        <h1>Page access could not be loaded</h1>
-        <p>{pageAccessError || 'Your role permissions must be checked before opening the staff portal.'}</p>
-        <button
-          type="button"
-          className="button button-primary"
-          onClick={() => {
-            setCheckingToken(true)
-            setPageAccessRetry((value) => value + 1)
-          }}
-        >
-          Retry
-        </button>
-        <button type="button" className="button button-outline" onClick={() => void handleLogout()}>
-          Sign out
-        </button>
-      </main>
+      <>
+        <AndroidUpdatePrompt />
+        <main className="page-access-error" role="alert">
+          <h1>Page access could not be loaded</h1>
+          <p>{pageAccessError || 'Your role permissions must be checked before opening the staff portal.'}</p>
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={() => {
+              setCheckingToken(true)
+              setPageAccessRetry((value) => value + 1)
+            }}
+          >
+            Retry
+          </button>
+          <button type="button" className="button button-outline" onClick={() => void handleLogout()}>
+            Sign out
+          </button>
+        </main>
+      </>
     )
   }
 
@@ -968,6 +982,7 @@ function App() {
           </button>
         </div>
       )}
+      <AndroidUpdatePrompt />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import {
   Building2,
   Bell,
@@ -10,6 +10,7 @@ import {
   Save,
   Settings2,
   Shield,
+  Smartphone,
   Trash2,
   UsersRound,
   X,
@@ -33,9 +34,19 @@ import type {
 import { formatDateTime } from '../utils'
 import { ErrorState, LoadingState, Modal, PageHeading } from '../components/ui'
 import { NotificationSettingsPanel } from '../components/NotificationCenter'
+import {
+  fetchAndroidRelease,
+  getAndroidAppVersion,
+  getLastAndroidUpdateCheck,
+  hasAndroidUpdate,
+  isAndroidUpdateMandatory,
+  openAndroidUpdater,
+  saveLastAndroidUpdateCheck,
+  type AndroidReleaseInfo,
+} from '../androidUpdates'
 import './SettingsPage.css'
 
-type SettingsTab = 'business' | 'general' | 'users' | 'accounting' | 'communications' | 'notifications'
+type SettingsTab = 'business' | 'general' | 'users' | 'accounting' | 'communications' | 'notifications' | 'about'
 
 const settingsTabs: Array<{
   id: SettingsTab
@@ -48,6 +59,7 @@ const settingsTabs: Array<{
   { id: 'accounting', label: 'Accounting settings', icon: Shield },
   { id: 'communications', label: 'Messages', icon: MessageSquare },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'about', label: 'About', icon: Smartphone },
 ]
 
 const businessFields: Array<{
@@ -111,6 +123,20 @@ function SettingsPage({
   onConfigurationChange,
 }: SettingsPageProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('business')
+  const androidApp = useMemo(() => getAndroidAppVersion(), [])
+  const [androidRelease, setAndroidRelease] = useState<AndroidReleaseInfo | null>(null)
+  const [androidUpdateLoading, setAndroidUpdateLoading] = useState(false)
+  const [androidUpdateError, setAndroidUpdateError] = useState('')
+  const [androidLastChecked, setAndroidLastChecked] = useState(() => {
+    const saved = getLastAndroidUpdateCheck()
+    if (saved) return saved
+    const timestamp = Number(
+      new URLSearchParams(window.location.search).get('kalitusiUpdateLastCheck'),
+    )
+    return Number.isFinite(timestamp) && timestamp > 0
+      ? new Date(timestamp).toISOString()
+      : ''
+  })
   const [configuration, setConfiguration] = useState<SystemConfiguration | null>(null)
   const [capabilities, setCapabilities] = useState<SettingsCapabilities | null>(null)
   const [users, setUsers] = useState<StaffUser[]>([])
@@ -142,6 +168,35 @@ function SettingsPage({
     () => logoFile ? URL.createObjectURL(logoFile) : '',
     [logoFile],
   )
+  const availableSettingsTabs = useMemo(
+    () => settingsTabs.filter(({ id }) => id !== 'about' || androidApp !== null),
+    [androidApp],
+  )
+
+  const refreshAndroidRelease = useCallback(async () => {
+    if (!androidApp) return
+    setAndroidUpdateLoading(true)
+    setAndroidUpdateError('')
+    try {
+      const release = await fetchAndroidRelease()
+      setAndroidRelease(release)
+      const checkedAt = new Date().toISOString()
+      setAndroidLastChecked(checkedAt)
+      saveLastAndroidUpdateCheck(checkedAt)
+    } catch (cause: unknown) {
+      setAndroidUpdateError(getErrorMessage(cause, 'Update information could not be loaded.'))
+    } finally {
+      setAndroidUpdateLoading(false)
+    }
+  }, [androidApp])
+
+  useEffect(() => {
+    if (!androidApp) return
+    const timer = window.setTimeout(() => {
+      void refreshAndroidRelease()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [androidApp, refreshAndroidRelease])
 
   useEffect(() => {
     return () => {
@@ -430,8 +485,14 @@ function SettingsPage({
     return <ErrorState message={error || 'System settings are unavailable.'} />
   }
 
-  const currentTab = settingsTabs.find((tab) => tab.id === activeTab) ?? settingsTabs[0]
+  const currentTab = availableSettingsTabs.find((tab) => tab.id === activeTab) ?? availableSettingsTabs[0]
   const TabIcon = currentTab.icon
+  const androidUpdateAvailable = Boolean(
+    androidApp && androidRelease && hasAndroidUpdate(androidApp, androidRelease),
+  )
+  const androidUpdateMandatory = Boolean(
+    androidApp && androidRelease && isAndroidUpdateMandatory(androidApp, androidRelease),
+  )
 
   return (
     <section className="settings-page">
@@ -442,7 +503,7 @@ function SettingsPage({
       />
 
       <nav className="settings-tabs" aria-label="Settings categories">
-        {settingsTabs.map(({ id, label, icon: Icon }) => {
+        {availableSettingsTabs.map(({ id, label, icon: Icon }) => {
           const restricted =
             (id === 'business' && !capabilities.can_manage_business)
             || (id === 'users' && !capabilities.can_manage_users)
@@ -897,7 +958,77 @@ function SettingsPage({
           <NotificationSettingsPanel token={token} />
         )}
 
-        {capabilities.can_manage_business && activeTab !== 'users' && activeTab !== 'communications' && activeTab !== 'notifications' && (
+        {activeTab === 'about' && androidApp && (
+          <section className="settings-stack">
+            <article className="settings-card android-about-card">
+              <div className="settings-card-heading">
+                <div>
+                  <h3>Kalitusi Admin for Android</h3>
+                  <p>App version and direct-download updates.</p>
+                </div>
+                <Smartphone size={20} />
+              </div>
+              <dl className="android-about-details">
+                <div>
+                  <dt>Installed version</dt>
+                  <dd>{androidApp.versionName} (build {androidApp.versionCode})</dd>
+                </div>
+                <div>
+                  <dt>Latest published version</dt>
+                  <dd>
+                    {androidRelease
+                      ? `${androidRelease.versionName} (build ${androidRelease.versionCode})`
+                      : androidUpdateLoading ? 'Checking…' : 'Unavailable'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Update status</dt>
+                  <dd>
+                    {!androidRelease
+                      ? 'Not available'
+                      : !androidRelease.enabled
+                        ? 'Update announcement disabled'
+                        : androidUpdateAvailable
+                          ? androidUpdateMandatory
+                            ? 'Required update available'
+                            : 'Update available'
+                          : 'Up to date'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Last update check</dt>
+                  <dd>{androidLastChecked ? formatDateTime(androidLastChecked) : 'Not checked yet'}</dd>
+                </div>
+                {androidRelease?.releaseNotes && (
+                  <div className="android-about-notes">
+                    <dt>Latest release notes</dt>
+                    <dd>{androidRelease.releaseNotes}</dd>
+                  </div>
+                )}
+              </dl>
+              {androidUpdateError && <InlineWarning message={androidUpdateError} />}
+              <div className="settings-inline-actions">
+                <button
+                  type="button"
+                  className="settings-button primary"
+                  onClick={openAndroidUpdater}
+                >
+                  Check for updates
+                </button>
+                <button
+                  type="button"
+                  className="settings-button secondary"
+                  disabled={androidUpdateLoading}
+                  onClick={() => void refreshAndroidRelease()}
+                >
+                  {androidUpdateLoading ? 'Checking…' : 'Refresh release info'}
+                </button>
+              </div>
+            </article>
+          </section>
+        )}
+
+        {capabilities.can_manage_business && activeTab !== 'users' && activeTab !== 'communications' && activeTab !== 'notifications' && activeTab !== 'about' && (
           <AuditHistory entries={auditEntries.filter((entry) => entry.category === (activeTab === 'accounting' ? 'accounting' : activeTab))} warning={loadWarnings.audit} />
         )}
       </div>

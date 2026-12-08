@@ -34,6 +34,42 @@ active subscribed staff devices, including when the portal is not open. Push
 delivery still depends on browser/OS settings and network connectivity. iOS
 users must install the portal to the Home Screen first.
 
+## Android APK updates
+
+The Kalitusi Staff Android app is a Trusted Web Activity distributed directly
+from the website. It checks `public/version.json` at launch and while the portal
+is open. Staff can also check from **Settings → About**. Android's package
+installer handles the actual install; users may need to allow installs from
+Kalitusi Admin in Android settings.
+
+Existing 1.0.3 installs predate the native updater and must install the first
+updater-enabled release (1.0.4) once from the website. Later releases are
+detected and installed through the in-app update flow.
+
+To publish a release:
+
+1. Increase `versionCode` and `versionName` in both
+   `android-twa/app/build.gradle` and `android-twa/twa-manifest.json`. Never
+   change the existing package ID or release signing key.
+2. Run
+   `npm run android:twa:build -- -ReleaseNotes "Describe the update"`.
+   Add `-Mandatory` and `-MinimumSupportedVersionCode <code>` when needed. The
+   release script verifies the package and signer, creates a versioned APK in
+   `public/downloads/`, and writes its SHA-256, size, and release metadata to
+   `public/version.json`.
+3. Deploy the site with the APK and `version.json`. Announcements are enabled
+   by default; use `-DisableAnnouncement` to stage a release without prompting
+   staff. The `enabled`, `releaseNotes`, `mandatory`, and
+   `minimumSupportedVersionCode` can be edited in `version.json` without
+   rebuilding the APK. Keep the generated APK URL, checksum, size, and version
+   fields intact when editing the feed.
+
+The release script refuses a versionCode that is not higher than the published
+one, and it will not generate a replacement signing key if the original key
+and its protected password are unavailable. A release must be installed and
+confirmed by Android before the app reports success. Do not clear app data when
+upgrading; the normal Android package update preserves sessions and local data.
+
 ## GitHub Pages deployment
 
 The `frontend` repository is configured to build and deploy from the `main`
