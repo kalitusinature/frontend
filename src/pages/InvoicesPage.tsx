@@ -37,6 +37,7 @@ type Invoice = {
   category: SalesDocumentCategory
   date: string
   customerName: string
+  companyName: string
   customerEmail: string
   customerPhone: string
   service: string
@@ -145,6 +146,7 @@ function createBlankInvoice(category: SalesDocumentCategory = 'menu'): Invoice {
     category,
     date: localDate(),
     customerName: '',
+    companyName: '',
     customerEmail: '',
     customerPhone: '',
     service: '',
@@ -217,6 +219,12 @@ function InvoiceDocument({ invoice, logoUrl }: { invoice: Invoice; logoUrl: stri
               {invoice.customerName.trim() || 'Walk-in customer'}
             </strong>
           </div>
+          {invoice.companyName.trim() && (
+            <div className="invoice-document-meta-line">
+              <span className="invoice-document-meta-label">COMPANY:</span>
+              <strong className="invoice-document-meta-value">{invoice.companyName.trim()}</strong>
+            </div>
+          )}
           <div className="invoice-document-meta-line">
             <span className="invoice-document-meta-label">LOCATION:</span>
             <strong className="invoice-document-meta-value">
@@ -548,6 +556,7 @@ export function InvoicesPage({
     const input: SalesDocumentInput = {
       document_type: invoice.kind,
       customer_name: invoice.customerName.trim(),
+      company_name: invoice.companyName.trim(),
       customer_email: invoice.customerEmail.trim(),
       customer_phone: invoice.customerPhone.trim(),
       service: invoice.service.trim(),
@@ -578,6 +587,7 @@ export function InvoicesPage({
         id: saved.id,
         number: saved.number,
         customerName: saved.customer_name,
+        companyName: saved.company_name,
         customerEmail: saved.customer_email,
         customerPhone: saved.customer_phone,
         service: saved.service,
@@ -752,7 +762,11 @@ export function InvoicesPage({
   const startNewInvoice = () => {
     if (
       !invoice.id &&
-      (invoice.items.some((item) => item.description || item.unitPrice) || invoice.customerName) &&
+      (
+        invoice.items.some((item) => item.description || item.unitPrice) ||
+        invoice.customerName ||
+        invoice.companyName
+      ) &&
       !window.confirm('Start a new invoice? The current unsaved invoice will be cleared.')
     ) return
     setInvoice(createBlankInvoice(category))
@@ -817,6 +831,7 @@ export function InvoicesPage({
       category: saved.category,
       date: saved.document_date,
       customerName: saved.customer_name,
+      companyName: saved.company_name,
       customerEmail: saved.customer_email,
       customerPhone: saved.customer_phone,
       service: saved.service,
@@ -1041,6 +1056,14 @@ export function InvoicesPage({
                 maxLength={120}
                 onChange={(event) => updateInvoice({ customerName: event.target.value })}
                 placeholder="Walk-in customer"
+              />
+            </FormField>
+            <FormField label="Company name (optional)">
+              <input
+                value={invoice.companyName}
+                maxLength={160}
+                onChange={(event) => updateInvoice({ companyName: event.target.value })}
+                placeholder="Optional"
               />
             </FormField>
             <FormField label="Location">
@@ -1291,6 +1314,7 @@ export function InvoicesPage({
                 <div className="invoice-ledger-main">
                   <strong>{saved.number}</strong>
                   <span>{saved.document_type === 'invoice' ? 'Invoice' : 'Receipt'} · {saved.customer_name || 'Walk-in customer'}</span>
+                  {saved.company_name && <small>{saved.company_name}</small>}
                   <small>
                     {formatInvoiceDate(saved.document_date)}
                     {saved.category === 'cottage' && saved.lodge_name

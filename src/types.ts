@@ -443,6 +443,7 @@ export interface SalesDocument {
   category: SalesDocumentCategory
   document_type: SalesDocumentType
   customer_name: string
+  company_name: string
   customer_email: string
   customer_phone: string
   service: string
@@ -466,6 +467,7 @@ export interface SalesDocument {
 export interface SalesDocumentInput {
   document_type: SalesDocumentType
   customer_name: string
+  company_name?: string
   customer_email: string
   customer_phone: string
   service: string
