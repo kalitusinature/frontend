@@ -38,6 +38,7 @@ export function POSPage({
   const [category, setCategory] = useState('all')
   const [cart, setCart] = useState<Record<number, CartLine>>({})
   const [cartOpen, setCartOpen] = useState(false)
+  const [cartAnnouncement, setCartAnnouncement] = useState('')
   const [guestName, setGuestName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
@@ -100,21 +101,28 @@ export function POSPage({
     })
   }, [category, products, search])
   const cartLines = Object.values(cart)
+  const cartItemCount = cartLines.reduce((sum, line) => sum + line.quantity, 0)
   const total = cartLines.reduce(
     (sum, line) => sum + line.product.price_ugx * line.quantity,
     0,
   )
 
   const setQuantity = (product: POSProduct, quantity: number) => {
+    const nextQuantity = Math.min(quantity, 99)
     setCart((current) => {
       const next = { ...current }
-      if (quantity <= 0) {
+      if (nextQuantity <= 0) {
         delete next[product.id]
       } else {
-        next[product.id] = { product, quantity: Math.min(quantity, 99) }
+        next[product.id] = { product, quantity: nextQuantity }
       }
       return next
     })
+    setCartAnnouncement(
+      nextQuantity <= 0
+        ? `${product.name} removed from the cart.`
+        : `${product.name}, quantity ${nextQuantity}, in the cart.`,
+    )
     setCompletedSale(null)
     setCheckoutError('')
   }
@@ -143,6 +151,7 @@ export function POSPage({
       })
       setCompletedSale(sale)
       setCart({})
+      setCartAnnouncement('Sale completed. The cart is now empty.')
       setTransactionReference('')
       notify(
         `Sale ${sale.order.number} completed. Receipt ${sale.payment.receipt_number} is ready.`,
@@ -237,20 +246,6 @@ export function POSPage({
                   {categories.map((name) => <option key={name}>{name}</option>)}
                 </select>
               </label>
-              <button
-                type="button"
-                className="button button-primary pos-cart-trigger"
-                aria-expanded={cartOpen}
-                aria-controls="pos-cart-drawer"
-                onClick={() => setCartOpen(true)}
-              >
-                <ShoppingBag size={17} aria-hidden="true" />
-                <span>Cart</span>
-                <span className="pos-cart-trigger-count">
-                  {cartLines.reduce((sum, line) => sum + line.quantity, 0)}
-                </span>
-                <strong>{formatUGX(total)}</strong>
-              </button>
             </div>
             {loading ? (
               <div className="pos-empty-state" role="status">Loading products…</div>
@@ -265,7 +260,10 @@ export function POSPage({
             ) : (
               <div className="pos-product-grid">
                 {visibleProducts.map((product) => (
-                  <article className="pos-product-card" key={product.id}>
+                  <article
+                    className={cart[product.id] ? 'pos-product-card pos-product-card-added' : 'pos-product-card'}
+                    key={product.id}
+                  >
                     {product.image_url ? (
                       <img src={product.image_url} alt="" loading="lazy" />
                     ) : (
@@ -277,13 +275,38 @@ export function POSPage({
                       <span>{product.category_name}</span>
                       <h2>{product.name}</h2>
                       <strong>{formatUGX(product.price_ugx)}</strong>
-                      <button
-                        type="button"
-                        className="button button-primary button-small"
-                        onClick={() => setQuantity(product, (cart[product.id]?.quantity ?? 0) + 1)}
-                      >
-                        <Plus size={15} /> Add
-                      </button>
+                      {cart[product.id] ? (
+                        <div
+                          className="pos-product-quantity-control"
+                          role="group"
+                          aria-label={`${product.name} quantity in cart`}
+                        >
+                          <button
+                            type="button"
+                            aria-label={`Remove one ${product.name}`}
+                            onClick={() => setQuantity(product, cart[product.id].quantity - 1)}
+                          >
+                            <Minus size={16} aria-hidden="true" />
+                          </button>
+                          <span>{cart[product.id].quantity}</span>
+                          <button
+                            type="button"
+                            aria-label={`Add one ${product.name}`}
+                            disabled={cart[product.id].quantity >= 99}
+                            onClick={() => setQuantity(product, cart[product.id].quantity + 1)}
+                          >
+                            <Plus size={16} aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="button button-primary pos-product-add"
+                          onClick={() => setQuantity(product, 1)}
+                        >
+                          <Plus size={16} aria-hidden="true" /> Add to cart
+                        </button>
+                      )}
                     </div>
                   </article>
                 ))}
@@ -308,11 +331,11 @@ export function POSPage({
                 <div className="pos-checkout-heading">
                   <div>
                     <span className="eyebrow">CURRENT SALE</span>
-                    <h2 id="pos-cart-title">Cart & checkout</h2>
+                    <h2 id="pos-cart-title">Your cart</h2>
                   </div>
                   <div className="pos-cart-heading-actions">
                     <span className="pos-cart-count">
-                      {cartLines.reduce((sum, line) => sum + line.quantity, 0)} items
+                      {cartItemCount} {cartItemCount === 1 ? 'item' : 'items'}
                     </span>
                     <button
                       type="button"
@@ -343,26 +366,6 @@ export function POSPage({
                           <strong>{product.name}</strong>
                           <span>{formatUGX(product.price_ugx)} each</span>
                         </div>
-                        <div className="pos-quantity-control" aria-label={`${product.name} quantity`}>
-                          <button
-                            type="button"
-                            aria-label={`Remove one ${product.name}`}
-                            onClick={() => setQuantity(product, quantity - 1)}
-                          >
-                            <Minus size={14} />
-                          </button>
-                          <span>{quantity}</span>
-                          <button
-                            type="button"
-                            aria-label={`Add one ${product.name}`}
-                            onClick={() => setQuantity(product, quantity + 1)}
-                          >
-                            <Plus size={14} />
-                          </button>
-                        </div>
-                        <strong className="pos-line-total">
-                          {formatUGX(product.price_ugx * quantity)}
-                        </strong>
                         <button
                           type="button"
                           className="pos-remove-line"
@@ -371,6 +374,33 @@ export function POSPage({
                         >
                           <Trash2 size={15} />
                         </button>
+                        <div className="pos-cart-line-footer">
+                          <div
+                            className="pos-quantity-control"
+                            role="group"
+                            aria-label={`${product.name} quantity`}
+                          >
+                            <button
+                              type="button"
+                              aria-label={`Remove one ${product.name}`}
+                              onClick={() => setQuantity(product, quantity - 1)}
+                            >
+                              <Minus size={14} aria-hidden="true" />
+                            </button>
+                            <span>{quantity}</span>
+                            <button
+                              type="button"
+                              aria-label={`Add one ${product.name}`}
+                              disabled={quantity >= 99}
+                              onClick={() => setQuantity(product, quantity + 1)}
+                            >
+                              <Plus size={14} aria-hidden="true" />
+                            </button>
+                          </div>
+                          <strong className="pos-line-total">
+                            {formatUGX(product.price_ugx * quantity)}
+                          </strong>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -458,6 +488,29 @@ export function POSPage({
             </div>
           )}
         </div>
+      )}
+      {activeTab === 'sale' && (
+        <>
+          <div className="pos-cart-announcement" role="status" aria-live="polite">
+            {cartAnnouncement}
+          </div>
+          <button
+            type="button"
+            className="pos-floating-cart"
+            aria-expanded={cartOpen}
+            aria-controls={cartOpen ? 'pos-cart-drawer' : undefined}
+            onClick={() => setCartOpen(true)}
+          >
+            <span className="pos-floating-cart-icon">
+              <ShoppingBag size={19} aria-hidden="true" />
+              <span>{cartItemCount}</span>
+            </span>
+            <span className="pos-floating-cart-copy">
+              <strong>View cart</strong>
+              <small>{cartItemCount} {cartItemCount === 1 ? 'item' : 'items'} · {formatUGX(total)}</small>
+            </span>
+          </button>
+        </>
       )}
     </div>
   )
