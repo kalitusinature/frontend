@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Minus, Plus, Printer, Search, ShoppingBag, Trash2 } from 'lucide-react'
+import { Minus, Plus, Printer, Search, ShoppingBag, Trash2, X } from 'lucide-react'
 import { ApiError, api } from '../api'
 import { ReservationsPage } from './ReservationsPage'
 import type {
@@ -37,6 +37,7 @@ export function POSPage({
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('all')
   const [cart, setCart] = useState<Record<number, CartLine>>({})
+  const [cartOpen, setCartOpen] = useState(false)
   const [guestName, setGuestName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
@@ -71,6 +72,15 @@ export function POSPage({
       active = false
     }
   }, [token])
+
+  useEffect(() => {
+    if (!cartOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) setCartOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [cartOpen, saving])
 
   const categories = useMemo(
     () => [...new Set(products.map((product) => product.category_name))].sort(),
@@ -195,7 +205,10 @@ export function POSPage({
           role="tab"
           aria-selected={activeTab === 'reservations'}
           className={activeTab === 'reservations' ? 'pos-tab pos-tab-active' : 'pos-tab'}
-          onClick={() => setActiveTab('reservations')}
+          onClick={() => {
+            setCartOpen(false)
+            setActiveTab('reservations')
+          }}
         >
           Reservations
         </button>
@@ -224,6 +237,20 @@ export function POSPage({
                   {categories.map((name) => <option key={name}>{name}</option>)}
                 </select>
               </label>
+              <button
+                type="button"
+                className="button button-primary pos-cart-trigger"
+                aria-expanded={cartOpen}
+                aria-controls="pos-cart-drawer"
+                onClick={() => setCartOpen(true)}
+              >
+                <ShoppingBag size={17} aria-hidden="true" />
+                <span>Cart</span>
+                <span className="pos-cart-trigger-count">
+                  {cartLines.reduce((sum, line) => sum + line.quantity, 0)}
+                </span>
+                <strong>{formatUGX(total)}</strong>
+              </button>
             </div>
             {loading ? (
               <div className="pos-empty-state" role="status">Loading products…</div>
@@ -264,139 +291,172 @@ export function POSPage({
             )}
           </section>
 
-          <aside className="pos-checkout panel">
-            <div className="pos-checkout-heading">
-              <div>
-                <span className="eyebrow">CURRENT SALE</span>
-                <h2>Checkout</h2>
-              </div>
-              <span className="pos-cart-count">
-                {cartLines.reduce((sum, line) => sum + line.quantity, 0)} items
-              </span>
-            </div>
-
-            {cartLines.length === 0 ? (
-              <div className="pos-cart-empty">Add products to start a counter sale.</div>
-            ) : (
-              <div className="pos-cart-lines">
-                {cartLines.map(({ product, quantity }) => (
-                  <div className="pos-cart-line" key={product.id}>
-                    <div className="pos-cart-product">
-                      <strong>{product.name}</strong>
-                      <span>{formatUGX(product.price_ugx)} each</span>
-                    </div>
-                    <div className="pos-quantity-control" aria-label={`${product.name} quantity`}>
-                      <button
-                        type="button"
-                        aria-label={`Remove one ${product.name}`}
-                        onClick={() => setQuantity(product, quantity - 1)}
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <span>{quantity}</span>
-                      <button
-                        type="button"
-                        aria-label={`Add one ${product.name}`}
-                        onClick={() => setQuantity(product, quantity + 1)}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
-                    <strong className="pos-line-total">
-                      {formatUGX(product.price_ugx * quantity)}
-                    </strong>
+          {cartOpen && (
+            <div
+              className="pos-cart-backdrop"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget && !saving) setCartOpen(false)
+              }}
+            >
+              <aside
+                className="pos-checkout pos-cart-drawer"
+                id="pos-cart-drawer"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="pos-cart-title"
+              >
+                <div className="pos-checkout-heading">
+                  <div>
+                    <span className="eyebrow">CURRENT SALE</span>
+                    <h2 id="pos-cart-title">Cart & checkout</h2>
+                  </div>
+                  <div className="pos-cart-heading-actions">
+                    <span className="pos-cart-count">
+                      {cartLines.reduce((sum, line) => sum + line.quantity, 0)} items
+                    </span>
                     <button
                       type="button"
-                      className="pos-remove-line"
-                      aria-label={`Remove ${product.name} from sale`}
-                      onClick={() => setQuantity(product, 0)}
+                      className="pos-cart-close"
+                      aria-label="Close cart"
+                      disabled={saving}
+                      onClick={() => setCartOpen(false)}
                     >
-                      <Trash2 size={15} />
+                      <X size={19} aria-hidden="true" />
                     </button>
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
 
-            <div className="pos-total-row">
-              <span>Total due</span>
-              <strong>{formatUGX(total)}</strong>
+                {cartLines.length === 0 ? (
+                  <div className="pos-cart-empty">Add products to start a counter sale.</div>
+                ) : (
+                  <div className="pos-cart-lines">
+                    {cartLines.map(({ product, quantity }) => (
+                      <div className="pos-cart-line" key={product.id}>
+                        {product.image_url ? (
+                          <img className="pos-cart-product-image" src={product.image_url} alt="" />
+                        ) : (
+                          <div className="pos-cart-product-image pos-cart-product-placeholder" aria-hidden="true">
+                            <ShoppingBag size={18} />
+                          </div>
+                        )}
+                        <div className="pos-cart-product">
+                          <strong>{product.name}</strong>
+                          <span>{formatUGX(product.price_ugx)} each</span>
+                        </div>
+                        <div className="pos-quantity-control" aria-label={`${product.name} quantity`}>
+                          <button
+                            type="button"
+                            aria-label={`Remove one ${product.name}`}
+                            onClick={() => setQuantity(product, quantity - 1)}
+                          >
+                            <Minus size={14} />
+                          </button>
+                          <span>{quantity}</span>
+                          <button
+                            type="button"
+                            aria-label={`Add one ${product.name}`}
+                            onClick={() => setQuantity(product, quantity + 1)}
+                          >
+                            <Plus size={14} />
+                          </button>
+                        </div>
+                        <strong className="pos-line-total">
+                          {formatUGX(product.price_ugx * quantity)}
+                        </strong>
+                        <button
+                          type="button"
+                          className="pos-remove-line"
+                          aria-label={`Remove ${product.name} from sale`}
+                          onClick={() => setQuantity(product, 0)}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="pos-total-row">
+                  <span>Total due</span>
+                  <strong>{formatUGX(total)}</strong>
+                </div>
+
+                {completedSale && (
+                  <div className="pos-sale-complete" role="status">
+                    <strong>Sale completed</strong>
+                    <span>{completedSale.order.number} · Receipt {completedSale.payment.receipt_number}</span>
+                    <button
+                      type="button"
+                      className="button button-outline button-small"
+                      disabled={receiptLoading}
+                      onClick={() => void downloadReceipt()}
+                    >
+                      <Printer size={15} /> {receiptLoading ? 'Preparing…' : 'Download receipt'}
+                    </button>
+                  </div>
+                )}
+
+                <form className="pos-checkout-form" onSubmit={(event) => void checkout(event)}>
+                  <div className="pos-customer-fields">
+                    <FormField label="Customer name">
+                      <input
+                        value={guestName}
+                        onChange={(event) => setGuestName(event.target.value)}
+                        maxLength={120}
+                        placeholder="Walk-in customer"
+                      />
+                    </FormField>
+                    <FormField label="Phone (optional)">
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(event) => setPhone(event.target.value)}
+                        maxLength={40}
+                      />
+                    </FormField>
+                    <FormField label="Email (optional)">
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                      />
+                    </FormField>
+                  </div>
+                  <FormField label="Payment method">
+                    <select
+                      value={paymentMethod}
+                      onChange={(event) => setPaymentMethod(event.target.value as POSPaymentMethod)}
+                    >
+                      {paymentMethods.map((method) => (
+                        <option key={method.value} value={method.value}>{method.label}</option>
+                      ))}
+                    </select>
+                  </FormField>
+                  {paymentMethod === 'mobile_money' && (
+                    <FormField label="Mobile-money transaction reference">
+                      <input
+                        required
+                        maxLength={120}
+                        value={transactionReference}
+                        onChange={(event) => setTransactionReference(event.target.value)}
+                      />
+                    </FormField>
+                  )}
+                  {checkoutError && <div className="pos-error" role="alert">{checkoutError}</div>}
+                  <button
+                    type="submit"
+                    className="button button-primary pos-complete-button"
+                    disabled={saving || loading || cartLines.length === 0}
+                  >
+                    {saving ? 'Completing sale…' : 'Complete sale'}
+                  </button>
+                  <p className="pos-ledger-note">
+                    Successful sales create a paid order, issue a receipt, and post stock consumption to the inventory ledger.
+                  </p>
+                </form>
+              </aside>
             </div>
-
-            {completedSale && (
-              <div className="pos-sale-complete" role="status">
-                <strong>Sale completed</strong>
-                <span>{completedSale.order.number} · Receipt {completedSale.payment.receipt_number}</span>
-                <button
-                  type="button"
-                  className="button button-outline button-small"
-                  disabled={receiptLoading}
-                  onClick={() => void downloadReceipt()}
-                >
-                  <Printer size={15} /> {receiptLoading ? 'Preparing…' : 'Download receipt'}
-                </button>
-              </div>
-            )}
-
-            <form className="pos-checkout-form" onSubmit={(event) => void checkout(event)}>
-              <div className="pos-customer-fields">
-                <FormField label="Customer name">
-                  <input
-                    value={guestName}
-                    onChange={(event) => setGuestName(event.target.value)}
-                    maxLength={120}
-                    placeholder="Walk-in customer"
-                  />
-                </FormField>
-                <FormField label="Phone (optional)">
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(event) => setPhone(event.target.value)}
-                    maxLength={40}
-                  />
-                </FormField>
-                <FormField label="Email (optional)">
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                  />
-                </FormField>
-              </div>
-              <FormField label="Payment method">
-                <select
-                  value={paymentMethod}
-                  onChange={(event) => setPaymentMethod(event.target.value as POSPaymentMethod)}
-                >
-                  {paymentMethods.map((method) => (
-                    <option key={method.value} value={method.value}>{method.label}</option>
-                  ))}
-                </select>
-              </FormField>
-              {paymentMethod === 'mobile_money' && (
-                <FormField label="Mobile-money transaction reference">
-                  <input
-                    required
-                    maxLength={120}
-                    value={transactionReference}
-                    onChange={(event) => setTransactionReference(event.target.value)}
-                  />
-                </FormField>
-              )}
-              {checkoutError && <div className="pos-error" role="alert">{checkoutError}</div>}
-              <button
-                type="submit"
-                className="button button-primary pos-complete-button"
-                disabled={saving || loading || cartLines.length === 0}
-              >
-                {saving ? 'Completing sale…' : 'Complete sale'}
-              </button>
-              <p className="pos-ledger-note">
-                Successful sales create a paid order, issue a receipt, and post stock consumption to the inventory ledger.
-              </p>
-            </form>
-          </aside>
+          )}
         </div>
       )}
     </div>
