@@ -18,6 +18,7 @@ import {
   ReceiptText,
   ScanLine,
   ShoppingCart,
+  Send,
   Settings,
   UsersRound,
   TreePalm,
@@ -65,6 +66,11 @@ const MessagesCallsPage = lazy(async () => {
   return { default: module.MessagesCallsPage }
 })
 
+const SendEmailPage = lazy(async () => {
+  const module = await import('./pages/SendEmailPage')
+  return { default: module.SendEmailPage }
+})
+
 export type PageId =
   | 'dashboard'
   | 'orders'
@@ -77,6 +83,7 @@ export type PageId =
   | 'reservations'
   | 'payment-receipts'
   | 'invoices'
+  | 'send-email'
   | 'lodges'
   | 'purchases'
   | 'expenses'
@@ -100,6 +107,7 @@ const navigation = [
   { id: 'expenses', label: 'Expenses', icon: Receipt },
   { id: 'payment-receipts', label: 'Payment receipts', icon: CreditCard },
   { id: 'invoices', label: 'Invoices', icon: FileText },
+  { id: 'send-email', label: 'Send email', icon: Send },
   { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
   { id: 'chats', label: 'Customer chat', icon: MessageCircle },
   { id: 'support-tickets', label: 'Support tickets', icon: Mail },
@@ -594,6 +602,7 @@ function App() {
       }
       window.sessionStorage.removeItem('kalitusi-admin-token')
       window.sessionStorage.removeItem('kalitusi-admin-user')
+      window.sessionStorage.removeItem(`kalitusi-send-email-draft:${username || 'staff'}`)
       setToken('')
       setUsername('')
       setPageAccess(null)
@@ -911,6 +920,15 @@ function App() {
             <PaymentReceiptsPage {...pageProps} />
           )}
           {activePage === 'invoices' && <InvoicesPage {...pageProps} />}
+          {activePage === 'send-email' && (
+            <Suspense fallback={<PageLoadingScreen label="Loading email composer…" delay={0} />}>
+              <SendEmailPage
+                {...pageProps}
+                draftKey={username}
+                configuration={systemConfiguration}
+              />
+            </Suspense>
+          )}
           {activePage === 'lodges' && <LodgesPage {...pageProps} />}
           {activePage === 'purchases' && (
             <PurchasesPage

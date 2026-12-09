@@ -513,6 +513,49 @@ export interface Paginated<T> {
   results: T[]
 }
 
+export type OutgoingEmailStatus = 'sending' | 'sent' | 'failed'
+
+export interface OutgoingEmailAttachment {
+  id: number
+  file_name: string
+  size_bytes: number
+  content_type: string
+  download_url: string
+}
+
+export interface OutgoingEmail {
+  id: number
+  to: string[]
+  cc: string[]
+  bcc: string[]
+  subject: string
+  body_html: string
+  body_text: string
+  status: OutgoingEmailStatus
+  from_email: string
+  created_at: string
+  updated_at: string
+  sent_at: string | null
+  attempt_count: number
+  last_error: string
+  attachments: OutgoingEmailAttachment[]
+}
+
+export interface OutgoingEmailDraft {
+  id: number
+  status: 'draft' | 'sent'
+  to: string[]
+  cc: string[]
+  bcc: string[]
+  subject: string
+  body_html: string
+  body_text: string
+  created_at: string
+  updated_at: string
+  sent_email_id: number | null
+  attachments: OutgoingEmailAttachment[]
+}
+
 export interface DashboardData {
   orders_total: number
   orders_by_status: Partial<Record<OrderStatus, number>>

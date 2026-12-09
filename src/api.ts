@@ -15,6 +15,8 @@ import type {
   LoginResponse,
   Order,
   OrderStatus,
+  OutgoingEmail,
+  OutgoingEmailDraft,
   POSCheckoutInput,
   POSCheckoutResponse,
   POSProduct,
@@ -953,6 +955,114 @@ export const api = {
       token,
       { method: 'POST' },
     )
+  },
+  outgoingEmails(
+    token: string,
+    filters: {
+      status?: 'sending' | 'sent' | 'failed'
+      q?: string
+      page?: number
+      page_size?: number
+    } = {},
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') params.set(key, String(value))
+    })
+    return request<Paginated<OutgoingEmail>>(
+      `/staff/outgoing-emails/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  outgoingEmailDrafts(
+    token: string,
+    filters: { q?: string; page?: number; page_size?: number } = {},
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') params.set(key, String(value))
+    })
+    return request<Paginated<OutgoingEmailDraft>>(
+      `/staff/outgoing-emails/drafts/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  outgoingEmail(token: string, emailId: number) {
+    return request<OutgoingEmail>(
+      `/staff/outgoing-emails/${emailId}/`,
+      token,
+    )
+  },
+  outgoingEmailDraft(token: string, draftId: number) {
+    return request<OutgoingEmailDraft>(
+      `/staff/outgoing-emails/drafts/${draftId}/`,
+      token,
+    )
+  },
+  saveOutgoingEmailDraft(
+    token: string,
+    draftId: number | null,
+    body: FormData,
+  ) {
+    const path = draftId
+      ? `/staff/outgoing-emails/drafts/${draftId}/`
+      : '/staff/outgoing-emails/drafts/'
+    return request<OutgoingEmailDraft>(path, token, {
+      method: draftId ? 'PATCH' : 'POST',
+      body,
+    })
+  },
+  deleteOutgoingEmailDraft(token: string, draftId: number) {
+    return request<void>(
+      `/staff/outgoing-emails/drafts/${draftId}/`,
+      token,
+      { method: 'DELETE' },
+    )
+  },
+  sendOutgoingEmail(
+    token: string,
+    body: FormData,
+    requestId: string,
+    draftId?: number | null,
+  ) {
+    const path = draftId
+      ? `/staff/outgoing-emails/drafts/${draftId}/send/`
+      : '/staff/outgoing-emails/send/'
+    return request<OutgoingEmail>(path, token, {
+      method: 'POST',
+      headers: { 'Idempotency-Key': requestId },
+      body,
+    })
+  },
+  retryOutgoingEmail(token: string, emailId: number) {
+    return request<OutgoingEmail>(
+      `/staff/outgoing-emails/${emailId}/retry/`,
+      token,
+      { method: 'POST' },
+    )
+  },
+  async downloadOutgoingEmailAttachment(
+    token: string,
+    emailId: number,
+    attachmentId: number,
+  ) {
+    const path = `/staff/outgoing-emails/${emailId}/attachments/${attachmentId}/download/`
+    const headers = new Headers({ Accept: DOWNLOAD_ACCEPT })
+    headers.set('Authorization', `Token ${token}`)
+    const response = await fetch(`${API_BASE_URL}${path}`, { headers })
+    if (!response.ok) {
+      const text = await response.text()
+      let data: unknown = text
+      if (text) {
+        try {
+          data = JSON.parse(text) as unknown
+        } catch {
+          data = text
+        }
+      }
+      throw new ApiError(formatError(data, response, path), response.status)
+    }
+    return response.blob()
   },
   async downloadPaymentReceipt(token: string, paymentId: number) {
     const headers = new Headers({ Accept: DOWNLOAD_ACCEPT })

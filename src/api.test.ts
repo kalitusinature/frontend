@@ -43,6 +43,77 @@ describe('sales document endpoints', () => {
   })
 })
 
+describe('outgoing email endpoints', () => {
+  it('uses authenticated JSON, multipart, retry, and attachment routes', async () => {
+    const requests: Array<{
+      url: string
+      method: string | undefined
+      headers: Headers
+      body: BodyInit | null | undefined
+    }> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push({
+          url: String(input),
+          method: init?.method,
+          headers: new Headers(init?.headers),
+          body: init?.body,
+        })
+        if (String(input).includes('/attachments/')) return new Response('attachment')
+        return new Response(JSON.stringify({
+          count: 0,
+          next: null,
+          previous: null,
+          results: [],
+        }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }),
+    )
+
+    await api.outgoingEmails('token', { status: 'failed', q: 'guest', page: 2 })
+    await api.outgoingEmail('token', 42)
+    await api.outgoingEmailDrafts('token', { page: 2 })
+    await api.outgoingEmailDraft('token', 7)
+    const formData = new FormData()
+    formData.set('subject', 'A message')
+    await api.saveOutgoingEmailDraft('token', null, formData)
+    await api.saveOutgoingEmailDraft('token', 7, formData)
+    await api.deleteOutgoingEmailDraft('token', 7)
+    await api.sendOutgoingEmail('token', formData, 'request-key')
+    await api.sendOutgoingEmail('token', formData, 'draft-request-key', 7)
+    await api.retryOutgoingEmail('token', 42)
+    const attachment = await api.downloadOutgoingEmailAttachment('token', 42, 7)
+
+    expect(requests[0].url).toContain('/staff/outgoing-emails/?')
+    expect(requests[0].url).toContain('status=failed')
+    expect(requests[0].url).toContain('q=guest')
+    expect(requests[0].url).toContain('page=2')
+    expect(requests[1].url).toContain('/staff/outgoing-emails/42/')
+    expect(requests[2].url).toContain('/staff/outgoing-emails/drafts/?page=2')
+    expect(requests[3].url).toContain('/staff/outgoing-emails/drafts/7/')
+    expect(requests[4].url).toContain('/staff/outgoing-emails/drafts/')
+    expect(requests[4].method).toBe('POST')
+    expect(requests[4].body).toBe(formData)
+    expect(requests[4].headers.get('Content-Type')).toBeNull()
+    expect(requests[5].url).toContain('/staff/outgoing-emails/drafts/7/')
+    expect(requests[5].method).toBe('PATCH')
+    expect(requests[6].url).toContain('/staff/outgoing-emails/drafts/7/')
+    expect(requests[6].method).toBe('DELETE')
+    expect(requests[7].url).toContain('/staff/outgoing-emails/send/')
+    expect(requests[7].headers.get('Idempotency-Key')).toBe('request-key')
+    expect(requests[7].headers.get('Content-Type')).toBeNull()
+    expect(requests[8].url).toContain('/staff/outgoing-emails/drafts/7/send/')
+    expect(requests[8].headers.get('Idempotency-Key')).toBe('draft-request-key')
+    expect(requests[9].url).toContain('/staff/outgoing-emails/42/retry/')
+    expect(requests[9].method).toBe('POST')
+    expect(requests[10].url).toContain('/staff/outgoing-emails/42/attachments/7/download/')
+    expect(await attachment.text()).toBe('attachment')
+  })
+})
+
 describe('file download requests', () => {
   it('uses a permissive Accept header for DRF file responses', async () => {
     let requestInit: RequestInit | undefined
