@@ -1378,7 +1378,7 @@ export function InvoicesPage({
                   <strong>{formatUGX(saved.total_ugx)}</strong>
                   <small>Paid {formatUGX(saved.amount_paid_ugx)} · Due {formatUGX(saved.balance_ugx)}</small>
                 </div>
-                {saved.category === 'cottage' && saved.document_type === 'invoice' && saved.reservation && (
+                {saved.category === 'cottage' && saved.document_type === 'invoice' && (
                   <div className={`invoice-email-status invoice-email-status-${saved.invoice_email_status || 'pending'}`}>
                     <span>
                       Invoice email: {saved.invoice_email_status === 'sent'
@@ -1407,7 +1407,6 @@ export function InvoicesPage({
                   </button>
                   {saved.category === 'cottage' &&
                     saved.document_type === 'invoice' &&
-                    saved.reservation &&
                     ['', 'pending', 'sent', 'failed'].includes(saved.invoice_email_status) && (
                       <button
                         type="button"
