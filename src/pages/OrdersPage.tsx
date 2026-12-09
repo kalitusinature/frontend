@@ -265,7 +265,9 @@ export function OrdersPage({
         )}
       </div>
 
-      {error && <ErrorState message={error} retry={() => setRefreshKey((value) => value + 1)} />}
+      {error && !selectedOrder && (
+        <ErrorState message={error} retry={() => setRefreshKey((value) => value + 1)} />
+      )}
       {loading ? (
         <>
           <LoadingState label="Loading guest orders…" />
@@ -560,6 +562,11 @@ export function OrdersPage({
             />
             <strong>{formatUGX(selectedOrder.total_ugx)}</strong>
           </div>
+          {actionError && (
+            <div className="form-error" role="alert">
+              {actionError}
+            </div>
+          )}
           <div className="order-detail-grid">
             <div className="order-detail-field">
               <span>Guest</span>
