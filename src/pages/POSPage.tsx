@@ -275,38 +275,29 @@ export function POSPage({
                       <span>{product.category_name}</span>
                       <h2>{product.name}</h2>
                       <strong>{formatUGX(product.price_ugx)}</strong>
-                      {cart[product.id] ? (
-                        <div
-                          className="pos-product-quantity-control"
-                          role="group"
-                          aria-label={`${product.name} quantity in cart`}
-                        >
-                          <button
-                            type="button"
-                            aria-label={`Remove one ${product.name}`}
-                            onClick={() => setQuantity(product, cart[product.id].quantity - 1)}
-                          >
-                            <Minus size={16} aria-hidden="true" />
-                          </button>
-                          <span>{cart[product.id].quantity}</span>
-                          <button
-                            type="button"
-                            aria-label={`Add one ${product.name}`}
-                            disabled={cart[product.id].quantity >= 99}
-                            onClick={() => setQuantity(product, cart[product.id].quantity + 1)}
-                          >
-                            <Plus size={16} aria-hidden="true" />
-                          </button>
-                        </div>
-                      ) : (
+                      <div
+                        className="pos-product-quantity-control"
+                        role="group"
+                        aria-label={`${product.name} quantity`}
+                      >
                         <button
                           type="button"
-                          className="button button-primary pos-product-add"
-                          onClick={() => setQuantity(product, 1)}
+                          aria-label={`Remove one ${product.name}`}
+                          disabled={!cart[product.id]}
+                          onClick={() => setQuantity(product, (cart[product.id]?.quantity ?? 0) - 1)}
                         >
-                          <Plus size={16} aria-hidden="true" /> Add to cart
+                          <Minus size={16} aria-hidden="true" />
                         </button>
-                      )}
+                        <span>{cart[product.id]?.quantity ?? 0}</span>
+                        <button
+                          type="button"
+                          aria-label={`Add one ${product.name}`}
+                          disabled={(cart[product.id]?.quantity ?? 0) >= 99}
+                          onClick={() => setQuantity(product, (cart[product.id]?.quantity ?? 0) + 1)}
+                        >
+                          <Plus size={16} aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                   </article>
                 ))}

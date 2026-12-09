@@ -216,13 +216,6 @@
   font-size: 16px;
 }
 
-.pos-product-add {
-  width: 100%;
-  min-height: 42px;
-  justify-content: center;
-  margin-top: 4px;
-}
-
 .pos-product-quantity-control {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) 42px;
