@@ -188,11 +188,6 @@ export function ReservationsPage({
   const calendarError = calendarResult?.key === calendarKey ? calendarResult.error ?? '' : ''
 
   useEffect(() => {
-    if (embedded) {
-      setDashboard(null)
-      setDashboardError('')
-      return
-    }
     let active = true
     api.reservations(token, {
       status,
@@ -248,6 +243,7 @@ export function ReservationsPage({
   }, [token])
 
   useEffect(() => {
+    if (embedded) return
     let active = true
     api.dashboard(token)
       .then((data) => {
@@ -677,7 +673,7 @@ export function ReservationsPage({
           label={calendarLoading ? 'Loading reservation calendar…' : 'Loading guest stays…'}
         />
       )}
-      {dashboard && (
+      {!embedded && dashboard && (
         <div className="reservation-metrics">
           {[
             ['Total', dashboard.reservations_total],
@@ -693,7 +689,7 @@ export function ReservationsPage({
           ))}
         </div>
       )}
-      {dashboardError && (
+      {!embedded && dashboardError && (
         <ErrorState message={dashboardError} retry={() => setRefreshKey((value) => value + 1)} />
       )}
       <section className="panel reservation-calendar">
