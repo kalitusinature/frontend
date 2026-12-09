@@ -936,6 +936,17 @@ export const api = {
       body: jsonBody(input),
     })
   },
+  deleteSalesDocument(
+    token: string,
+    category: SalesDocumentCategory,
+    documentId: number,
+  ) {
+    return request<void>(
+      `${salesDocumentPath(category)}${documentId}/`,
+      token,
+      { method: 'DELETE' },
+    )
+  },
   resendCottageInvoiceEmail(token: string, documentId: number) {
     return request<SalesDocument>(
       `/staff/invoices/cottages/${documentId}/resend-email/`,

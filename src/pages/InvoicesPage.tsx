@@ -374,6 +374,9 @@ export function InvoicesPage({
   const [clearItemsOpen, setClearItemsOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [resendingInvoiceId, setResendingInvoiceId] = useState<number | null>(null)
+  const [deletingDocument, setDeletingDocument] = useState<SalesDocument | null>(null)
+  const [deletingDocumentId, setDeletingDocumentId] = useState<number | null>(null)
+  const [ledgerActionError, setLedgerActionError] = useState('')
   const [ledgerPage, setLedgerPage] = useState(1)
   const [ledgerRefresh, setLedgerRefresh] = useState(0)
   const [ledgerResult, setLedgerResult] = useState<{
@@ -656,6 +659,36 @@ export function InvoicesPage({
       )
     } finally {
       setResendingInvoiceId(null)
+    }
+  }
+
+  const deleteSavedDocument = async () => {
+    if (!deletingDocument) return
+    const saved = deletingDocument
+    setDeletingDocumentId(saved.id)
+    setLedgerActionError('')
+    try {
+      await api.deleteSalesDocument(token, saved.category, saved.id)
+      setDeletingDocument(null)
+      if (invoice.id === saved.id) {
+        setInvoice(createBlankInvoice(saved.category))
+        setCottageSource('walk-in')
+        setPreviewOpen(false)
+      }
+      if (ledger.length === 1 && ledgerPage > 1) {
+        setLedgerPage((page) => page - 1)
+      } else {
+        setLedgerRefresh((value) => value + 1)
+      }
+      notify(`${saved.number} and its linked records were deleted. Accounting and inventory history is retained for audit.`)
+    } catch (requestError) {
+      setLedgerActionError(
+        requestError instanceof Error
+          ? requestError.message
+          : `Could not delete ${saved.number}.`,
+      )
+    } finally {
+      setDeletingDocumentId(null)
     }
   }
 
@@ -1362,6 +1395,11 @@ export function InvoicesPage({
             </button>
           </div>
         )}
+        {ledgerActionError && !deletingDocument && (
+          <div className="invoice-ledger-error" role="alert">
+            <span>{ledgerActionError}</span>
+          </div>
+        )}
         {ledgerLoading ? (
           <p className="invoice-ledger-empty">Loading {category} documents…</p>
         ) : ledger.length ? (
@@ -1423,6 +1461,17 @@ export function InvoicesPage({
                         {resendingInvoiceId === saved.id ? 'Sending…' : 'Resend Email'}
                       </button>
                     )}
+                  <button
+                    type="button"
+                    className="button button-danger button-small"
+                    disabled={deletingDocumentId !== null}
+                    onClick={() => {
+                      setLedgerActionError('')
+                      setDeletingDocument(saved)
+                    }}
+                  >
+                    <Trash2 size={14} /> Delete
+                  </button>
                 </div>
               </article>
             ))}
@@ -1454,6 +1503,38 @@ export function InvoicesPage({
           </div>
         )}
       </section>
+      {deletingDocument && (
+        <Modal
+          title="Delete saved invoice?"
+          subtitle={`This permanently deletes ${deletingDocument.number} and its linked reservation or order, payments, receipts, reviews, and delivery records. Posted accounting and inventory history is retained for audit and reversed where needed.`}
+          onClose={() => {
+            if (deletingDocumentId !== deletingDocument.id) setDeletingDocument(null)
+          }}
+        >
+          {ledgerActionError && (
+            <div className="form-error" role="alert">{ledgerActionError}</div>
+          )}
+          <div className="invoice-clear-actions">
+            <button
+              type="button"
+              className="button button-outline"
+              disabled={deletingDocumentId === deletingDocument.id}
+              onClick={() => setDeletingDocument(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="button button-danger"
+              disabled={deletingDocumentId === deletingDocument.id}
+              onClick={() => void deleteSavedDocument()}
+            >
+              <Trash2 size={15} />
+              {deletingDocumentId === deletingDocument.id ? 'Deleting…' : 'Delete permanently'}
+            </button>
+          </div>
+        </Modal>
+      )}
       {clearItemsOpen && (
         <Modal
           title="Clear invoice items?"
