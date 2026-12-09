@@ -919,6 +919,16 @@ export function SendEmailPage({
                 </div>
                 <span className="send-email-from-note">Verified sender</span>
               </div>
+              <div className="send-email-trust-strip">
+                <span>
+                  <AlertCircle size={15} aria-hidden="true" />
+                  Sent securely through Kalitusi’s verified email service.
+                </span>
+                <span>
+                  <Paperclip size={15} aria-hidden="true" />
+                  Attachments are validated and saved with drafts.
+                </span>
+              </div>
 
               <div className="send-email-fields">
                 <label className="send-email-field">
@@ -1095,21 +1105,12 @@ export function SendEmailPage({
                 <div className="send-email-action-group">
                   <button
                     type="button"
-                    className="button button-outline"
+                    className="button button-primary"
                     disabled={isSending || isSavingDraft}
                     onClick={() => setShowPreview(true)}
                   >
                     <Eye size={14} aria-hidden="true" />
-                    Preview
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-primary"
-                    disabled={Boolean(validationError) || isSending || isSavingDraft}
-                    onClick={() => setShowPreview(true)}
-                  >
-                    <Send size={14} aria-hidden="true" />
-                    Review & send
+                    Preview email
                   </button>
                   <button
                     type="button"
@@ -1294,36 +1295,6 @@ export function SendEmailPage({
             </section>
           )}
         </main>
-
-        <aside className="send-email-sidebar">
-          <section className="panel">
-            <div className="send-email-section-heading">
-              <div>
-                <strong>Email preview</strong>
-                <p className="send-email-editor-help">This branded layout is included in outgoing messages.</p>
-              </div>
-            </div>
-            <EmailBrandPreview
-              subject={subject}
-              bodyHtml={bodyHtml}
-              configuration={configuration}
-            />
-          </section>
-          <section className="panel">
-            <div className="send-email-security-note">
-              <AlertCircle size={16} aria-hidden="true" />
-              <span>
-                Messages are sent through Kalitusi’s verified email service. Recipient addresses and attachments are validated on the server.
-              </span>
-            </div>
-            <div className="send-email-security-note">
-              <Paperclip size={16} aria-hidden="true" />
-              <span>
-                Drafts are automatically stored securely so you can continue editing later. Save to include new attachments.
-              </span>
-            </div>
-          </section>
-        </aside>
       </div>
 
       {showPreview && (
