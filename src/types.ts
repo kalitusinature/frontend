@@ -341,6 +341,7 @@ export interface Reservation {
   adults: number
   children: number
   total_due_ugx: number
+  nightly_rate_ugx: number | null
   amount_paid_ugx: number
   balance_ugx: number
   payment_status: PaymentStatus

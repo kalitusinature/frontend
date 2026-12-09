@@ -1426,7 +1426,10 @@ export const api = {
   updateReservation(
     token: string,
     id: number,
-    updates: Partial<ReservationInput> & { cancellation_reason?: string },
+    updates: Partial<ReservationInput> & {
+      cancellation_reason?: string
+      nightly_rate_ugx?: number | null
+    },
   ) {
     return request<Reservation>(`/staff/reservations/${id}/`, token, {
       method: 'PATCH',

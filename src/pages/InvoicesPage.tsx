@@ -65,43 +65,44 @@ const paymentMethods: { value: PaymentMethod; label: string }[] = [
 const invoiceLogoPath = `${import.meta.env.BASE_URL}kalitusi-invoice-logo.png`
 
 const documentStyles = `
-  .invoice-document{box-sizing:border-box;width:100%;max-width:660px;min-height:940px;margin:0 auto;padding:35px 34px 30px;background:#fff;color:#111;font:14px Arial,Helvetica,sans-serif}
+  .invoice-document{box-sizing:border-box;width:100%;max-width:613px;min-height:745px;margin:0 auto;padding:38px 53px 24px;background:#fff;color:#111;font:12px Arial,Helvetica,sans-serif}
   .invoice-document *{box-sizing:border-box}
-  .invoice-document-header{display:grid;grid-template-columns:minmax(90px,1fr) minmax(140px,1.6fr) minmax(85px,1fr);align-items:center;gap:12px;min-height:155px}
-  .invoice-document-logo{display:block;width:100%;max-width:150px;height:135px;object-fit:contain}
+  .invoice-document-header{display:grid;grid-template-columns:minmax(90px,1fr) minmax(140px,1.6fr) minmax(85px,1fr);align-items:center;gap:12px;min-height:112px}
+  .invoice-document-logo{display:block;width:100%;max-width:105px;height:90px;object-fit:contain}
   .invoice-document-brand{text-align:center}
-  .invoice-document-brand-name{font-family:Georgia,"Times New Roman",serif;font-size:34px;letter-spacing:1px;line-height:1.15}
-  .invoice-document-brand-subtitle{margin-top:10px;font-family:Georgia,"Times New Roman",serif;font-size:21px}
-  .invoice-document-website{margin-top:9px;font-size:15px}
+  .invoice-document-brand-name{font-family:Georgia,"Times New Roman",serif;font-size:25px;letter-spacing:1px;line-height:1.15}
+  .invoice-document-brand-subtitle{margin-top:6px;font-family:Georgia,"Times New Roman",serif;font-size:15px}
+  .invoice-document-website{margin-top:6px;font-size:10px}
   .invoice-document-title{text-align:center}
-  .invoice-document-title strong{display:block;padding:10px 12px;border-radius:20px;background:#050505;color:#fff;font-size:25px;font-weight:400;text-transform:uppercase}
-  .invoice-document-title small{display:block;margin-top:8px;font-size:9px;overflow-wrap:anywhere}
-  .invoice-document-rule{height:8px;margin:5px 0 14px;background:#050505}
-  .invoice-document-meta{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;min-height:144px;margin-bottom:8px}
-  .invoice-document-meta-left,.invoice-document-meta-right{display:grid;align-content:start;gap:10px}
-  .invoice-document-meta-line{display:flex;align-items:end;gap:4px;min-width:0;min-height:27px}
-  .invoice-document-meta-label{font-size:15px;font-weight:700;white-space:nowrap;text-transform:uppercase}
-  .invoice-document-meta-value{display:flex;flex:1;align-items:flex-end;min-width:0;min-height:27px;border-bottom:2px dotted #111;padding:0 0 1px;font-size:17px;font-weight:700;line-height:1.05;overflow-wrap:anywhere}
-  .invoice-document-meta-right .invoice-document-meta-label{font-size:15px}
-  .invoice-document-meta-right .invoice-document-meta-value{font-size:16px}
-  .invoice-document-meta-right .invoice-document-date-value{font-size:clamp(8px,3.5vw,16px);white-space:nowrap;overflow-wrap:normal}
+  .invoice-document-title strong{display:block;color:#aaa;font-size:21px;font-weight:400;text-transform:uppercase}
+  .invoice-document-title small{display:block;margin-top:8px;font-size:7px;overflow-wrap:anywhere}
+  .invoice-document-rule{display:none}
+  .invoice-document-meta{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;min-height:126px;margin:3px 0 5px}
+  .invoice-document-meta-left,.invoice-document-meta-right{display:grid;align-content:start;gap:6px}
+  .invoice-document-meta-line{display:flex;align-items:end;gap:3px;min-width:0;min-height:20px}
+  .invoice-document-meta-label{font-size:11px;font-weight:700;white-space:nowrap;text-transform:uppercase}
+  .invoice-document-meta-value{display:flex;flex:1;align-items:flex-end;min-width:0;min-height:20px;border-bottom:1px dotted #111;padding:0 0 1px;font-size:12px;font-weight:700;line-height:1.05;overflow-wrap:anywhere}
+  .invoice-document-meta-right .invoice-document-meta-label{font-size:11px}
+  .invoice-document-meta-right .invoice-document-meta-value{font-size:12px}
+  .invoice-document-meta-right .invoice-document-date-value{font-size:clamp(8px,3.5vw,12px);white-space:nowrap;overflow-wrap:normal}
   .invoice-document-table{width:100%;border-collapse:collapse;table-layout:fixed}
-  .invoice-document-table th,.invoice-document-table td{height:45px;padding:5px 7px;border:2px solid #111;text-align:center}
-  .invoice-document-table th{height:34px;background:#050505;color:#fff;font-size:13px;font-weight:700;text-transform:uppercase}
-  .invoice-document-table th:first-child,.invoice-document-table td:first-child{text-align:left;padding-left:28px}
-  .invoice-document-table td{font-size:19px;font-weight:600}
+  .invoice-document-table th,.invoice-document-table td{height:39px;padding:4px 6px;border:2px solid #111;text-align:center}
+  .invoice-document-table th{height:25px;background:#fff;color:#aaa;font-size:9px;font-weight:700;text-transform:uppercase}
+  .invoice-document-table th:first-child,.invoice-document-table td:first-child{text-align:left;padding-left:18px}
+  .invoice-document-table td{font-size:14px;font-weight:600}
   .invoice-document-table .invoice-document-number{white-space:nowrap}
-  .invoice-document-table .invoice-document-amount{font-size:21px;font-weight:700}
-  .invoice-document-table .invoice-document-empty td{height:45px}
-  .invoice-document-total-row td{height:42px;border-top:3px double #111;font-weight:700}
+  .invoice-document-table .invoice-document-amount{font-size:15px;font-weight:700}
+  .invoice-document-table .invoice-document-empty td{height:32px}
+  .invoice-document-total-row td{height:30px;border-top:2px solid #111;font-weight:700}
   .invoice-document-total-paid{margin-left:12px;font-size:.6em;font-weight:400;white-space:nowrap}
-  .invoice-document-foot{margin:8px 8px 0}
+  .invoice-document-foot{margin:7px 5px 0}
   .invoice-document-payment{display:grid;gap:7px}
-  .invoice-document-payment-line{display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:nowrap;font-size:clamp(7px,2.8vw,14px)}
+  .invoice-document-payment-line{display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:nowrap;font-size:clamp(7px,2.8vw,10px)}
   .invoice-document-payment-line span{white-space:nowrap}
+  .invoice-document-bank-line{font-size:9px;white-space:normal}
   .invoice-document-note{grid-column:1 / -1;margin:8px 0 0;font-size:12px;white-space:pre-wrap}
-  .invoice-document-thanks{margin-top:78px;text-align:center;font-size:26px;font-weight:700}
-  @media(max-width:600px){.invoice-document{min-height:700px;padding:22px 18px}.invoice-document-header{grid-template-columns:75px minmax(0,1fr) 80px;gap:7px;min-height:98px}.invoice-document-logo{width:75px;height:78px}.invoice-document-brand-name{font-size:21px}.invoice-document-brand-subtitle{margin-top:4px;font-size:13px}.invoice-document-website{margin-top:4px;font-size:10px}.invoice-document-title strong{padding:8px 5px;font-size:16px}.invoice-document-title small{font-size:7px}.invoice-document-rule{height:5px;margin:4px 0 9px}.invoice-document-meta{grid-template-columns:minmax(0,1fr);gap:10px;min-height:0}.invoice-document-meta-left,.invoice-document-meta-right{gap:7px}.invoice-document-meta-line{gap:4px;min-height:23px}.invoice-document-meta-label{font-size:12px}.invoice-document-meta-value{font-size:13px}.invoice-document-table th{font-size:9px}.invoice-document-table th,.invoice-document-table td{height:36px;padding:4px 3px;border-width:1px}.invoice-document-table th:first-child,.invoice-document-table td:first-child{padding-left:7px}.invoice-document-table td{font-size:12px}.invoice-document-table .invoice-document-amount{font-size:13px}.invoice-document-table .invoice-document-empty td{height:36px}.invoice-document-foot{grid-template-columns:1fr;gap:4px;margin:7px 3px}.invoice-document-payment{font-size:11px}.invoice-document-balance{justify-content:end;padding-top:8px;font-size:12px}.invoice-document-balance-value{font-size:17px}.invoice-document-thanks{margin-top:40px;font-size:19px}}
+  .invoice-document-thanks{margin-top:48px;text-align:center;font-size:20px;font-weight:700}
+  @media(max-width:600px){.invoice-document{min-height:700px;padding:22px 18px}.invoice-document-header{grid-template-columns:75px minmax(0,1fr) 65px;gap:7px;min-height:98px}.invoice-document-logo{width:75px;height:78px}.invoice-document-brand-name{font-size:21px}.invoice-document-brand-subtitle{margin-top:4px;font-size:13px}.invoice-document-website{margin-top:4px;font-size:10px}.invoice-document-title strong{font-size:16px}.invoice-document-title small{font-size:7px}.invoice-document-meta{grid-template-columns:minmax(0,1fr);gap:10px;min-height:0}.invoice-document-meta-left,.invoice-document-meta-right{gap:7px}.invoice-document-meta-line{gap:4px;min-height:23px}.invoice-document-meta-label{font-size:12px}.invoice-document-meta-value{font-size:13px}.invoice-document-table th{font-size:9px}.invoice-document-table th,.invoice-document-table td{height:36px;padding:4px 3px;border-width:1px}.invoice-document-table th:first-child,.invoice-document-table td:first-child{padding-left:7px}.invoice-document-table td{font-size:12px}.invoice-document-table .invoice-document-amount{font-size:13px}.invoice-document-table .invoice-document-empty td{height:36px}.invoice-document-foot{grid-template-columns:1fr;gap:4px;margin:7px 3px}.invoice-document-payment{font-size:11px}.invoice-document-thanks{margin-top:40px;font-size:19px}}
   @page{size:A4;margin:0}
   @media print{html,body{margin:0;padding:0}.invoice-document{width:100%;max-width:none;min-height:0;margin:0;padding:10mm}.invoice-document-header,.invoice-document-meta,.invoice-document-table tr{break-inside:avoid}.invoice-document-thanks{margin-top:58px}}
 `
@@ -313,6 +314,9 @@ function InvoiceDocument({ invoice, logoUrl }: { invoice: Invoice; logoUrl: stri
             <span>AIRTEL PAY 4396292</span>
             <span>MOMO 571554</span>
             <span>TEL. 0200907407 / 0393101675</span>
+          </div>
+          <div className="invoice-document-bank-line">
+            BANK: Absa Bank · ACCOUNT NAME: Kalitusi Nature Resort LTD · ACCOUNT NUMBER: 6010343540
           </div>
           {invoice.note && <p className="invoice-document-note">{invoice.note}</p>}
         </div>
@@ -532,6 +536,9 @@ export function InvoicesPage({
       }
       if (!Number.isSafeInteger(Number(item.unitPrice)) || Number(item.unitPrice) < 0) {
         return 'Enter each unit price in whole UGX.'
+      }
+      if (category === 'cottage' && Number(item.unitPrice) < 1) {
+        return 'Enter a cottage price per night in whole UGX.'
       }
     }
     if (!Number.isSafeInteger(total)) return 'The invoice total is too large.'
@@ -829,14 +836,11 @@ export function InvoicesPage({
       setError('')
       return
     }
-    const nights = Math.max(
-      1,
-      Math.round(
-        (new Date(`${reservation.check_out}T00:00:00`).getTime() -
-          new Date(`${reservation.check_in}T00:00:00`).getTime()) /
-          86_400_000,
-      ),
-    )
+    const nights = Math.max(1, Math.round(
+      (new Date(`${reservation.check_out}T00:00:00`).getTime() -
+        new Date(`${reservation.check_in}T00:00:00`).getTime()) /
+        86_400_000,
+    ))
     setInvoice({
       ...createBlankInvoice('cottage'),
       customerName: reservation.guest_name,
@@ -851,9 +855,11 @@ export function InvoicesPage({
       amountPaid: String(reservation.amount_paid_ugx),
       items: [{
         id: Date.now(),
-        description: `${reservation.lodge_name} stay (${nights} nights)`,
-        quantity: '1',
-        unitPrice: String(reservation.total_due_ugx),
+        description: `${reservation.lodge_name} accommodation (${nights} nights)`,
+        quantity: String(nights),
+        unitPrice: reservation.nightly_rate_ugx === null
+          ? ''
+          : String(reservation.nightly_rate_ugx),
       }],
     })
     setError('')

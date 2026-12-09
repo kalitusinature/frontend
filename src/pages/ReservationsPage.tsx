@@ -78,6 +78,14 @@ function shiftDate(value: string, days: number): string {
   return localDateValue(date)
 }
 
+function reservationNights(reservation: Reservation): number {
+  return Math.round(
+    (new Date(`${reservation.check_out}T00:00:00`).getTime() -
+      new Date(`${reservation.check_in}T00:00:00`).getTime()) /
+      86_400_000,
+  )
+}
+
 function calendarWindow(mode: CalendarMode, focusDate: string): { start: string; end: string } {
   if (mode === 'day') return { start: focusDate, end: shiftDate(focusDate, 1) }
   if (mode === 'week') {
@@ -134,6 +142,9 @@ export function ReservationsPage({
   const [cancellationReservation, setCancellationReservation] = useState<Reservation | null>(null)
   const [deletingReservation, setDeletingReservation] = useState<Reservation | null>(null)
   const [paymentReservation, setPaymentReservation] = useState<Reservation | null>(null)
+  const [confirmingReservation, setConfirmingReservation] = useState<Reservation | null>(null)
+  const [nightlyRate, setNightlyRate] = useState('')
+  const [confirmRateError, setConfirmRateError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const [actionError, setActionError] = useState('')
   const [deleteError, setDeleteError] = useState('')
@@ -346,6 +357,7 @@ export function ReservationsPage({
     reservation: Reservation,
     next: ReservationStatus,
     cancellationReason?: string,
+    nightlyRateUgx?: number,
   ): Promise<boolean> => {
     if (
       next === 'declined' &&
@@ -359,6 +371,7 @@ export function ReservationsPage({
       await api.updateReservation(token, reservation.id, {
         status: next,
         ...(cancellationReason !== undefined && { cancellation_reason: cancellationReason }),
+        ...(nightlyRateUgx !== undefined && { nightly_rate_ugx: nightlyRateUgx }),
       })
       setRefreshKey((value) => value + 1)
       notify(
@@ -383,6 +396,24 @@ export function ReservationsPage({
     if (!cancellationReservation) return
     const updated = await updateStatus(cancellationReservation, 'cancelled', reason)
     if (updated) setCancellationReservation(null)
+  }
+
+  const confirmReservation = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!confirmingReservation) return
+    const rate = Number(nightlyRate)
+    if (!Number.isSafeInteger(rate) || rate < 1) {
+      setConfirmRateError('Enter the cottage price per night in whole UGX.')
+      return
+    }
+    setConfirmRateError('')
+    const confirmed = await updateStatus(
+      confirmingReservation,
+      'confirmed',
+      undefined,
+      rate,
+    )
+    if (confirmed) setConfirmingReservation(null)
   }
 
   const confirmDeleteReservation = async () => {
@@ -513,7 +544,7 @@ export function ReservationsPage({
         {reservation.total_due_ugx === 0 &&
           !['declined', 'cancelled'].includes(reservation.status) && (
             <p className="reservation-payment-hint">
-              Set the total due in Edit details before recording payment. The review invitation is emailed after check-out, regardless of payment.
+              Enter the cottage price per night when confirming. The total will be calculated from the length of stay.
             </p>
           )}
         {(reservation.occasion || reservation.note) && (
@@ -573,7 +604,16 @@ export function ReservationsPage({
               <button
                 className="button button-primary button-small"
                 disabled={workingId === reservation.id}
-                onClick={() => void updateStatus(reservation, 'confirmed')}
+                onClick={() => {
+                  setConfirmingReservation(reservation)
+                  setNightlyRate(
+                    reservation.nightly_rate_ugx === null
+                      ? ''
+                      : String(reservation.nightly_rate_ugx),
+                  )
+                  setConfirmRateError('')
+                  setActionError('')
+                }}
               >
                 <Check size={15} /> Confirm
               </button>
@@ -921,17 +961,6 @@ export function ReservationsPage({
                 <input required type="number" min="0" max="50" value={draft.children} onChange={(event) => setDraft({ ...draft, children: Number(event.target.value) })} />
               </FormField>
             </div>
-            <FormField label="Total due (UGX)">
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={draft.total_due_ugx}
-                onChange={(event) =>
-                  setDraft({ ...draft, total_due_ugx: Number(event.target.value) })
-                }
-              />
-            </FormField>
             <div className="form-grid">
               <FormField label="Booking source">
                 <select value={draft.source} onChange={(event) => setDraft({ ...draft, source: event.target.value as ReservationSource })}>
@@ -940,7 +969,12 @@ export function ReservationsPage({
               </FormField>
               <FormField label="Booking status">
                 <select value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value as ReservationStatus })}>
-                  {filters.filter((filter) => filter.value !== 'all' && (filter.value !== 'cancelled' || editing?.status === 'cancelled')).map((filter) => (
+                  {filters.filter((filter) =>
+                    filter.value !== 'all' &&
+                    (filter.value !== 'cancelled' || editing?.status === 'cancelled') &&
+                    (editing !== null || filter.value !== 'confirmed') &&
+                    !(editing?.status === 'pending' && filter.value === 'confirmed')
+                  ).map((filter) => (
                     <option key={filter.value} value={filter.value}>{filter.label}</option>
                   ))}
                 </select>
@@ -954,6 +988,61 @@ export function ReservationsPage({
             </FormField>
             {editError && <div className="form-error" role="alert">{editError}</div>}
             <FormActions onCancel={closeEditor} saving={saving} submitLabel={editing ? 'Save reservation' : 'Create reservation'} />
+          </form>
+        </Modal>
+      )}
+      {confirmingReservation && (
+        <Modal
+          title={`Confirm reservation ${confirmingReservation.reference}`}
+          subtitle={`${confirmingReservation.guest_name} · ${confirmingReservation.lodge_name}`}
+          onClose={() => {
+            if (workingId !== confirmingReservation.id) setConfirmingReservation(null)
+          }}
+        >
+          <form className="editor-form" onSubmit={(event) => void confirmReservation(event)}>
+            <FormField label="Cottage price per night (UGX)">
+              <input
+                autoFocus
+                required
+                type="number"
+                min="1"
+                step="1"
+                value={nightlyRate}
+                onChange={(event) => setNightlyRate(event.target.value)}
+              />
+            </FormField>
+            <p className="reservation-confirm-total">
+              {reservationNights(confirmingReservation)} night
+              {reservationNights(confirmingReservation) === 1 ? '' : 's'} · Total due{' '}
+              <strong>
+                {formatUGX(
+                  (Number(nightlyRate) || 0) * reservationNights(confirmingReservation),
+                )}
+              </strong>
+            </p>
+            {(confirmRateError ||
+              (actionError && workingId === null)) && (
+              <div className="form-error" role="alert">
+                {confirmRateError || actionError}
+              </div>
+            )}
+            <div className="form-actions">
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={workingId === confirmingReservation.id}
+                onClick={() => setConfirmingReservation(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="button button-primary"
+                disabled={workingId === confirmingReservation.id}
+              >
+                {workingId === confirmingReservation.id ? 'Confirming…' : 'Confirm & send invoice'}
+              </button>
+            </div>
           </form>
         </Modal>
       )}
