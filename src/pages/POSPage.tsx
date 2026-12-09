@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Minus, Plus, Printer, Search, ShoppingBag, Trash2, X } from 'lucide-react'
+import { Minus, Plus, Printer, Search, ShoppingBag, ShoppingCart, Trash2, X } from 'lucide-react'
 import { ApiError, api } from '../api'
 import { ReservationsPage } from './ReservationsPage'
 import type {
@@ -497,18 +497,14 @@ export function POSPage({
           <button
             type="button"
             className="pos-floating-cart"
+            aria-label={`Open cart, ${cartItemCount} ${cartItemCount === 1 ? 'item' : 'items'}, total ${formatUGX(total)}`}
+            title={`Cart: ${cartItemCount} ${cartItemCount === 1 ? 'item' : 'items'} · ${formatUGX(total)}`}
             aria-expanded={cartOpen}
             aria-controls={cartOpen ? 'pos-cart-drawer' : undefined}
             onClick={() => setCartOpen(true)}
           >
-            <span className="pos-floating-cart-icon">
-              <ShoppingBag size={19} aria-hidden="true" />
-              <span>{cartItemCount}</span>
-            </span>
-            <span className="pos-floating-cart-copy">
-              <strong>View cart</strong>
-              <small>{cartItemCount} {cartItemCount === 1 ? 'item' : 'items'} · {formatUGX(total)}</small>
-            </span>
+            <ShoppingCart size={25} strokeWidth={2.2} aria-hidden="true" />
+            <span className="pos-floating-cart-count" aria-hidden="true">{cartItemCount}</span>
           </button>
         </>
       )}
