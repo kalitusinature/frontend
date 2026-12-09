@@ -368,14 +368,6 @@ export function POSPage({
                           <strong>{product.name}</strong>
                           <span>{formatUGX(product.price_ugx)} each</span>
                         </div>
-                        <button
-                          type="button"
-                          className="pos-remove-line"
-                          aria-label={`Remove ${product.name} from sale`}
-                          onClick={() => setQuantity(product, 0)}
-                        >
-                          <Trash2 size={15} />
-                        </button>
                         <div className="pos-cart-line-footer">
                           <div
                             className="pos-quantity-control"
@@ -403,6 +395,14 @@ export function POSPage({
                             {formatUGX(product.price_ugx * quantity)}
                           </strong>
                         </div>
+                        <button
+                          type="button"
+                          className="pos-remove-line"
+                          aria-label={`Remove ${product.name} from sale`}
+                          onClick={() => setQuantity(product, 0)}
+                        >
+                          <Trash2 size={15} />
+                        </button>
                       </div>
                     ))}
                   </div>
