@@ -231,6 +231,7 @@
 .pos-product-quantity-control {
   display: flex;
   width: fit-content;
+  justify-self: center;
   align-items: center;
   gap: 3px;
   padding: 3px;
@@ -382,24 +383,23 @@
 
 .pos-cart-lines {
   display: grid;
-  gap: 12px;
-  max-height: min(300px, 34vh);
-  overflow-y: auto;
+  gap: 14px;
 }
 
 .pos-cart-line {
   display: grid;
-  grid-template-columns: 46px minmax(0, 1fr) auto 24px;
+  grid-template-columns: 58px minmax(0, 1fr) auto 24px;
   align-items: center;
-  gap: 8px;
-  padding: 0 0 9px;
-  border-bottom: 1px solid #edf1ee;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid #edf1ee;
+  border-radius: 12px;
 }
 
 .pos-cart-product-image {
   display: grid;
-  width: 46px;
-  height: 46px;
+  width: 58px;
+  height: 58px;
   place-items: center;
   border-radius: 10px;
   object-fit: cover;
@@ -616,13 +616,13 @@
   }
 
   .pos-cart-line {
-    grid-template-columns: 42px minmax(0, 1fr) auto 24px;
+    grid-template-columns: 50px minmax(0, 1fr) auto 24px;
     gap: 6px;
   }
 
   .pos-cart-product-image {
-    width: 42px;
-    height: 42px;
+    width: 50px;
+    height: 50px;
   }
 
   .pos-cart-line-footer {

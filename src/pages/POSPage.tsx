@@ -284,7 +284,7 @@ export function POSPage({
                           <button
                             type="button"
                             aria-label={`Remove one ${product.name}`}
-                            disabled={!cart[product.id]}
+                            disabled={!cart[product.id] || cart[product.id].quantity <= 1}
                             onClick={() => setQuantity(product, (cart[product.id]?.quantity ?? 0) - 1)}
                           >
                             <Minus size={15} aria-hidden="true" />
@@ -377,6 +377,7 @@ export function POSPage({
                             <button
                               type="button"
                               aria-label={`Remove one ${product.name}`}
+                              disabled={quantity <= 1}
                               onClick={() => setQuantity(product, quantity - 1)}
                             >
                               <Minus size={14} aria-hidden="true" />
