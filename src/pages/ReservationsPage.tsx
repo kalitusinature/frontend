@@ -122,11 +122,13 @@ function blankReservation(lodgeId: number): ReservationInput {
 export function ReservationsPage({
   token,
   notify,
+  isSuperuser = false,
   embedded = false,
   initialSearch = '',
 }: {
   token: string
   notify: (message: string) => void
+  isSuperuser?: boolean
   embedded?: boolean
   initialSearch?: string
 }) {
@@ -635,7 +637,9 @@ export function ReservationsPage({
               <Check size={15} /> Check out
             </button>
           )}
-          {!embedded && ['declined', 'cancelled', 'completed'].includes(reservation.status) && (
+          {!embedded
+            && ['declined', 'cancelled', 'completed'].includes(reservation.status)
+            && (reservation.amount_paid_ugx === 0 || isSuperuser) && (
             <button
               className="button button-outline button-danger"
               disabled={workingId === reservation.id}
@@ -1139,7 +1143,11 @@ export function ReservationsPage({
         <Modal
           className="cancellation-modal"
           title={`Permanently delete reservation ${deletingReservation.reference}?`}
-          subtitle="This action cannot be undone."
+          subtitle={
+            deletingReservation.amount_paid_ugx > 0
+              ? 'This also permanently deletes its payment records, receipts, and linked invoices.'
+              : 'This action cannot be undone.'
+          }
           onClose={() => {
             if (workingId !== deletingReservation.id) {
               setDeletingReservation(null)

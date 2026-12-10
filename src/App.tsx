@@ -913,6 +913,7 @@ function App() {
             <ReservationsPage
               key={reservationNavigationReference}
               {...pageProps}
+              isSuperuser={Boolean(pageAccess?.is_superuser)}
               initialSearch={reservationNavigationReference}
             />
           )}
