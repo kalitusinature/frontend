@@ -214,7 +214,7 @@ export function POSPage({
             } else if (
               error
               && !['NotFoundException', 'ChecksumException', 'FormatException']
-                .includes(error.name)
+                .includes(error.getKind())
             ) {
               stopped = true
               scannerControls.stop()
