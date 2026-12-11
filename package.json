@@ -13,6 +13,7 @@
     "android:twa:build": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-android-release.ps1"
   },
   "dependencies": {
+    "@zxing/browser": "^0.2.1",
     "html2pdf.js": "^0.14.0",
     "lucide-react": "^1.75.0",
     "react": "^19.3.1",

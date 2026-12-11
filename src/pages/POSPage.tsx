@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import type { IScannerControls } from '@zxing/browser'
 import { Minus, Plus, Printer, Search, ShoppingBag, ShoppingCart, Trash2, X } from 'lucide-react'
 import { ApiError, api } from '../api'
 import { ReservationsPage } from './ReservationsPage'
@@ -57,7 +58,8 @@ export function POSPage({
   const [individualIdentifierProducts, setIndividualIdentifierProducts] = useState<Record<string, number>>({})
   const scanInputRef = useRef<HTMLInputElement>(null)
   const scanVideoRef = useRef<HTMLVideoElement>(null)
-  const [cameraActive, setCameraActive] = useState(false)
+  const [cameraOpen, setCameraOpen] = useState(false)
+  const cameraControlsRef = useRef<IScannerControls | null>(null)
 
   useEffect(() => {
     let active = true
@@ -92,6 +94,12 @@ export function POSPage({
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [cartOpen, saving])
+
+  useEffect(() => {
+    if (!loading && activeTab === 'sale' && !cameraOpen) {
+      scanInputRef.current?.focus()
+    }
+  }, [activeTab, cameraOpen, loading])
 
   const categories = useMemo(
     () => [...new Set(products.map((product) => product.category_name))].sort(),
@@ -171,61 +179,77 @@ export function POSPage({
     }
   }
 
-  const startCameraScan = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCheckoutError('Camera scanning is not available in this browser.')
+  useEffect(() => {
+    if (!cameraOpen) return
+    const video = scanVideoRef.current
+    if (!video) {
+      setCheckoutError('Could not initialize the camera preview.')
+      setCameraOpen(false)
       return
     }
-    if (!('BarcodeDetector' in window)) {
-      setCheckoutError('This browser does not support camera barcode detection. Use a hardware scanner or manual entry.')
-      return
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-        audio: false,
-      })
-      const video = scanVideoRef.current
-      if (!video) {
-        stream.getTracks().forEach((track) => track.stop())
-        return
+
+    let stopped = false
+    let controls: IScannerControls | null = null
+    const startReader = async () => {
+      try {
+        const { BrowserMultiFormatReader } = await import('@zxing/browser')
+        if (stopped) return
+        const reader = new BrowserMultiFormatReader()
+        controls = await reader.decodeFromVideoDevice(
+          undefined,
+          video,
+          (result, error, scannerControls) => {
+            controls = scannerControls
+            cameraControlsRef.current = scannerControls
+            if (stopped) {
+              scannerControls.stop()
+              return
+            }
+            if (result) {
+              stopped = true
+              scannerControls.stop()
+              cameraControlsRef.current = null
+              setCameraOpen(false)
+              void resolveScan(result.getText())
+            } else if (
+              error
+              && !['NotFoundException', 'ChecksumException', 'FormatException']
+                .includes(error.name)
+            ) {
+              stopped = true
+              scannerControls.stop()
+              cameraControlsRef.current = null
+              setCheckoutError(error.message || 'Camera scanning failed.')
+              setCameraOpen(false)
+            }
+          },
+        )
+        cameraControlsRef.current = controls
+        if (stopped) controls.stop()
+      } catch (error: unknown) {
+        if (stopped) return
+        stopped = true
+        cameraControlsRef.current?.stop()
+        cameraControlsRef.current = null
+        setCheckoutError(
+          error instanceof Error ? error.message : 'Could not start the camera.',
+        )
+        setCameraOpen(false)
       }
-      video.srcObject = stream
-      await video.play()
-      setCameraActive(true)
-      const Detector = (window as typeof window & {
-        BarcodeDetector: new (options?: { formats?: string[] }) => {
-          detect: (source: CanvasImageSource) => Promise<Array<{ rawValue: string }>>
-        }
-      }).BarcodeDetector
-      const detector = new Detector({
-        formats: ['qr_code', 'code_128', 'ean_13', 'ean_8', 'upc_a', 'upc_e'],
-      })
-      let lastCode = ''
-      const scanFrame = async () => {
-        if (!cameraActive && !video.srcObject) return
-        try {
-          const codes = await detector.detect(video)
-          if (codes[0]?.rawValue && codes[0].rawValue !== lastCode) {
-            lastCode = codes[0].rawValue
-            const streamTracks = (video.srcObject as MediaStream | null)?.getTracks()
-            streamTracks?.forEach((track) => track.stop())
-            video.srcObject = null
-            setCameraActive(false)
-            await resolveScan(codes[0].rawValue)
-            return
-          }
-        } catch {
-          // Keep scanning; the next frame may contain a readable code.
-        }
-        window.requestAnimationFrame(() => void scanFrame())
-      }
-      void scanFrame()
-    } catch (error) {
-      setCheckoutError(
-        error instanceof Error ? error.message : 'Could not start the camera.',
-      )
     }
+    void startReader()
+
+    return () => {
+      stopped = true
+      controls?.stop()
+      cameraControlsRef.current?.stop()
+      cameraControlsRef.current = null
+    }
+  }, [cameraOpen])
+
+  const startCameraScan = () => {
+    setCheckoutError('')
+    setCameraOpen(true)
   }
 
   const addResolvedProduct = () => {
@@ -353,23 +377,20 @@ export function POSPage({
         <ReservationsPage token={token} notify={notify} embedded />
       ) : (
         <div className="pos-workspace">
-          {cameraActive && (
+          {cameraOpen && (
             <div className="pos-camera-preview">
               <video ref={scanVideoRef} muted playsInline />
               <button
                 type="button"
                 className="button button-small"
-                onClick={() => {
-                  const video = scanVideoRef.current
-                  const stream = video?.srcObject as MediaStream | null
-                  stream?.getTracks().forEach((track) => track.stop())
-                  if (video) video.srcObject = null
-                  setCameraActive(false)
-                }}
+                onClick={() => setCameraOpen(false)}
               >
                 Stop camera
               </button>
             </div>
+          )}
+          {checkoutError && !cartOpen && !scanPopup && (
+            <div className="pos-error" role="alert">{checkoutError}</div>
           )}
           <section className="pos-catalog">
             <div className="pos-catalog-toolbar">
@@ -401,7 +422,7 @@ export function POSPage({
                 <button
                   type="button"
                   className="button pos-camera-button"
-                  onClick={() => void startCameraScan()}
+                  onClick={startCameraScan}
                 >
                   Camera
                 </button>
