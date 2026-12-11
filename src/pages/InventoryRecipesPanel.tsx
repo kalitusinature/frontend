@@ -25,6 +25,7 @@ import {
   LoadingState,
   Modal,
 } from '../components/ui'
+import { inventoryCategorySuggestions } from '../inventoryCategories'
 import { formatUGX } from '../utils'
 
 type RecipeSection = 'overview' | 'recipes' | 'ingredients' | 'costing' | 'usage'
@@ -185,6 +186,7 @@ export function InventoryRecipesPanel({
   const [showStandaloneIngredient, setShowStandaloneIngredient] = useState(false)
   const [editingIngredientId, setEditingIngredientId] = useState<number | null>(null)
   const [quickIngredient, setQuickIngredient] = useState(emptyNewIngredient)
+  const [customIngredientCategory, setCustomIngredientCategory] = useState(false)
   const [ingredientImageFile, setIngredientImageFile] = useState<File | null>(null)
   const [removeIngredientImage, setRemoveIngredientImage] = useState(false)
   const [ingredientSaving, setIngredientSaving] = useState(false)
@@ -205,6 +207,28 @@ export function InventoryRecipesPanel({
   const [reportError, setReportError] = useState('')
   const [exporting, setExporting] = useState('')
   const [ingredientImagePreview, setIngredientImagePreview] = useState('')
+
+  const ingredientCategoryOptions = useMemo(() => {
+    const categories = [
+      ...inventoryCategorySuggestions,
+      ...ingredients.map((ingredient) => ingredient.category?.trim() ?? '').filter(Boolean),
+    ]
+    return categories.reduce<string[]>((options, category) => {
+      if (!options.some((existing) => existing.toLowerCase() === category.toLowerCase())) {
+        options.push(category)
+      }
+      return options
+    }, [])
+  }, [ingredients])
+
+  const updateIngredientCategory = (value: string) => {
+    const isCustom = value === '__custom__'
+    setCustomIngredientCategory(isCustom)
+    setQuickIngredient((current) => ({
+      ...current,
+      category: isCustom ? '' : value,
+    }))
+  }
 
   useEffect(() => {
     if (!ingredientImageFile) {
@@ -404,6 +428,10 @@ export function InventoryRecipesPanel({
       setFormError('Enter an ingredient name and measurement unit.')
       return
     }
+    if (customIngredientCategory && !quickIngredient.category.trim()) {
+      setFormError('Enter a category name.')
+      return
+    }
     setIngredientSaving(true)
     setFormError('')
     try {
@@ -427,6 +455,7 @@ export function InventoryRecipesPanel({
         },
       ])
       setQuickIngredient(emptyNewIngredient())
+      setCustomIngredientCategory(false)
       setShowQuickIngredient(false)
       notify('Inventory ingredient created.')
     } catch (requestError) {
@@ -439,6 +468,10 @@ export function InventoryRecipesPanel({
   const createStandaloneIngredient = async () => {
     if (!quickIngredient.name.trim() || !quickIngredient.unit_of_measure.trim()) {
       setStandaloneError('Enter an ingredient name and measurement unit.')
+      return
+    }
+    if (customIngredientCategory && !quickIngredient.category.trim()) {
+      setStandaloneError('Enter a category name.')
       return
     }
     setIngredientSaving(true)
@@ -467,6 +500,7 @@ export function InventoryRecipesPanel({
       setEditingIngredientId(null)
       setShowStandaloneIngredient(false)
       setQuickIngredient(emptyNewIngredient())
+      setCustomIngredientCategory(false)
       setIngredientImageFile(null)
       setRemoveIngredientImage(false)
       await loadData()
@@ -828,6 +862,7 @@ export function InventoryRecipesPanel({
                   className="button button-primary"
                   onClick={() => {
                     setQuickIngredient(emptyNewIngredient())
+                    setCustomIngredientCategory(false)
                     setIngredientImageFile(null)
                     setRemoveIngredientImage(false)
                     setEditingIngredientId(null)
@@ -1138,7 +1173,29 @@ export function InventoryRecipesPanel({
                         <strong>Generated automatically</strong>
                         <small>A unique code will be assigned when saved.</small>
                       </div>
-                      <FormField label="Category"><input value={quickIngredient.category} onChange={(event) => setQuickIngredient((current) => ({ ...current, category: event.target.value }))} /></FormField>
+                      <FormField label="Category">
+                        <select
+                          value={customIngredientCategory ? '__custom__' : quickIngredient.category}
+                          onChange={(event) => updateIngredientCategory(event.target.value)}
+                        >
+                          <option value="">No category</option>
+                          {ingredientCategoryOptions.map((category) => (
+                            <option key={category} value={category}>{category}</option>
+                          ))}
+                          <option value="__custom__">Add a custom category...</option>
+                        </select>
+                      </FormField>
+                      {customIngredientCategory && (
+                        <FormField label="New category name">
+                          <input
+                            required
+                            maxLength={80}
+                            value={quickIngredient.category}
+                            onChange={(event) => setQuickIngredient((current) => ({ ...current, category: event.target.value }))}
+                            placeholder="Type a new category"
+                          />
+                        </FormField>
+                      )}
                       <FormField label="Stock measurement unit"><input value={quickIngredient.unit_of_measure} onChange={(event) => setQuickIngredient((current) => ({ ...current, unit_of_measure: event.target.value }))} /></FormField>
                       <FormField label="Minimum stock"><input type="number" min="0" step="0.001" value={quickIngredient.reorder_level} onChange={(event) => setQuickIngredient((current) => ({ ...current, reorder_level: event.target.value }))} /></FormField>
                     </div>
@@ -1269,6 +1326,7 @@ export function InventoryRecipesPanel({
                     reorder_level: selectedIngredient.minimum,
                     image_url: selectedIngredient.image_url ?? '',
                   })
+                  setCustomIngredientCategory(false)
                   setIngredientImageFile(null)
                   setRemoveIngredientImage(false)
                   setEditingIngredientId(selectedIngredient.id)
@@ -1456,7 +1514,29 @@ export function InventoryRecipesPanel({
               <strong>{editingIngredientId ? quickIngredient.sku || 'No SKU assigned' : 'Generated automatically'}</strong>
               <small>{editingIngredientId ? 'Existing SKU is managed automatically.' : 'A unique code will be assigned when saved.'}</small>
             </div>
-            <FormField label="Category"><input value={quickIngredient.category} onChange={(event) => setQuickIngredient((current) => ({ ...current, category: event.target.value }))} /></FormField>
+            <FormField label="Category">
+              <select
+                value={customIngredientCategory ? '__custom__' : quickIngredient.category}
+                onChange={(event) => updateIngredientCategory(event.target.value)}
+              >
+                <option value="">No category</option>
+                {ingredientCategoryOptions.map((category) => (
+                  <option key={category} value={category}>{category}</option>
+                ))}
+                <option value="__custom__">Add a custom category...</option>
+              </select>
+            </FormField>
+            {customIngredientCategory && (
+              <FormField label="New category name">
+                <input
+                  required
+                  maxLength={80}
+                  value={quickIngredient.category}
+                  onChange={(event) => setQuickIngredient((current) => ({ ...current, category: event.target.value }))}
+                  placeholder="Type a new category"
+                />
+              </FormField>
+            )}
             <FormField label="Unit (required)"><input value={quickIngredient.unit_of_measure} onChange={(event) => setQuickIngredient((current) => ({ ...current, unit_of_measure: event.target.value }))} required /></FormField>
             <FormField label="Minimum stock"><input type="number" min="0" step="0.001" value={quickIngredient.reorder_level} onChange={(event) => setQuickIngredient((current) => ({ ...current, reorder_level: event.target.value }))} /></FormField>
           </div>

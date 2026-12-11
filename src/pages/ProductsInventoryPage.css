@@ -200,9 +200,19 @@
 .inventory-stock-table th:nth-child(8) { width: 11%; }
 .inventory-stock-table tbody tr:last-child td { border-bottom: 0; }
 .inventory-stock-table tbody tr:hover { background: #f8fbf8; }
+.inventory-stock-status-cell { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.inventory-stock-add-button { border: 0; padding: 2px 0; color: #285447; background: transparent; font: inherit; font-size: 11px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.inventory-stock-add-button:focus-visible { outline: 2px solid #285447; outline-offset: 2px; }
 .inventory-stock-detail { display: grid; gap: 14px; }
 .inventory-stock-detail > img { width: 100%; max-height: 220px; border-radius: 10px; object-fit: cover; }
 .inventory-stock-description { margin: 0; color: #607067; font-size: 12px; }
+.inventory-quick-restock { display: grid; gap: 10px; padding: 14px; border: 1px solid #dfe8e2; border-radius: 10px; background: #f7faf8; }
+.inventory-quick-restock > div:first-child { display: grid; gap: 3px; }
+.inventory-quick-restock > div:first-child strong { color: #26372f; font-size: 14px; }
+.inventory-quick-restock small { color: #68776f; font-size: 12px; }
+.inventory-quick-restock-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.inventory-quick-restock > .button { justify-self: start; }
+.inventory-unit-warning { color: #9a5b16; font-size: 12px; }
 .inventory-recipes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .recipe-card { padding: 16px; }
 .recipe-card-heading { display: flex; align-items: center; gap: 10px; }
@@ -335,6 +345,7 @@
   .inventory-overview-alert-quantity { grid-column: 2; display: flex; justify-content: space-between; justify-items: initial; gap: 8px; }
   .inventory-overview-movement { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; }
   .inventory-stock-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .inventory-quick-restock-fields { grid-template-columns: 1fr; }
   .inventory-stock-table { min-width: 0; display: block; }
   .inventory-stock-table thead { display: none; }
   .inventory-stock-table tbody { display: grid; gap: 10px; padding: 10px; }
