@@ -412,6 +412,9 @@ export interface POSProduct {
   image_url: string
   sku: string
   barcode: string
+  description?: string
+  unit_of_measure?: string
+  stock_quantity?: number | null
 }
 
 export interface POSCheckoutInput {
@@ -420,6 +423,8 @@ export interface POSCheckoutInput {
   email?: string
   payment_method: 'cash' | 'card_at_counter' | 'mobile_money'
   transaction_reference?: string
+  idempotency_key?: string
+  individual_identifiers?: string[]
   items: { product: string; quantity: number }[]
 }
 
@@ -427,6 +432,52 @@ export interface POSCheckoutResponse {
   order: Order
   payment: PaymentReceipt
   email_available: boolean
+}
+
+export interface POSResolveResponse {
+  type: 'product' | 'individual'
+  identifier: string
+  status: string
+  batch?: string
+  batch_number?: string
+  expiry_date?: string | null
+  product: POSProduct
+}
+
+export interface LabelBatch {
+  id: number
+  reference: string
+  product: {
+    id: number
+    name: string
+    sku: string
+    barcode: string
+    image_url: string
+  }
+  code_type: 'barcode' | 'product_qr' | 'individual_qr' | 'both'
+  template: string
+  quantity_generated: number
+  quantity_printed: number
+  quantity_attached: number
+  quantity_unused: number
+  quantity_damaged: number
+  quantity_lost: number
+  quantity_returned: number
+  quantity_voided: number
+  label_width_mm: string
+  label_height_mm: string
+  displayed_price_ugx: number
+  batch_number: string
+  expiry_date: string | null
+  status: string
+  printed_at: string | null
+  created_at: string
+  identifiers: Array<{
+    identifier: string
+    status: string
+    qr_payload: string
+    barcode_payload: string
+  }>
 }
 
 export interface SalesDocumentItem {

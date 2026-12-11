@@ -13,6 +13,7 @@ import type {
   Lodge,
   LodgeInput,
   LoginResponse,
+  LabelBatch,
   Order,
   OrderStatus,
   OutgoingEmail,
@@ -20,6 +21,7 @@ import type {
   POSCheckoutInput,
   POSCheckoutResponse,
   POSProduct,
+  POSResolveResponse,
   PaymentRecordInput,
   PaymentRecordResponse,
   PaymentReceipt,
@@ -591,11 +593,96 @@ export const api = {
   posCatalog(token: string) {
     return request<{ products: POSProduct[] }>('/staff/pos/catalog/', token)
   },
+  posResolve(token: string, code: string) {
+    return request<POSResolveResponse>('/staff/pos/resolve/', token, {
+      method: 'POST',
+      body: jsonBody({ code }),
+    })
+  },
   posCheckout(token: string, input: POSCheckoutInput) {
     return request<POSCheckoutResponse>('/staff/pos/checkout/', token, {
       method: 'POST',
       body: jsonBody(input),
     })
+  },
+  labelBatches(token: string, query = '') {
+    return request<{ batches: LabelBatch[] }>(
+      `/staff/labels/batches/${query}`,
+      token,
+    )
+  },
+  createLabelBatch(
+    token: string,
+    input: {
+      product: number
+      code_type: LabelBatch['code_type']
+      template: string
+      quantity: number
+      label_width_mm: number
+      label_height_mm: number
+      displayed_price_ugx: number
+      batch_number?: string
+      expiry_date?: string
+    },
+  ) {
+    return request<LabelBatch>('/staff/labels/batches/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  reprintLabelBatch(
+    token: string,
+    batchId: number,
+    input: { quantity: number; reason: string },
+  ) {
+    return request<LabelBatch>(
+      `/staff/labels/batches/${batchId}/reprint/`,
+      token,
+      { method: 'POST', body: jsonBody(input) },
+    )
+  },
+  reconcileLabelBatch(
+    token: string,
+    batchId: number,
+    input: { action: string; quantity: number; reason?: string },
+  ) {
+    return request<LabelBatch & { accounted_quantity: number }>(
+      `/staff/labels/batches/${batchId}/reconcile/`,
+      token,
+      { method: 'POST', body: jsonBody(input) },
+    )
+  },
+  labelItemAction(
+    token: string,
+    input: { identifier: string; action: string; reason?: string },
+  ) {
+    return request<{
+      identifier: string
+      status: string
+      product: { id: number; name: string }
+    }>('/staff/labels/items/action/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
+  },
+  async downloadLabelPdf(token: string, batchId: number) {
+    const path = `/staff/labels/batches/${batchId}/pdf/`
+    const headers = new Headers({ Accept: DOWNLOAD_ACCEPT })
+    headers.set('Authorization', `Token ${token}`)
+    const response = await fetch(`${API_BASE_URL}${path}`, { headers })
+    if (!response.ok) {
+      const text = await response.text()
+      let data: unknown = text
+      if (text) {
+        try {
+          data = JSON.parse(text) as unknown
+        } catch {
+          data = text
+        }
+      }
+      throw new ApiError(formatError(data, response, path), response.status)
+    }
+    return response.blob()
   },
   unreadChats(token: string) {
     return request<{ count: number }>('/staff/chats/unread/', token)

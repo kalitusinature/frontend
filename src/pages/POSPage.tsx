@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Minus, Plus, Printer, Search, ShoppingBag, ShoppingCart, Trash2, X } from 'lucide-react'
 import { ApiError, api } from '../api'
 import { ReservationsPage } from './ReservationsPage'
 import type {
   POSCheckoutResponse,
   POSProduct,
+  POSResolveResponse,
 } from '../types'
 import { formatUGX } from '../utils'
-import { FormField, PageHeading } from '../components/ui'
+import { FormField, Modal, PageHeading } from '../components/ui'
 import './POSPage.css'
 
 type CartLine = {
@@ -48,6 +49,15 @@ export function POSPage({
   const [checkoutError, setCheckoutError] = useState('')
   const [completedSale, setCompletedSale] = useState<POSCheckoutResponse | null>(null)
   const [receiptLoading, setReceiptLoading] = useState(false)
+  const [scanCode, setScanCode] = useState('')
+  const [scanLoading, setScanLoading] = useState(false)
+  const [scanPopup, setScanPopup] = useState<POSResolveResponse | null>(null)
+  const [scanQuantity, setScanQuantity] = useState(1)
+  const [individualIdentifiers, setIndividualIdentifiers] = useState<string[]>([])
+  const [individualIdentifierProducts, setIndividualIdentifierProducts] = useState<Record<string, number>>({})
+  const scanInputRef = useRef<HTMLInputElement>(null)
+  const scanVideoRef = useRef<HTMLVideoElement>(null)
+  const [cameraActive, setCameraActive] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -109,6 +119,11 @@ export function POSPage({
 
   const setQuantity = (product: POSProduct, quantity: number) => {
     const nextQuantity = Math.min(quantity, 99)
+    if (nextQuantity <= 0) {
+      setIndividualIdentifiers((current) =>
+        current.filter((identifier) => individualIdentifierProducts[identifier] !== product.id),
+      )
+    }
     setCart((current) => {
       const next = { ...current }
       if (nextQuantity <= 0) {
@@ -127,6 +142,113 @@ export function POSPage({
     setCheckoutError('')
   }
 
+  const resolveScan = async (code = scanCode) => {
+    const normalized = code.trim()
+    if (!normalized) return
+    setScanLoading(true)
+    setCheckoutError('')
+    try {
+      const result = await api.posResolve(token, normalized)
+      if (
+        result.type === 'individual'
+        && individualIdentifiers.includes(result.identifier)
+      ) {
+        setCheckoutError('This individual item is already in the current transaction.')
+        return
+      }
+      setScanQuantity(1)
+      setScanPopup(result)
+    } catch (error) {
+      setCheckoutError(
+        error instanceof ApiError || error instanceof Error
+          ? error.message
+          : 'Could not recognize this code.',
+      )
+    } finally {
+      setScanLoading(false)
+      setScanCode('')
+      window.setTimeout(() => scanInputRef.current?.focus(), 50)
+    }
+  }
+
+  const startCameraScan = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCheckoutError('Camera scanning is not available in this browser.')
+      return
+    }
+    if (!('BarcodeDetector' in window)) {
+      setCheckoutError('This browser does not support camera barcode detection. Use a hardware scanner or manual entry.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      })
+      const video = scanVideoRef.current
+      if (!video) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
+      video.srcObject = stream
+      await video.play()
+      setCameraActive(true)
+      const Detector = (window as typeof window & {
+        BarcodeDetector: new (options?: { formats?: string[] }) => {
+          detect: (source: CanvasImageSource) => Promise<Array<{ rawValue: string }>>
+        }
+      }).BarcodeDetector
+      const detector = new Detector({
+        formats: ['qr_code', 'code_128', 'ean_13', 'ean_8', 'upc_a', 'upc_e'],
+      })
+      let lastCode = ''
+      const scanFrame = async () => {
+        if (!cameraActive && !video.srcObject) return
+        try {
+          const codes = await detector.detect(video)
+          if (codes[0]?.rawValue && codes[0].rawValue !== lastCode) {
+            lastCode = codes[0].rawValue
+            const streamTracks = (video.srcObject as MediaStream | null)?.getTracks()
+            streamTracks?.forEach((track) => track.stop())
+            video.srcObject = null
+            setCameraActive(false)
+            await resolveScan(codes[0].rawValue)
+            return
+          }
+        } catch {
+          // Keep scanning; the next frame may contain a readable code.
+        }
+        window.requestAnimationFrame(() => void scanFrame())
+      }
+      void scanFrame()
+    } catch (error) {
+      setCheckoutError(
+        error instanceof Error ? error.message : 'Could not start the camera.',
+      )
+    }
+  }
+
+  const addResolvedProduct = () => {
+    if (!scanPopup) return
+    if (
+      scanPopup.type === 'individual'
+      && individualIdentifiers.includes(scanPopup.identifier)
+    ) {
+      setCheckoutError('This individual item is already in the current transaction.')
+      return
+    }
+    setQuantity(scanPopup.product, (cart[scanPopup.product.id]?.quantity ?? 0) + scanQuantity)
+    if (scanPopup.type === 'individual') {
+      setIndividualIdentifiers((current) => [...current, scanPopup.identifier])
+      setIndividualIdentifierProducts((current) => ({
+        ...current,
+        [scanPopup.identifier]: scanPopup.product.id,
+      }))
+    }
+    setScanPopup(null)
+    setScanQuantity(1)
+  }
+
   const checkout = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (cartLines.length === 0) {
@@ -141,9 +263,11 @@ export function POSPage({
         phone: phone.trim(),
         email: email.trim(),
         payment_method: paymentMethod,
+        idempotency_key: `POS-${crypto.randomUUID ? crypto.randomUUID() : Date.now()}`,
         transaction_reference: paymentMethod === 'mobile_money'
           ? transactionReference.trim()
           : '',
+        individual_identifiers: individualIdentifiers,
         items: cartLines.map(({ product, quantity }) => ({
           product: product.slug,
           quantity,
@@ -151,6 +275,8 @@ export function POSPage({
       })
       setCompletedSale(sale)
       setCart({})
+      setIndividualIdentifiers([])
+      setIndividualIdentifierProducts({})
       setCartAnnouncement('Sale completed. The cart is now empty.')
       setTransactionReference('')
       notify(
@@ -227,8 +353,59 @@ export function POSPage({
         <ReservationsPage token={token} notify={notify} embedded />
       ) : (
         <div className="pos-workspace">
+          {cameraActive && (
+            <div className="pos-camera-preview">
+              <video ref={scanVideoRef} muted playsInline />
+              <button
+                type="button"
+                className="button button-small"
+                onClick={() => {
+                  const video = scanVideoRef.current
+                  const stream = video?.srcObject as MediaStream | null
+                  stream?.getTracks().forEach((track) => track.stop())
+                  if (video) video.srcObject = null
+                  setCameraActive(false)
+                }}
+              >
+                Stop camera
+              </button>
+            </div>
+          )}
           <section className="pos-catalog">
             <div className="pos-catalog-toolbar">
+              <div className="pos-scan-controls">
+                <label className="pos-search">
+                  <Search size={17} aria-hidden="true" />
+                  <input
+                    ref={scanInputRef}
+                    value={scanCode}
+                    onChange={(event) => setScanCode(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        void resolveScan()
+                      }
+                    }}
+                    placeholder="Scan barcode or QR"
+                    aria-label="Scan barcode or QR"
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="button button-primary pos-scan-button"
+                  disabled={scanLoading}
+                  onClick={() => void resolveScan()}
+                >
+                  {scanLoading ? 'Scanning…' : 'Scan product'}
+                </button>
+                <button
+                  type="button"
+                  className="button pos-camera-button"
+                  onClick={() => void startCameraScan()}
+                >
+                  Camera
+                </button>
+              </div>
               <label className="pos-search">
                 <Search size={17} aria-hidden="true" />
                 <input
@@ -315,6 +492,60 @@ export function POSPage({
               </div>
             )}
           </section>
+
+          {scanPopup && (
+            <Modal
+              title={scanPopup.product.name}
+              subtitle={scanPopup.type === 'individual'
+                ? `Individual item ${scanPopup.identifier}`
+                : 'Product identification'}
+              onClose={() => {
+                setScanPopup(null)
+                window.setTimeout(() => scanInputRef.current?.focus(), 50)
+              }}
+              className="pos-scan-modal"
+            >
+              <div className="pos-scan-product">
+                {scanPopup.product.image_url ? (
+                  <img src={scanPopup.product.image_url} alt={scanPopup.product.name} />
+                ) : (
+                  <div className="pos-scan-image-placeholder">
+                    <ShoppingBag size={28} />
+                  </div>
+                )}
+                <div className="pos-scan-details">
+                  <span>{scanPopup.product.category_name}</span>
+                  <strong>{formatUGX(scanPopup.product.price_ugx)}</strong>
+                  <div>SKU: {scanPopup.product.sku || '—'}</div>
+                  <div>Barcode: {scanPopup.product.barcode || '—'}</div>
+                  <div>Unit: {scanPopup.product.unit_of_measure || 'piece'}</div>
+                  {scanPopup.product.stock_quantity != null && (
+                    <div>Available stock: {scanPopup.product.stock_quantity}</div>
+                  )}
+                  {scanPopup.type === 'individual' && (
+                    <>
+                      <div>Status: {scanPopup.status}</div>
+                      {scanPopup.batch_number && <div>Batch: {scanPopup.batch_number}</div>}
+                      {scanPopup.expiry_date && <div>Expiry: {scanPopup.expiry_date}</div>}
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="pos-scan-actions">
+                {scanPopup.type === 'product' && (
+                  <div className="pos-scan-quantity">
+                    <button type="button" onClick={() => setScanQuantity((value) => Math.max(1, value - 1))}>−</button>
+                    <span>{scanQuantity}</span>
+                    <button type="button" onClick={() => setScanQuantity((value) => Math.min(99, value + 1))}>+</button>
+                  </div>
+                )}
+                <button type="button" className="button" onClick={() => setScanPopup(null)}>Cancel</button>
+                <button type="button" className="button button-primary" onClick={addResolvedProduct}>
+                  <ShoppingCart size={16} /> Add to cart
+                </button>
+              </div>
+            </Modal>
+          )}
 
           {cartOpen && (
             <div

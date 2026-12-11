@@ -24,6 +24,7 @@ import {
 import { api } from '../api'
 import { CategoriesPage } from './CategoriesPage'
 import { InventoryRecipesPanel } from './InventoryRecipesPanel'
+import { LabelPrintingPanel } from './LabelPrintingPanel'
 import { inventoryCategorySuggestions } from '../inventoryCategories'
 import type { Category, Product } from '../types'
 import type {
@@ -52,6 +53,7 @@ type InventoryTab =
   | 'categories'
   | 'stock'
   | 'recipes'
+  | 'labels'
   | 'movements'
   | 'reports'
 
@@ -60,6 +62,7 @@ const tabs: Array<{ id: InventoryTab; label: string }> = [
   { id: 'categories', label: 'Product groups' },
   { id: 'stock', label: 'Stock Management' },
   { id: 'recipes', label: 'Recipes & Ingredients' },
+  { id: 'labels', label: 'Barcode & QR Printing' },
   { id: 'movements', label: 'Stock Movements' },
   { id: 'reports', label: 'Stock Reports' },
 ]
@@ -1423,6 +1426,10 @@ export function ProductsInventoryPage({
           onStockIn={(itemId) => openMovement('in', itemId)}
           notify={notify}
         />
+      )}
+
+      {activeTab === 'labels' && (
+        <LabelPrintingPanel token={token} notify={notify} />
       )}
 
       {activeTab === 'movements' && (
