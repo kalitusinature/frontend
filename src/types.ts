@@ -480,6 +480,27 @@ export interface LabelBatch {
   }>
 }
 
+export interface LabelResolveResponse {
+  type: 'product' | 'individual'
+  identifier: string
+  status: string
+  batch?: string
+  batch_number?: string
+  expiry_date?: string | null
+  product: {
+    id: number
+    name: string
+    slug: string
+    sku: string
+    barcode: string
+    category_name: string
+    price_ugx: number
+    image_url: string
+    unit_of_measure: string
+    description: string
+  }
+}
+
 export interface SalesDocumentItem {
   id: number
   product_id: number | null

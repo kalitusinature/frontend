@@ -14,6 +14,7 @@ import type {
   LodgeInput,
   LoginResponse,
   LabelBatch,
+  LabelResolveResponse,
   Order,
   OrderStatus,
   OutgoingEmail,
@@ -663,6 +664,12 @@ export const api = {
     }>('/staff/labels/items/action/', token, {
       method: 'POST',
       body: jsonBody(input),
+    })
+  },
+  resolveLabelCode(token: string, code: string) {
+    return request<LabelResolveResponse>('/staff/labels/resolve/', token, {
+      method: 'POST',
+      body: jsonBody({ code }),
     })
   },
   async downloadLabelPdf(token: string, batchId: number) {
