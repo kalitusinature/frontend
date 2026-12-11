@@ -625,6 +625,13 @@ export interface StaffCommunicationConversation {
   updated_at: string
 }
 
+export interface StaffCommunicationAdminConversation {
+  id: string
+  participants: StaffCommunicationUser[]
+  message_count: number
+  updated_at: string
+}
+
 export interface StaffCommunicationSettings {
   messaging_enabled: boolean
   can_manage: boolean

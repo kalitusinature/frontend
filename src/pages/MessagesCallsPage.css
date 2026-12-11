@@ -213,6 +213,72 @@
   text-align: left;
 }
 
+.communication-admin-section {
+  max-height: 250px;
+}
+
+.communication-admin-list {
+  display: grid;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.communication-admin-conversation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 12px;
+  border-bottom: 1px solid #eff2f0;
+}
+
+.communication-admin-conversation-copy {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.communication-admin-conversation-copy strong,
+.communication-admin-conversation-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.communication-admin-conversation-copy strong {
+  color: #34463c;
+  font-size: 11px;
+}
+
+.communication-admin-conversation-copy small {
+  color: #89968f;
+  font-size: 10px;
+}
+
+.communication-admin-delete {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #f0d7d2;
+  border-radius: 8px;
+  background: #fff;
+  color: #b94b40;
+  cursor: pointer;
+}
+
+.communication-admin-delete:hover:not(:disabled) {
+  background: #fff3f1;
+}
+
+.communication-admin-delete:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
 .communication-conversation {
   cursor: pointer;
 }
@@ -526,6 +592,12 @@
   margin: 0;
   color: #a34236;
   font-size: 11px;
+}
+
+.communication-inline-success {
+  margin: 0;
+  color: #287044;
+  font-size: 12px;
 }
 
 @media (max-width: 850px) {

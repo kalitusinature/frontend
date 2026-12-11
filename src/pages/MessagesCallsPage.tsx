@@ -9,10 +9,12 @@ import {
   Search,
   Send,
   Settings2,
+  Trash2,
   UsersRound,
 } from 'lucide-react'
 import { api } from '../api'
 import type {
+  StaffCommunicationAdminConversation,
   StaffCommunicationConversation,
   StaffCommunicationMessage,
   StaffCommunicationPreferences,
@@ -45,6 +47,7 @@ export function MessagesCallsPage({
   const [presence, setPresence] = useState<StaffCommunicationPresence | null>(null)
   const [directory, setDirectory] = useState<StaffCommunicationUser[]>([])
   const [conversations, setConversations] = useState<StaffCommunicationConversation[]>([])
+  const [adminConversations, setAdminConversations] = useState<StaffCommunicationAdminConversation[]>([])
   const [selectedConversationId, setSelectedConversationId] = useState('')
   const [messages, setMessages] = useState<StaffCommunicationMessage[]>([])
   const [hasOlderMessages, setHasOlderMessages] = useState(false)
@@ -52,10 +55,12 @@ export function MessagesCallsPage({
   const [loadingMessages, setLoadingMessages] = useState(false)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [sending, setSending] = useState(false)
+  const [deletingConversationId, setDeletingConversationId] = useState('')
   const [search, setSearch] = useState('')
   const [draft, setDraft] = useState('')
   const [pageError, setPageError] = useState('')
   const [actionError, setActionError] = useState('')
+  const [actionNotice, setActionNotice] = useState('')
 
   const selectedConversation = useMemo(
     () => conversations.find((conversation) => conversation.id === selectedConversationId) ?? null,
@@ -89,7 +94,7 @@ export function MessagesCallsPage({
         const loadedSettings = await api.staffCommunicationSettings(token)
         if (!active) return
         setSettings(loadedSettings)
-        const [loadedPreferences, loadedPresence, loadedDirectory, loadedConversations] = await Promise.all([
+        const [loadedPreferences, loadedPresence, loadedDirectory, loadedConversations, loadedAdminConversations] = await Promise.all([
           api.staffCommunicationPreferences(token),
           api.staffCommunicationPresence(token),
           loadedSettings.messaging_enabled
@@ -98,12 +103,16 @@ export function MessagesCallsPage({
           loadedSettings.messaging_enabled
             ? api.staffCommunicationConversations(token)
             : Promise.resolve([]),
+          loadedSettings.can_manage
+            ? api.staffCommunicationAdminConversations(token)
+            : Promise.resolve([]),
         ])
         if (!active) return
         setPreferences(loadedPreferences)
         setPresence(loadedPresence)
         setDirectory(loadedDirectory)
         setConversations(loadedConversations)
+        setAdminConversations(loadedAdminConversations)
         if (!selectedConversationId && loadedConversations.length > 0) {
           setSelectedConversationId(loadedConversations[0].id)
         }
@@ -161,6 +170,20 @@ export function MessagesCallsPage({
         void api.staffCommunicationConversations(token)
           .then(setConversations)
           .catch((error: unknown) => setActionError(error instanceof Error ? error.message : 'Conversation list could not be refreshed.'))
+        if (settings?.can_manage) {
+          void api.staffCommunicationAdminConversations(token)
+            .then(setAdminConversations)
+            .catch((error: unknown) => setActionError(error instanceof Error ? error.message : 'Admin conversation list could not be refreshed.'))
+        }
+      }
+      if (event.type === 'conversation.deleted' && typeof event.conversation_id === 'string') {
+        setConversations((current) => current.filter((item) => item.id !== event.conversation_id))
+        setAdminConversations((current) => current.filter((item) => item.id !== event.conversation_id))
+        if (selectedConversationId === event.conversation_id) {
+          setSelectedConversationId('')
+          setMessages([])
+        }
+        window.dispatchEvent(new Event('staff-communication-refresh-unread'))
       }
       if (event.type === 'message.delivered') {
         const messageId = event.message_id
@@ -190,7 +213,7 @@ export function MessagesCallsPage({
     }
     window.addEventListener(STAFF_COMMUNICATION_EVENT, handleRealtimeEvent)
     return () => window.removeEventListener(STAFF_COMMUNICATION_EVENT, handleRealtimeEvent)
-  }, [selectedConversationId, token])
+  }, [selectedConversationId, settings?.can_manage, token])
 
   const startConversation = async (user: StaffCommunicationUser) => {
     setActionError('')
@@ -216,10 +239,41 @@ export function MessagesCallsPage({
       setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message])
       setDraft('')
       void api.staffCommunicationConversations(token).then(setConversations)
+      if (settings?.can_manage) {
+        void api.staffCommunicationAdminConversations(token)
+          .then(setAdminConversations)
+          .catch((error: unknown) => setActionError(error instanceof Error ? error.message : 'Admin conversation list could not be refreshed.'))
+      }
     } catch (error: unknown) {
       setActionError(error instanceof Error ? error.message : 'Message could not be sent.')
     } finally {
       setSending(false)
+    }
+  }
+
+  const deleteConversation = async (conversation: StaffCommunicationAdminConversation) => {
+    const participants = conversation.participants.map((participant) => participant.name).join(' and ')
+    if (!window.confirm(
+      `Permanently delete the conversation between ${participants}? All ${conversation.message_count} messages will be deleted for both staff members.`,
+    )) return
+
+    setDeletingConversationId(conversation.id)
+    setActionError('')
+    setActionNotice('')
+    try {
+      await api.deleteStaffCommunicationConversation(token, conversation.id)
+      setAdminConversations((current) => current.filter((item) => item.id !== conversation.id))
+      setConversations((current) => current.filter((item) => item.id !== conversation.id))
+      if (selectedConversationId === conversation.id) {
+        setSelectedConversationId('')
+        setMessages([])
+      }
+      setActionNotice(`Conversation between ${participants} deleted.`)
+      window.dispatchEvent(new Event('staff-communication-refresh-unread'))
+    } catch (error: unknown) {
+      setActionError(error instanceof Error ? error.message : 'Conversation could not be deleted.')
+    } finally {
+      setDeletingConversationId('')
     }
   }
 
@@ -336,6 +390,45 @@ export function MessagesCallsPage({
             )}
           </section>
 
+          {settings.can_manage && (
+            <section className="communication-list-section communication-admin-section">
+              <div className="communication-list-heading">
+                <h2>Manage staff chats</h2>
+                <span>{adminConversations.length}</span>
+              </div>
+              {adminConversations.length ? (
+                <div className="communication-admin-list">
+                  {adminConversations.map((conversation) => {
+                    const participantNames = conversation.participants.map((participant) => participant.name).join(' · ')
+                    return (
+                      <article className="communication-admin-conversation" key={conversation.id}>
+                        <div className="communication-admin-conversation-copy">
+                          <strong>{participantNames || 'Staff conversation'}</strong>
+                          <small>{conversation.participants.map((participant) => `@${participant.username}`).join(' · ')}</small>
+                          <small>{conversation.message_count} messages · {formatDateTime(conversation.updated_at)}</small>
+                        </div>
+                        <button
+                          className="communication-admin-delete"
+                          type="button"
+                          aria-label={`Delete conversation between ${participantNames}`}
+                          title="Delete conversation"
+                          disabled={deletingConversationId === conversation.id}
+                          onClick={() => void deleteConversation(conversation)}
+                        >
+                          {deletingConversationId === conversation.id
+                            ? <LoaderCircle className="spin" size={16} />
+                            : <Trash2 size={16} />}
+                        </button>
+                      </article>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p className="communication-list-note">No staff conversations with messages to manage.</p>
+              )}
+            </section>
+          )}
+
           <section className="communication-list-section">
             <div className="communication-list-heading"><h2>Staff directory</h2><span>{directory.length}</span></div>
             <div className="communication-directory-list">
@@ -400,6 +493,7 @@ export function MessagesCallsPage({
       </div>
 
       {actionError && <ErrorState message={actionError} />}
+      {actionNotice && <p className="communication-inline-success" role="status">{actionNotice}</p>}
       {connectionError && connectionState !== 'connected' && <p className="communication-inline-error">{connectionError}</p>}
     </section>
   )

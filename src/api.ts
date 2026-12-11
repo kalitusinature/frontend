@@ -41,6 +41,7 @@ import type {
   StaffRolePageAccess,
   StaffPageAccess,
   StaffCommunicationConversation,
+  StaffCommunicationAdminConversation,
   StaffCommunicationMessage,
   StaffCommunicationPreferences,
   StaffCommunicationPresence,
@@ -641,6 +642,19 @@ export const api = {
     return request<StaffCommunicationConversation[]>(
       '/staff/communications/conversations/',
       token,
+    )
+  },
+  staffCommunicationAdminConversations(token: string) {
+    return request<StaffCommunicationAdminConversation[]>(
+      '/staff/communications/admin/conversations/',
+      token,
+    )
+  },
+  deleteStaffCommunicationConversation(token: string, conversationId: string) {
+    return request<void>(
+      `/staff/communications/admin/conversations/${conversationId}/`,
+      token,
+      { method: 'DELETE' },
     )
   },
   startStaffConversation(token: string, userId: number) {
