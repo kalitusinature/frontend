@@ -26,6 +26,12 @@ import {
   X,
 } from 'lucide-react'
 import { ApiError, api } from './api'
+import {
+  clearStoredStaffSession,
+  readStoredStaffSession,
+  saveStaffSession,
+  updateStoredStaffToken,
+} from './authSession'
 import { clearOfflineCache } from './offlineCache'
 import { DashboardPage } from './pages/DashboardPage'
 import { LodgesPage } from './pages/LodgesPage'
@@ -171,15 +177,14 @@ function App() {
     new URLSearchParams(window.location.search).get('reset') === '1'
   const staffHandoffCode =
     new URLSearchParams(window.location.hash.slice(1)).get('staff-login') ?? ''
+  const [storedSession] = useState(readStoredStaffSession)
   const [token, setToken] = useState(
     () =>
       passwordResetRequested || staffHandoffCode
         ? ''
-        : window.sessionStorage.getItem('kalitusi-admin-token') ?? '',
+        : storedSession.token,
   )
-  const [username, setUsername] = useState(
-    () => window.sessionStorage.getItem('kalitusi-admin-user') ?? '',
-  )
+  const [username, setUsername] = useState(() => storedSession.username)
   const [activePage, setActivePage] = useState<PageId>(() => {
     const requestedPage = new URLSearchParams(window.location.search).get('page')
     if (requestedPage === 'account') return 'account'
@@ -252,8 +257,7 @@ function App() {
 
   useEffect(() => {
     if (!passwordResetRequested) return
-    window.sessionStorage.removeItem('kalitusi-admin-token')
-    window.sessionStorage.removeItem('kalitusi-admin-user')
+    clearStoredStaffSession()
   }, [passwordResetRequested])
 
   const navigateToPage = (
@@ -494,8 +498,7 @@ function App() {
         if (!active) return
         if (error instanceof ApiError && [401, 403].includes(error.status)) {
           setAuthError('Your staff session has expired or no longer has access. Please sign in again.')
-          window.sessionStorage.removeItem('kalitusi-admin-token')
-          window.sessionStorage.removeItem('kalitusi-admin-user')
+          clearStoredStaffSession()
           setToken('')
           setUsername('')
           setPageAccess(null)
@@ -529,8 +532,7 @@ function App() {
   }, [pageAccessRetry, token])
 
   const handleLogin = useCallback((result: LoginResponse) => {
-    window.sessionStorage.setItem('kalitusi-admin-token', result.token)
-    window.sessionStorage.setItem('kalitusi-admin-user', result.username)
+    saveStaffSession(result.token, result.username)
     setToken(result.token)
     setUsername(result.username)
     setPageAccess(null)
@@ -555,8 +557,7 @@ function App() {
       document.title,
       window.location.pathname + window.location.search,
     )
-    window.sessionStorage.removeItem('kalitusi-admin-token')
-    window.sessionStorage.removeItem('kalitusi-admin-user')
+    clearStoredStaffSession()
     void api.redeemStaffLoginHandoff(staffHandoffCode)
       .then(handleLogin)
       .catch((error: unknown) => {
@@ -570,7 +571,7 @@ function App() {
   }, [handleLogin, staffHandoffCode])
 
   const handleTokenChanged = (nextToken: string) => {
-    window.sessionStorage.setItem('kalitusi-admin-token', nextToken)
+    updateStoredStaffToken(nextToken)
     setPageAccess(null)
     setPageAccessError('')
     setCheckingToken(true)
@@ -600,8 +601,7 @@ function App() {
       } catch (error) {
         console.error('Could not clear offline data during sign-out.', error)
       }
-      window.sessionStorage.removeItem('kalitusi-admin-token')
-      window.sessionStorage.removeItem('kalitusi-admin-user')
+      clearStoredStaffSession()
       window.sessionStorage.removeItem(`kalitusi-send-email-draft:${username || 'staff'}`)
       setToken('')
       setUsername('')

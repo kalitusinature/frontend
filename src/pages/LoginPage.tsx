@@ -298,7 +298,7 @@ export function LoginPage({
         {mode === 'login' && <InstallAppButton variant="signin" />}
         <div className="login-footnote">
           <LockKeyhole size={14} />
-          <span>Secure staff access · your session stays in this browser tab</span>
+          <span>Secure staff access · stay signed in on this device for up to 3 months</span>
         </div>
       </section>
     </main>
