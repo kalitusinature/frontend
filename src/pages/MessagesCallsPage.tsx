@@ -64,6 +64,11 @@ export function MessagesCallsPage({
   const [actionNotice, setActionNotice] = useState('')
   const [sidebarTab, setSidebarTab] = useState<'chats' | 'people' | 'manage'>('chats')
   const messageListRef = useRef<HTMLDivElement>(null)
+  const selectedConversationIdRef = useRef('')
+  const selectConversation = useCallback((conversationId: string) => {
+    selectedConversationIdRef.current = conversationId
+    setSelectedConversationId(conversationId)
+  }, [])
 
   const selectedConversation = useMemo(
     () => conversations.find((conversation) => conversation.id === selectedConversationId) ?? null,
@@ -130,8 +135,8 @@ export function MessagesCallsPage({
         setDirectory(loadedDirectory)
         setConversations(loadedConversations)
         setAdminConversations(loadedAdminConversations)
-        if (!selectedConversationId && loadedConversations.length > 0) {
-          setSelectedConversationId(loadedConversations[0].id)
+        if (!selectedConversationIdRef.current && loadedConversations.length > 0) {
+          selectConversation(loadedConversations[0].id)
         }
       } catch (error: unknown) {
         if (active) setPageError(error instanceof Error ? error.message : 'Messages could not be loaded.')
@@ -141,7 +146,7 @@ export function MessagesCallsPage({
     }
     void load()
     return () => { active = false }
-  }, [selectedConversationId, token])
+  }, [selectConversation, token])
 
   useEffect(() => {
     if (!selectedConversationId || !settings?.messaging_enabled) {
@@ -197,7 +202,7 @@ export function MessagesCallsPage({
         setConversations((current) => current.filter((item) => item.id !== event.conversation_id))
         setAdminConversations((current) => current.filter((item) => item.id !== event.conversation_id))
         if (selectedConversationId === event.conversation_id) {
-          setSelectedConversationId('')
+          selectConversation('')
           setMessages([])
         }
         window.dispatchEvent(new Event('staff-communication-refresh-unread'))
@@ -230,7 +235,7 @@ export function MessagesCallsPage({
     }
     window.addEventListener(STAFF_COMMUNICATION_EVENT, handleRealtimeEvent)
     return () => window.removeEventListener(STAFF_COMMUNICATION_EVENT, handleRealtimeEvent)
-  }, [selectedConversationId, settings?.can_manage, token])
+  }, [selectedConversationId, selectConversation, settings?.can_manage, token])
 
   const startConversation = async (user: StaffCommunicationUser) => {
     setActionError('')
@@ -240,7 +245,7 @@ export function MessagesCallsPage({
         { ...conversation, last_message: null, unread_count: 0 },
         ...current.filter((item) => item.id !== conversation.id),
       ])
-      setSelectedConversationId(conversation.id)
+      selectConversation(conversation.id)
     } catch (error: unknown) {
       setActionError(error instanceof Error ? error.message : 'Could not open this conversation.')
     }
@@ -282,7 +287,7 @@ export function MessagesCallsPage({
       setAdminConversations((current) => current.filter((item) => item.id !== conversation.id))
       setConversations((current) => current.filter((item) => item.id !== conversation.id))
       if (selectedConversationId === conversation.id) {
-        setSelectedConversationId('')
+        selectConversation('')
         setMessages([])
       }
       setActionNotice(`Conversation between ${participants} deleted.`)
@@ -388,7 +393,7 @@ export function MessagesCallsPage({
                       className={`communication-conversation ${selectedConversationId === conversation.id ? 'selected' : ''}`}
                       key={conversation.id}
                       type="button"
-                      onClick={() => setSelectedConversationId(conversation.id)}
+                      onClick={() => selectConversation(conversation.id)}
                     >
                       <StaffAvatar user={conversation.user} />
                       <span className="communication-conversation-copy">
@@ -495,7 +500,7 @@ export function MessagesCallsPage({
                   type="button"
                   className="communication-mobile-back"
                   aria-label="Back to conversations"
-                  onClick={() => setSelectedConversationId('')}
+                  onClick={() => selectConversation('')}
                 >
                   <ArrowLeft size={20} />
                 </button>
