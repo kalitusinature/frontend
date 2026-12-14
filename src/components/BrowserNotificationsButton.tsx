@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, BellRing } from 'lucide-react'
+import { Bell, BellOff, BellRing, ShieldCheck } from 'lucide-react'
 import { api, type PushSubscriptionPayload } from '../api'
+import { Modal } from './ui'
+import './BrowserNotificationsButton.css'
 
 type BrowserNotificationPermission = NotificationPermission | 'unsupported'
 
@@ -50,6 +52,7 @@ export function BrowserNotificationsButton({
 }) {
   const [pushEnabled, setPushEnabled] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [showPermissionPrompt, setShowPermissionPrompt] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -177,20 +180,78 @@ export function BrowserNotificationsButton({
           : 'Enable push'
 
   return (
-    <button
-      className="button button-outline button-small browser-notifications-button"
-      type="button"
-      onClick={() => void (pushEnabled ? disablePush() : enablePush())}
-      disabled={busy}
-      aria-label={label}
-      title={
-        permission === 'denied'
-          ? 'Allow notifications in your browser site settings'
-          : label
-      }
-    >
-      <Icon size={15} />
-      <span>{busy ? 'Please wait…' : label}</span>
-    </button>
+    <>
+      <button
+        className="button button-outline button-small browser-notifications-button"
+        type="button"
+        onClick={() => {
+          if (pushEnabled) {
+            void disablePush()
+          } else {
+            setShowPermissionPrompt(true)
+          }
+        }}
+        disabled={busy}
+        aria-label={label}
+        aria-haspopup="dialog"
+        title={
+          permission === 'denied'
+            ? 'Allow notifications in your browser site settings'
+            : label
+        }
+      >
+        <Icon size={15} />
+        <span>{busy ? 'Please wait…' : label}</span>
+      </button>
+
+      {showPermissionPrompt && (
+        <Modal
+          className="push-permission-modal"
+          title={permission === 'denied' ? 'Notifications are blocked' : 'Stay in the loop'}
+          subtitle="Choose whether Kalitusi Staff can send push notifications to this device."
+          onClose={() => setShowPermissionPrompt(false)}
+        >
+          <div className="push-permission-content">
+            <span className="push-permission-icon" aria-hidden="true">
+              {permission === 'denied' ? <BellOff size={24} /> : <BellRing size={24} />}
+            </span>
+            <p>
+              {permission === 'unsupported'
+                ? 'Push notifications are not supported by this browser. You can still see updates in the staff portal.'
+                : permission === 'denied'
+                  ? 'You previously blocked notifications. Change this site’s notification permission in your browser settings, then try again.'
+                  : 'Get important staff alerts for orders, reservations, inventory, and tasks, even when the portal is not open.'}
+            </p>
+            <div className="push-permission-privacy">
+              <ShieldCheck size={17} />
+              <span>You can turn notifications off for this device at any time.</span>
+            </div>
+            <div className="push-permission-actions">
+              {(permission === 'default' || permission === 'granted') && (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  disabled={busy}
+                  onClick={() => {
+                    setShowPermissionPrompt(false)
+                    void enablePush()
+                  }}
+                >
+                  <Bell size={16} />
+                  {busy ? 'Enabling…' : permission === 'granted' ? 'Enable on this device' : 'Allow notifications'}
+                </button>
+              )}
+              <button
+                type="button"
+                className="button button-outline"
+                onClick={() => setShowPermissionPrompt(false)}
+              >
+                {permission === 'denied' || permission === 'unsupported' ? 'Close' : 'Not now'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }
