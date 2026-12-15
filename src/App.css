@@ -7934,3 +7934,38 @@
     flex-basis: 44px;
   }
 }
+
+.main-nav {
+  align-content: start;
+  gap: 13px;
+}
+
+.nav-group {
+  display: grid;
+  gap: 4px;
+}
+
+.nav-group-label {
+  margin: 0;
+  padding: 0 13px 3px;
+  color: #85a08f;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 1.15px;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.nav-group .nav-item {
+  min-height: 42px;
+}
+
+@media (max-width: 780px) {
+  .main-nav {
+    gap: 14px;
+  }
+
+  .nav-group .nav-item {
+    min-height: 44px;
+  }
+}

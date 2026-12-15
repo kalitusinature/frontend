@@ -25,6 +25,7 @@ import {
   TreePalm,
   UserRound,
   X,
+  type LucideIcon,
 } from 'lucide-react'
 import { ApiError, api } from './api'
 import {
@@ -107,32 +108,72 @@ export type PageId =
   | 'data'
   | 'account'
 
-const navigation = [
-  { id: 'dashboard', label: 'Dashboard', icon: Gauge },
-  { id: 'traffic', label: 'Customer Traffic', icon: BarChart3 },
-  { id: 'customers', label: 'Customers', icon: UsersRound },
-  { id: 'reservations', label: 'Reservations', icon: CalendarDays },
-  { id: 'orders', label: 'Orders', icon: ReceiptText },
-  { id: 'pos', label: 'Point of Sale', icon: ScanLine },
-  { id: 'lodges', label: 'Lodges & cottages', icon: TreePalm },
-  { id: 'products', label: 'Products & Inventory', icon: PackageSearch },
-  { id: 'purchases', label: 'Purchases & Suppliers', icon: ShoppingCart },
-  { id: 'expenses', label: 'Expenses', icon: Receipt },
-  { id: 'payment-receipts', label: 'Payment receipts', icon: CreditCard },
-  { id: 'invoices', label: 'Invoices', icon: FileText },
-  { id: 'send-email', label: 'Send email', icon: Send },
-  { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
-  { id: 'chats', label: 'Customer chat', icon: MessageCircle },
-  { id: 'support-tickets', label: 'Support tickets', icon: Mail },
-  { id: 'service-inquiries', label: 'Service inquiries', icon: MessageSquare },
-  { id: 'messages-calls', label: 'Messages', icon: MessageSquare },
-  { id: 'staff', label: 'Staff Management', icon: UsersRound },
-  { id: 'attendance', label: 'Attendance', icon: ClipboardCheck },
-  { id: 'employee-self-service', label: 'Employee Self-Service', icon: UserRound },
-  { id: 'tasks', label: 'Staff Tasks', icon: ListTodo },
-  { id: 'settings', label: 'Settings', icon: Settings },
-  { id: 'data', label: 'Data', icon: Database },
-] as const
+type NavigationItem = {
+  id: Exclude<PageId, 'account'>
+  label: string
+  icon: LucideIcon
+}
+
+const navigationGroups: { label: string; items: NavigationItem[] }[] = [
+  {
+    label: 'Overview',
+    items: [{ id: 'dashboard', label: 'Dashboard', icon: Gauge }],
+  },
+  {
+    label: 'Guests & bookings',
+    items: [
+      { id: 'traffic', label: 'Customer Traffic', icon: BarChart3 },
+      { id: 'customers', label: 'Customers', icon: UsersRound },
+      { id: 'reservations', label: 'Reservations', icon: CalendarDays },
+      { id: 'orders', label: 'Orders', icon: ReceiptText },
+      { id: 'chats', label: 'Customer chat', icon: MessageCircle },
+      { id: 'support-tickets', label: 'Support tickets', icon: Mail },
+      { id: 'service-inquiries', label: 'Service inquiries', icon: MessageSquare },
+    ],
+  },
+  {
+    label: 'Resort operations',
+    items: [
+      { id: 'pos', label: 'Point of Sale', icon: ScanLine },
+      { id: 'lodges', label: 'Lodges & cottages', icon: TreePalm },
+      { id: 'products', label: 'Products & Inventory', icon: PackageSearch },
+      { id: 'purchases', label: 'Purchases & Suppliers', icon: ShoppingCart },
+    ],
+  },
+  {
+    label: 'Finance',
+    items: [
+      { id: 'expenses', label: 'Expenses', icon: Receipt },
+      { id: 'payment-receipts', label: 'Payment receipts', icon: CreditCard },
+      { id: 'invoices', label: 'Invoices', icon: FileText },
+      { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
+    ],
+  },
+  {
+    label: 'Communications',
+    items: [
+      { id: 'messages-calls', label: 'Messages', icon: MessageSquare },
+      { id: 'send-email', label: 'Send email', icon: Send },
+    ],
+  },
+  {
+    label: 'Team',
+    items: [
+      { id: 'staff', label: 'Staff Management', icon: UsersRound },
+      { id: 'attendance', label: 'Attendance', icon: ClipboardCheck },
+      { id: 'employee-self-service', label: 'Employee Self-Service', icon: UserRound },
+      { id: 'tasks', label: 'Staff Tasks', icon: ListTodo },
+    ],
+  },
+  {
+    label: 'Administration',
+    items: [
+      { id: 'settings', label: 'Settings', icon: Settings },
+      { id: 'data', label: 'Data', icon: Database },
+    ],
+  },
+]
+const navigation = navigationGroups.flatMap(({ items }) => items)
 
 function titleForPage(page: PageId): string {
   if (page === 'account') return 'My account'
@@ -676,7 +717,6 @@ function App() {
   const businessLogo =
     systemConfiguration?.business_logo_url
     || `${import.meta.env.BASE_URL}Kalitusi_Nature_Resort_Sunset_Logo.png`
-  const visibleNavigation = navigation.filter(({ id }) => pageAllowed(pageAccess, id))
   const openStaffNotification = (notification: import('./types').StaffNotificationItem) => {
     let target: URL
     try {
@@ -751,42 +791,51 @@ function App() {
 
         <div className="nav-caption">WORKSPACE</div>
         <nav className="main-nav" aria-label="Main navigation">
-          {visibleNavigation.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              className={`nav-item ${activePage === id ? 'nav-item-active' : ''}`}
-              onClick={() => {
-                navigateToPage(id)
-                setSidebarOpen(false)
-              }}
-            >
-              <Icon size={18} strokeWidth={1.8} />
-              <span>{label}</span>
-              {id === 'orders' && unreadOrders > 0 && (
-                <span className="nav-count-badge" aria-label={`${unreadOrders} unread orders`}>
-                  {unreadOrders > 99 ? '99+' : unreadOrders}
-                </span>
-              )}
-              {id === 'reservations' && unreadReservations > 0 && (
-                <span
-                  className="nav-count-badge"
-                  aria-label={`${unreadReservations} unread reservations`}
-                >
-                  {unreadReservations > 99 ? '99+' : unreadReservations}
-                </span>
-              )}
-              {id === 'chats' && unreadChats > 0 && (
-                <span className="nav-count-badge" aria-label={`${unreadChats} unread chats`}>
-                  {unreadChats > 99 ? '99+' : unreadChats}
-                </span>
-              )}
-              {id === 'messages-calls' && realtime.unreadCount > 0 && (
-                <span className="nav-count-badge" aria-label={`${realtime.unreadCount} unread staff messages`}>
-                  {realtime.unreadCount > 99 ? '99+' : realtime.unreadCount}
-                </span>
-              )}
-            </button>
-          ))}
+          {navigationGroups.map(({ label: groupLabel, items }) => {
+            const visibleItems = items.filter(({ id }) => pageAllowed(pageAccess, id))
+            if (visibleItems.length === 0) return null
+            return (
+              <section className="nav-group" key={groupLabel}>
+                <h2 className="nav-group-label">{groupLabel}</h2>
+                {visibleItems.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    className={`nav-item ${activePage === id ? 'nav-item-active' : ''}`}
+                    onClick={() => {
+                      navigateToPage(id)
+                      setSidebarOpen(false)
+                    }}
+                  >
+                    <Icon size={18} strokeWidth={1.8} />
+                    <span>{label}</span>
+                    {id === 'orders' && unreadOrders > 0 && (
+                      <span className="nav-count-badge" aria-label={`${unreadOrders} unread orders`}>
+                        {unreadOrders > 99 ? '99+' : unreadOrders}
+                      </span>
+                    )}
+                    {id === 'reservations' && unreadReservations > 0 && (
+                      <span
+                        className="nav-count-badge"
+                        aria-label={`${unreadReservations} unread reservations`}
+                      >
+                        {unreadReservations > 99 ? '99+' : unreadReservations}
+                      </span>
+                    )}
+                    {id === 'chats' && unreadChats > 0 && (
+                      <span className="nav-count-badge" aria-label={`${unreadChats} unread chats`}>
+                        {unreadChats > 99 ? '99+' : unreadChats}
+                      </span>
+                    )}
+                    {id === 'messages-calls' && realtime.unreadCount > 0 && (
+                      <span className="nav-count-badge" aria-label={`${realtime.unreadCount} unread staff messages`}>
+                        {realtime.unreadCount > 99 ? '99+' : realtime.unreadCount}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </section>
+            )
+          })}
         </nav>
 
         <div className="sidebar-bottom">
