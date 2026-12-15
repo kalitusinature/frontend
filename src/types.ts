@@ -647,6 +647,52 @@ export interface DashboardData {
   recent_reservations: Reservation[]
 }
 
+export interface WebsiteTrafficDashboardData {
+  days: 7 | 30 | 90
+  generated_at: string
+  active_window_minutes: number
+  metrics: {
+    visitors: number
+    sessions: number
+    page_views: number
+    active_visitors: number
+    registered_customers: number
+    customers_in_period: number
+    active_customers: number
+    new_customers: number
+  }
+  traffic_by_day: Array<{
+    date: string
+    page_views: number
+    visitors: number
+  }>
+  top_pages: Array<{
+    page_path: string
+    page_views: number
+    visitors: number
+  }>
+  referrers: Array<{
+    name: string
+    sessions: number
+  }>
+  devices: Array<{
+    device_type: string
+    sessions: number
+  }>
+  events_by_type: Array<{
+    event_name: string
+    count: number
+  }>
+  recent_events: Array<{
+    event_name: string
+    page_path: string
+    target_path: string
+    target_host: string
+    session__device_type: string
+    created_at: string
+  }>
+}
+
 export interface InventoryOverviewSummary {
   metrics: {
     inventory_value: number | string

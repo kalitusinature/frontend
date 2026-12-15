@@ -64,6 +64,7 @@ import type {
   TemporaryPasswordResponse,
   TransactionalDataPurgeResult,
   TransactionalDataSummary,
+  WebsiteTrafficDashboardData,
 } from './types'
 import type {
   FinanceAccount,
@@ -352,6 +353,12 @@ export function staffCommunicationSocketUrl(ticket: string): string {
 }
 
 export const api = {
+  websiteTraffic(token: string, days: 7 | 30 | 90) {
+    return request<WebsiteTrafficDashboardData>(
+      `/staff/analytics/traffic/?days=${days}`,
+      token,
+    )
+  },
   login(username: string, password: string) {
     return request<LoginResponse>('/auth/token/', undefined, {
       method: 'POST',
