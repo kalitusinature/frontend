@@ -3,6 +3,9 @@ import type {
   CategoryInput,
   ChatConversation,
   ChatMessage,
+  CustomerDetails,
+  CustomerDirectoryRow,
+  CustomerErasureResult,
   DashboardData,
   ExternalBusinessOrder,
   ExternalInventoryLocation,
@@ -353,6 +356,40 @@ export function staffCommunicationSocketUrl(ticket: string): string {
 }
 
 export const api = {
+  customerDirectory(
+    token: string,
+    section: 'accounts' | 'guests',
+    query = '',
+    page = 1,
+  ) {
+    const params = new URLSearchParams({ section, page: String(page) })
+    if (query) params.set('q', query)
+    return request<Paginated<CustomerDirectoryRow>>(
+      `/staff/customers/?${params.toString()}`,
+      token,
+    )
+  },
+  customerAccountDetails(token: string, profileId: number) {
+    return request<CustomerDetails>(
+      `/staff/customers/accounts/${profileId}/`,
+      token,
+    )
+  },
+  guestCustomerDetails(token: string, email: string) {
+    return request<CustomerDetails>('/staff/customers/guest-detail/', token, {
+      method: 'POST',
+      body: jsonBody({ email }),
+    })
+  },
+  eraseCustomer(
+    token: string,
+    details: { profile_id?: number; email: string; confirmation: string },
+  ) {
+    return request<CustomerErasureResult>('/staff/customers/erase/', token, {
+      method: 'POST',
+      body: jsonBody(details),
+    })
+  },
   websiteTraffic(token: string, days: 7 | 30 | 90) {
     return request<WebsiteTrafficDashboardData>(
       `/staff/analytics/traffic/?days=${days}`,

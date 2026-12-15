@@ -693,6 +693,202 @@ export interface WebsiteTrafficDashboardData {
   }>
 }
 
+export interface CustomerActivityCounts {
+  orders: number
+  reservations: number
+  reviews: number
+  chats: number
+  support_tickets: number
+  service_inquiries: number
+}
+
+export interface CustomerDirectoryRow {
+  id: number | string
+  kind: 'account' | 'guest'
+  username: string
+  email: string
+  full_name: string
+  phone: string
+  is_active: boolean | null
+  date_joined: string | null
+  last_login: string | null
+  counts: CustomerActivityCounts
+  last_activity: string | null
+}
+
+export interface CustomerOrderDetails {
+  id: number
+  number: string
+  status: string
+  order_type: string
+  location: string
+  guest_name: string
+  phone: string
+  email: string
+  business_name: string
+  contact_person: string
+  delivery_address: string
+  delivery_notes: string
+  order_date: string
+  required_delivery_date: string | null
+  payment_due_date: string | null
+  discount_ugx: number
+  tax_rate_percent: string
+  tax_ugx: number
+  delivery_charge_ugx: number
+  payment_method: string
+  payment_status: string
+  note: string
+  cancellation_reason: string
+  total_ugx: number
+  created_at: string
+  items: Array<{
+    product_name: string
+    unit_price_ugx: number
+    quantity: number
+    line_total_ugx: number
+    preparation_instructions: string
+  }>
+  payments: Array<{
+    amount_ugx: number
+    method: string
+    transaction_reference: string
+    status: string
+    verified_at: string
+  }>
+}
+
+export interface CustomerReservationDetails {
+  id: number
+  reference: string
+  lodge: string
+  status: string
+  guest_name: string
+  email: string
+  phone: string
+  check_in: string
+  check_out: string
+  adults: number
+  children: number
+  total_due_ugx: number
+  nightly_rate_ugx: number | null
+  note: string
+  cancellation_reason: string
+  occasion: string
+  source: string
+  created_at: string
+  payments: Array<{
+    amount_ugx: number
+    method: string
+    transaction_reference: string
+    status: string
+    verified_at: string
+  }>
+}
+
+export interface CustomerDetails {
+  customer: {
+    kind: 'account' | 'guest'
+    account: {
+      id: number
+      username: string
+      email: string
+      first_name: string
+      last_name: string
+      full_name: string
+      phone: string
+      is_active: boolean
+      date_joined: string
+      last_login: string | null
+      created_at: string
+      updated_at: string
+    } | null
+    email: string
+    full_name: string
+    phone: string
+    activity: {
+      counts: CustomerActivityCounts
+      last_activity: string | null
+      full_name: string
+      phone: string
+    }
+  }
+  orders: CustomerOrderDetails[]
+  reservations: CustomerReservationDetails[]
+  reviews: Array<{
+    id: number
+    target_type: string
+    target_name: string
+    reviewer_name: string
+    reviewer_photo_url: string
+    rating: number
+    comment: string
+    created_at: string
+  }>
+  communications: {
+    chats: Array<{
+      guest_name: string
+      created_at: string
+      updated_at: string
+      messages: Array<{
+        sender: string
+        body: string
+        created_at: string
+      }>
+    }>
+    support_tickets: Array<{
+      name: string
+      email: string
+      phone: string
+      subject: string
+      message: string
+      email_sent: boolean
+      created_at: string
+    }>
+    service_inquiries: Array<{
+      service_type: string
+      name: string
+      email: string
+      phone: string
+      message: string
+      created_at: string
+    }>
+  }
+  sales_documents: Array<{
+    number: string
+    category: string
+    document_type: string
+    customer_name: string
+    customer_email: string
+    customer_phone: string
+    document_date: string
+    total_ugx: number
+    amount_paid_ugx: number
+    created_at: string
+  }>
+  analytics_sessions: Array<{
+    current_path: string
+    device_type: string
+    started_at: string
+    last_seen_at: string
+  }>
+}
+
+export interface CustomerErasureResult {
+  erased: boolean
+  account_deleted: boolean
+  financial_records_retained: boolean
+  records: {
+    orders_anonymized: number
+    reservations_anonymized: number
+    sales_documents_anonymized: number
+    reviews_deleted: number
+    chats_deleted: number
+    support_tickets_deleted: number
+    service_inquiries_deleted: number
+  }
+}
+
 export interface InventoryOverviewSummary {
   metrics: {
     inventory_value: number | string

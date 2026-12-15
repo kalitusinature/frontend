@@ -56,6 +56,7 @@ import { MyAccountPage } from './pages/MyAccountPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { DataManagementPage } from './pages/DataManagementPage'
 import { WebsiteTrafficPage } from './pages/WebsiteTrafficPage'
+import { CustomersPage } from './pages/CustomersPage'
 import { LoginPage } from './pages/LoginPage'
 import type { LoginResponse, StaffPageAccess, SystemConfiguration } from './types'
 import { configureSystemPreferences, formatTodayLabel } from './utils'
@@ -82,6 +83,7 @@ const SendEmailPage = lazy(async () => {
 export type PageId =
   | 'dashboard'
   | 'traffic'
+  | 'customers'
   | 'orders'
   | 'pos'
   | 'chats'
@@ -108,6 +110,7 @@ export type PageId =
 const navigation = [
   { id: 'dashboard', label: 'Dashboard', icon: Gauge },
   { id: 'traffic', label: 'Customer Traffic', icon: BarChart3 },
+  { id: 'customers', label: 'Customers', icon: UsersRound },
   { id: 'reservations', label: 'Reservations', icon: CalendarDays },
   { id: 'orders', label: 'Orders', icon: ReceiptText },
   { id: 'pos', label: 'Point of Sale', icon: ScanLine },
@@ -879,6 +882,12 @@ function App() {
             />
           )}
           {activePage === 'traffic' && <WebsiteTrafficPage token={token} />}
+          {activePage === 'customers' && (
+            <CustomersPage
+              token={token}
+              isSuperuser={Boolean(pageAccess?.is_superuser)}
+            />
+          )}
           {activePage === 'orders' && (
             <OrdersPage
               {...pageProps}
