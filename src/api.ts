@@ -70,6 +70,8 @@ import type {
   TransactionalDataSummary,
   WebsiteTrafficDashboardData,
   StaffReviewWorkspace,
+  ReviewRequestOptions,
+  StaffReviewRequest,
 } from './types'
 import type {
   FinanceAccount,
@@ -388,6 +390,49 @@ export const api = {
       `/staff/reviews/${reviewId}/`,
       token,
       { method: 'DELETE' },
+    )
+  },
+  reviewRequestOptions(token: string, search = '') {
+    const params = new URLSearchParams()
+    if (search) params.set('search', search)
+    return request<ReviewRequestOptions>(
+      `/staff/review-requests/options/?${params.toString()}`,
+      token,
+    )
+  },
+  staffReviewRequests(token: string, filters: Record<string, string | undefined> = {}) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value)
+    })
+    return request<{ results: StaffReviewRequest[] }>(
+      `/staff/review-requests/?${params.toString()}`,
+      token,
+    )
+  },
+  createReviewRequest(
+    token: string,
+    input: {
+      customer_id?: number
+      customer_name?: string
+      email?: string
+      phone?: string
+      target_type: string
+      target_id: number
+      note?: string
+    },
+  ) {
+    return request<StaffReviewRequest>(
+      '/staff/review-requests/',
+      token,
+      { method: 'POST', body: jsonBody(input) },
+    )
+  },
+  markReviewRequestSent(token: string, requestId: number) {
+    return request<{ sent_at: string }>(
+      `/staff/review-requests/${requestId}/sent/`,
+      token,
+      { method: 'POST', body: jsonBody({}) },
     )
   },
   customerDirectory(

@@ -1,17 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   Check,
   Copy,
   Eye,
   EyeOff,
+  Mail,
   RotateCcw,
   Search,
+  Send,
   Star,
+  MessageCircle,
   Trash2,
 } from 'lucide-react'
 import { api } from '../api'
 import type {
   CustomerReviewStatus,
+  ReviewRequestOptions,
+  StaffReviewRequest,
   StaffReviewRow,
   StaffReviewWorkspace,
 } from '../types'
@@ -143,6 +148,106 @@ export function ReviewsPage({ token }: { token: string }) {
   const [page, setPage] = useState(1)
   const [busyReviewId, setBusyReviewId] = useState<number | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [requestOptions, setRequestOptions] = useState<ReviewRequestOptions | null>(null)
+  const [reviewRequests, setReviewRequests] = useState<StaffReviewRequest[]>([])
+  const [requestDialogOpen, setRequestDialogOpen] = useState(false)
+  const [requestBusy, setRequestBusy] = useState(false)
+  const [requestSearch, setRequestSearch] = useState('')
+  const [customerSearch, setCustomerSearch] = useState('')
+  const [selectedCustomerId, setSelectedCustomerId] = useState('')
+  const [walkIn, setWalkIn] = useState(false)
+  const [walkInName, setWalkInName] = useState('')
+  const [walkInEmail, setWalkInEmail] = useState('')
+  const [walkInPhone, setWalkInPhone] = useState('')
+  const [targetType, setTargetType] = useState<'accommodation' | 'food' | 'farm' | 'service'>('food')
+  const [targetId, setTargetId] = useState('')
+  const [requestNote, setRequestNote] = useState('')
+  const [createdRequest, setCreatedRequest] = useState<StaffReviewRequest | null>(null)
+
+  useEffect(() => {
+    let active = true
+    api.staffReviewRequests(token, { search: requestSearch.trim() })
+      .then(({ results }) => {
+        if (active) setReviewRequests(results)
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(requestError instanceof Error ? requestError.message : 'Could not load review requests.')
+      })
+    return () => { active = false }
+  }, [requestSearch, refreshKey, token])
+
+  useEffect(() => {
+    if (!requestDialogOpen) return
+    let active = true
+    api.reviewRequestOptions(token, customerSearch.trim())
+      .then((options) => {
+        if (active) setRequestOptions(options)
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(requestError instanceof Error ? requestError.message : 'Could not load review request options.')
+      })
+    return () => { active = false }
+  }, [customerSearch, requestDialogOpen, token])
+
+  const createRequest = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!targetId || (!walkIn && !selectedCustomerId)) return
+    setRequestBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const request = await api.createReviewRequest(token, {
+        ...(walkIn
+          ? {
+            customer_name: walkInName.trim(),
+            email: walkInEmail.trim(),
+            phone: walkInPhone.trim(),
+          }
+          : { customer_id: Number(selectedCustomerId) }),
+        target_type: targetType,
+        target_id: Number(targetId),
+        note: requestNote.trim(),
+      })
+      setCreatedRequest(request)
+      setReviewRequests((current) => [request, ...current])
+      setNotice('Review request created. Share its unique link with the customer.')
+    } catch (requestError: unknown) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not create the review request.')
+    } finally {
+      setRequestBusy(false)
+    }
+  }
+
+  const copyAssignedLink = async () => {
+    if (!createdRequest?.url) return
+    try {
+      await navigator.clipboard.writeText(createdRequest.url)
+      setNotice('Personal review link copied.')
+    } catch (copyError: unknown) {
+      setError(copyError instanceof Error ? copyError.message : 'Could not copy the review link.')
+    }
+  }
+
+  const markRequestSent = async (reviewRequest: StaffReviewRequest) => {
+    try {
+      await api.markReviewRequestSent(token, reviewRequest.id)
+      setReviewRequests((current) => current.map((item) =>
+        item.id === reviewRequest.id ? { ...item, sent_at: new Date().toISOString(), status: 'sent' } : item,
+      ))
+      if (createdRequest?.id === reviewRequest.id) {
+        setCreatedRequest({ ...createdRequest, sent_at: new Date().toISOString(), status: 'sent' })
+      }
+    } catch (requestError: unknown) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not update the sent status.')
+    }
+  }
+
+  const selectedCustomer = requestOptions?.customers.find(
+    (customer) => String(customer.id) === selectedCustomerId,
+  )
+  const targetChoices = targetType === 'accommodation'
+    ? (requestOptions?.lodges ?? [])
+    : (requestOptions?.products ?? []).filter((item) => item.group === targetType)
 
   useEffect(() => {
     let active = true
@@ -246,6 +351,17 @@ export function ReviewsPage({ token }: { token: string }) {
           <h1>Reviews &amp; Ratings</h1>
           <p>Review submissions, manage publication, and share your public review link.</p>
         </div>
+        <button
+          type="button"
+          className="review-request-create-button"
+          onClick={() => {
+            setRequestDialogOpen((open) => !open)
+            setCreatedRequest(null)
+            setError('')
+          }}
+        >
+          <Send size={16} /> Send Review Request
+        </button>
       </header>
 
       <section className="reviews-link-panel" aria-label="Public review submission link">
@@ -269,6 +385,122 @@ export function ReviewsPage({ token }: { token: string }) {
 
       {error && <ErrorState message={error} />}
       {notice && <p className="reviews-notice" role="status">{notice}</p>}
+
+      {requestDialogOpen && (
+        <form className="review-request-form" onSubmit={(event) => void createRequest(event)}>
+          <div className="review-request-form-heading">
+            <div>
+              <span className="reviews-eyebrow">PERSONALIZED REVIEW LINK</span>
+              <h2>Create a review request</h2>
+            </div>
+            <button type="button" onClick={() => setRequestDialogOpen(false)}>Close</button>
+          </div>
+          {!createdRequest ? (
+            <>
+              <div className="review-request-customer-toggle">
+                <button type="button" className={!walkIn ? 'active' : ''} onClick={() => setWalkIn(false)}>Existing customer</button>
+                <button type="button" className={walkIn ? 'active' : ''} onClick={() => setWalkIn(true)}>Walk-in customer</button>
+              </div>
+              {walkIn ? (
+                <div className="review-request-fields">
+                  <label>Customer name<input value={walkInName} onChange={(event) => setWalkInName(event.target.value)} required maxLength={120} /></label>
+                  <label>Email (optional)<input type="email" value={walkInEmail} onChange={(event) => setWalkInEmail(event.target.value)} maxLength={254} /></label>
+                  <label>Phone (optional)<input value={walkInPhone} onChange={(event) => setWalkInPhone(event.target.value)} maxLength={40} /></label>
+                </div>
+              ) : (
+                <div className="review-request-fields">
+                  <label>Search customers<input value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Name, email, or phone" /></label>
+                  <label>Customer
+                    <select value={selectedCustomerId} onChange={(event) => setSelectedCustomerId(event.target.value)} required>
+                      <option value="">Select a customer</option>
+                      {(requestOptions?.customers ?? []).map((customer) => (
+                        <option key={customer.id} value={customer.id}>{customer.name}{customer.email ? ` · ${customer.email}` : ''}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {selectedCustomer && <p className="review-request-customer-detail">{selectedCustomer.phone || 'No phone'} · {selectedCustomer.email || 'No email'}</p>}
+                </div>
+              )}
+              <div className="review-request-fields">
+                <label>What are they reviewing?
+                  <select
+                    value={targetType}
+                    onChange={(event) => {
+                      setTargetType(event.target.value as typeof targetType)
+                      setTargetId('')
+                    }}
+                  >
+                    <option value="food">Food &amp; Drinks</option>
+                    <option value="farm">Farm Products</option>
+                    <option value="accommodation">Accommodation</option>
+                    <option value="service">Other Services</option>
+                  </select>
+                </label>
+                <label>Exact item or service
+                  <select value={targetId} onChange={(event) => setTargetId(event.target.value)} required>
+                    <option value="">Select an item</option>
+                    {targetChoices.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                </label>
+                <label>Administrator note (optional)<input value={requestNote} onChange={(event) => setRequestNote(event.target.value)} maxLength={500} /></label>
+              </div>
+              <div className="review-request-form-actions">
+                <button type="submit" className="review-request-submit" disabled={requestBusy || !requestOptions}>
+                  {requestBusy ? 'Creating…' : 'Generate unique review link'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="review-request-generated">
+              <strong>Link created for {createdRequest.customer_name} · {createdRequest.target_name}</strong>
+              <input aria-label="Personal review link" value={createdRequest.url ?? ''} readOnly />
+              <div className="review-request-share-actions">
+                <button type="button" onClick={() => void copyAssignedLink()}><Copy size={15} /> Copy link</button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`Hi ${createdRequest.customer_name}, please share your feedback for ${createdRequest.target_name}: ${createdRequest.url}`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MessageCircle size={15} /> WhatsApp
+                </a>
+                <a href={`sms:${createdRequest.phone}?body=${encodeURIComponent(`Please review ${createdRequest.target_name}: ${createdRequest.url}`)}`}>
+                  <Send size={15} /> SMS
+                </a>
+                <a
+                  href={`mailto:${createdRequest.email}?subject=${encodeURIComponent(`Review ${createdRequest.target_name}`)}&body=${encodeURIComponent(`Hi ${createdRequest.customer_name}, please share your feedback for ${createdRequest.target_name}: ${createdRequest.url}`)}`}
+                >
+                  <Mail size={15} /> Email
+                </a>
+                {createdRequest.status === 'pending' && <button type="button" onClick={() => void markRequestSent(createdRequest)}>Mark as sent</button>}
+              </div>
+              {createdRequest.status === 'pending' && <small>Update the request after you finish sending it in your chosen app.</small>}
+            </div>
+          )}
+        </form>
+      )}
+
+      <section className="review-requests-panel">
+        <div className="review-requests-heading">
+          <div><span className="reviews-eyebrow">ASSIGNED INVITATIONS</span><h2>Review requests</h2></div>
+          <input value={requestSearch} onChange={(event) => setRequestSearch(event.target.value)} placeholder="Search customer or item" aria-label="Search review requests" />
+        </div>
+        {reviewRequests.length ? (
+          <div className="review-requests-list">
+            {reviewRequests.map((item) => (
+              <article className="review-request-row" key={item.id}>
+                <div>
+                  <strong>{item.customer_name}</strong>
+                  <span>{item.target_name} · Created {formatReviewDate(item.created_at)}</span>
+                  <small>Created by {item.created_by_name || 'Staff'}</small>
+                  {item.note && <small>Note: {item.note}</small>}
+                </div>
+                <span className={`review-request-status review-request-status-${item.status}`}>{item.status}</span>
+                <div>{item.rating ? <><b>{item.rating}/5</b> {item.comment}</> : item.opened_at ? 'Opened · awaiting review' : 'Not opened yet'}</div>
+              </article>
+            ))}
+          </div>
+        ) : <p className="review-requests-empty">No assigned review requests yet.</p>}
+      </section>
 
       <section className="reviews-metrics" aria-label="Review statistics">
         <article><span>Total reviews</span><strong>{stats.total}</strong><small>All submissions</small></article>

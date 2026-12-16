@@ -726,6 +726,38 @@ export interface StaffReviewWorkspace {
   review_url: string
 }
 
+export interface ReviewRequestCustomerOption {
+  id: number
+  name: string
+  email: string
+  phone: string
+}
+
+export interface ReviewRequestOptions {
+  customers: ReviewRequestCustomerOption[]
+  products: Array<{ id: number; name: string; group: 'food' | 'farm' | 'service' }>
+  lodges: Array<{ id: number; name: string }>
+}
+
+export interface StaffReviewRequest {
+  id: number
+  customer_name: string
+  email: string
+  phone: string
+  target_type: 'product' | 'lodge'
+  target_name: string
+  note: string
+  created_at: string
+  sent_at: string | null
+  opened_at: string | null
+  completed_at: string | null
+  status: 'pending' | 'sent' | 'opened' | 'completed'
+  created_by_name: string
+  rating: number | null
+  comment: string
+  url?: string
+}
+
 export interface CustomerActivityCounts {
   orders: number
   reservations: number
