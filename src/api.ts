@@ -1439,8 +1439,14 @@ export const api = {
       body: jsonBody(input),
     })
   },
-  inventoryRecipes(token: string) {
-    return request<InventoryRecipe[]>('/staff/purchasing/inventory/recipes/', token)
+  inventoryRecipes(token: string, productId?: number, includeInactive = false) {
+    const params = new URLSearchParams()
+    if (productId !== undefined) params.set('product', String(productId))
+    if (includeInactive) params.set('include_inactive', 'true')
+    return request<InventoryRecipe[]>(
+      `/staff/purchasing/inventory/recipes/${params.size ? `?${params}` : ''}`,
+      token,
+    )
   },
   inventoryRecipe(token: string, id: number) {
     return request<InventoryRecipe>(

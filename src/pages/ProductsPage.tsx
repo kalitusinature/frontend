@@ -7,6 +7,7 @@ import {
   type ReactElement,
 } from 'react'
 import {
+  CookingPot,
   ChevronDown,
   ChevronRight,
   ImagePlus,
@@ -19,6 +20,10 @@ import {
 } from 'lucide-react'
 import { ApiError, api } from '../api'
 import type { Category, Product, ProductInput } from '../types'
+import type {
+  InventoryRecipe,
+  InventoryRecipeIngredientRow,
+} from '../purchasingTypes'
 import {
   EmptyState,
   ErrorState,
@@ -34,6 +39,11 @@ import { formatUGX } from '../utils'
 type ProductDraft = Omit<ProductInput, 'price_ugx' | 'sort_order'> & {
   price_ugx: string
   sort_order: string
+}
+
+type RecipeIngredientDraft = {
+  item: string
+  quantity: string
 }
 
 const blankProduct = (categoryIds: number[] = []): ProductDraft => ({
@@ -117,6 +127,14 @@ categoryFilterId: number
   const [deleteConfirmation, setDeleteConfirmation] = useState<Product | null>(null)
   const [editing, setEditing] = useState<Product | null>(null)
   const [draft, setDraft] = useState<ProductDraft>(blankProduct())
+  const [recipeEnabled, setRecipeEnabled] = useState(false)
+  const [recipeStage, setRecipeStage] = useState<'confirmed' | 'prepared' | 'completed'>('prepared')
+  const [recipeIngredients, setRecipeIngredients] = useState<RecipeIngredientDraft[]>([])
+  const [ingredientOptions, setIngredientOptions] = useState<InventoryRecipeIngredientRow[]>([])
+  const [ingredientSearch, setIngredientSearch] = useState('')
+  const [recipeLoading, setRecipeLoading] = useState(false)
+  const [recipeLoadError, setRecipeLoadError] = useState('')
+  const recipeLoadedKey = useRef('')
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [formError, setFormError] = useState('')
@@ -183,6 +201,13 @@ categoryFilterId: number
     setImagePreview('')
     setSelectedImage(null)
     setEditing(null)
+    setRecipeEnabled(false)
+    setRecipeStage('prepared')
+    setRecipeIngredients([{ item: '', quantity: '' }])
+    setIngredientOptions([])
+    setIngredientSearch('')
+    setRecipeLoadError('')
+    recipeLoadedKey.current = ''
     const defaultCategory = categories.find((category) => category.id === categoryFilterId)
     setDraft(blankProduct(defaultCategory ? [defaultCategory.id] : []))
     setCategorySearch('')
@@ -199,6 +224,13 @@ categoryFilterId: number
     setImagePreview(product.image_url)
     setSelectedImage(null)
     setEditing(product)
+    setRecipeEnabled(Boolean(product.recipe_enabled))
+    setRecipeStage(product.stock_deduction_stage ?? 'prepared')
+    setRecipeIngredients([{ item: '', quantity: '' }])
+    setIngredientOptions([])
+    setIngredientSearch('')
+    setRecipeLoadError('')
+    recipeLoadedKey.current = ''
     const assignedCategoryIds = product.category_ids?.length
       ? product.category_ids
       : [product.category_id]
@@ -227,6 +259,65 @@ categoryFilterId: number
     setFormError('')
     setImageError('')
     setModalOpen(true)
+  }
+
+  useEffect(() => {
+    if (!modalOpen || !recipeEnabled) return
+    const key = `${token}:${editing?.id ?? 'new'}`
+    if (recipeLoadedKey.current === key) return
+
+    let active = true
+    setRecipeLoading(true)
+    setRecipeLoadError('')
+    Promise.all([
+      api.inventoryRecipeIngredients(token),
+      editing
+        ? api.inventoryRecipes(token, editing.id, true)
+        : Promise.resolve([] as InventoryRecipe[]),
+    ])
+      .then(([rows, recipes]) => {
+        if (!active) return
+        setIngredientOptions(rows)
+        const recipe = recipes.find((row) => row.product_id === editing?.id)
+        if (recipe) {
+          setRecipeIngredients(recipe.ingredients.map((ingredient) => ({
+            item: String(ingredient.item_id),
+            quantity: ingredient.quantity_per_serving ?? ingredient.quantity,
+          })))
+        } else {
+          setRecipeIngredients((current) =>
+            current.length ? current : [{ item: '', quantity: '' }],
+          )
+        }
+        recipeLoadedKey.current = key
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setRecipeLoadError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'Could not load inventory ingredients.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setRecipeLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [editing, modalOpen, recipeEnabled, token])
+
+  const updateRecipeIngredient = (
+    index: number,
+    key: keyof RecipeIngredientDraft,
+    value: string,
+  ) => {
+    setRecipeIngredients((current) => current.map((row, rowIndex) =>
+      rowIndex === index
+        ? { ...row, [key]: value, ...(key === 'item' ? { quantity: row.quantity || '1' } : {}) }
+        : row,
+    ))
   }
 
   const selectProductImage = async (file?: File) => {
@@ -285,9 +376,32 @@ categoryFilterId: number
       setFormError('Select at least one product category.')
       return
     }
+    if (recipeEnabled && recipeLoadError) {
+      setFormError('Resolve the inventory ingredient loading error before saving a recipe.')
+      return
+    }
+    if (recipeEnabled && (
+      recipeLoading
+      || !recipeIngredients.length
+      || recipeIngredients.some((ingredient) =>
+        !ingredient.item || !ingredient.quantity || Number(ingredient.quantity) <= 0,
+      )
+    )) {
+      setFormError('Choose each ingredient and enter a quantity greater than zero per serving.')
+      return
+    }
+    if (recipeEnabled) {
+      const selectedItems = recipeIngredients.map((ingredient) => ingredient.item)
+      if (new Set(selectedItems).size !== selectedItems.length) {
+        setFormError('Each ingredient can only be selected once. Increase its quantity instead.')
+        return
+      }
+    }
 
     const productInput: ProductInput = {
       ...draft,
+      recipe_enabled: Boolean(editing?.recipe_enabled && recipeEnabled),
+      stock_deduction_stage: recipeStage,
       category_id: draft.category_ids.includes(draft.category_id)
         ? draft.category_id
         : draft.category_ids[0],
@@ -303,10 +417,56 @@ categoryFilterId: number
     setSaving(true)
     setFormError('')
     try {
-      await api.saveProduct(token, productInput, editing?.id, selectedImage ?? undefined)
+      const savedProduct = await api.saveProduct(
+        token,
+        productInput,
+        editing?.id,
+        selectedImage ?? undefined,
+      )
+      if (recipeEnabled) {
+        try {
+          await api.saveInventoryRecipe(token, {
+            product: savedProduct.id,
+            name: savedProduct.name,
+            serving_size: '1',
+            preparation_time_minutes: 0,
+            other_cost_ugx: '0',
+            wastage_percent: '0',
+            stock_deduction_stage: recipeStage,
+            ingredients: recipeIngredients.map((ingredient) => {
+              const item = ingredientOptions.find(
+                (option) => String(option.id) === ingredient.item,
+              )
+              return {
+                item: Number(ingredient.item),
+                quantity: ingredient.quantity,
+                unit: item?.unit ?? '',
+                wastage_percent: '0',
+                notes: '',
+              }
+            }),
+          })
+        } catch (requestError) {
+          setEditing(savedProduct)
+          setDraft((current) => ({ ...current, image_url: savedProduct.image_url }))
+          setImagePreview(savedProduct.image_url)
+          setSelectedImage(null)
+          setRefreshKey((value) => value + 1)
+          setFormError(
+            `Product details were saved, but its recipe was not. Correct the recipe and save again. ${
+              requestError instanceof Error ? requestError.message : ''
+            }`.trim(),
+          )
+          return
+        }
+      }
       closeEditor()
       setRefreshKey((value) => value + 1)
-      notify(editing ? 'Product updated.' : 'Product created.')
+      notify(
+        recipeEnabled
+          ? `Product ${editing ? 'updated' : 'created'} and recipe saved. Ingredients will be deducted when orders are prepared.`
+          : editing ? 'Product updated.' : 'Product created.',
+      )
     } catch (requestError) {
       setFormError(
         requestError instanceof ApiError
@@ -706,6 +866,135 @@ categoryFilterId: number
                 placeholder="A short description for the menu"
               />
             </FormField>
+            <section className="product-recipe-setup" aria-label="Recipe and ingredient stock">
+              <label className="toggle-row product-recipe-toggle">
+                <input
+                  type="checkbox"
+                  checked={recipeEnabled}
+                  onChange={(event) => {
+                    setRecipeEnabled(event.target.checked)
+                    setFormError('')
+                  }}
+                />
+                <span>
+                  <strong><CookingPot size={16} /> Track ingredients for this product</strong>
+                  <small>Select inventory ingredients and quantities used for one serving. Stock is deducted when the order is prepared.</small>
+                </span>
+              </label>
+              {recipeEnabled && (
+                <div className="product-recipe-editor">
+                  <div className="product-recipe-heading">
+                    <div>
+                      <strong>Ingredients per serving</strong>
+                      <small>Stock quantities use each ingredient’s inventory unit.</small>
+                    </div>
+                    <FormField label="Deduct stock">
+                      <select
+                        value={recipeStage}
+                        onChange={(event) => setRecipeStage(
+                          event.target.value as 'confirmed' | 'prepared' | 'completed',
+                        )}
+                      >
+                        <option value="confirmed">When order is confirmed</option>
+                        <option value="prepared">When order is prepared</option>
+                        <option value="completed">When order is completed</option>
+                      </select>
+                    </FormField>
+                  </div>
+                  <label className="product-recipe-search">
+                    <Search size={15} />
+                    <input
+                      type="search"
+                      value={ingredientSearch}
+                      onChange={(event) => setIngredientSearch(event.target.value)}
+                      placeholder="Filter ingredients by name or category"
+                      aria-label="Filter inventory ingredients"
+                    />
+                  </label>
+                  {recipeLoading ? (
+                    <p className="product-recipe-status">Loading inventory ingredients…</p>
+                  ) : recipeLoadError ? (
+                    <p className="product-recipe-error" role="alert">{recipeLoadError}</p>
+                  ) : ingredientOptions.length === 0 ? (
+                    <p className="product-recipe-status">No inventory ingredients found. Add stock items under Recipes &amp; Ingredients first.</p>
+                  ) : (
+                    <div className="product-recipe-rows">
+                      {recipeIngredients.map((ingredient, index) => {
+                        const selected = ingredientOptions.find(
+                          (option) => String(option.id) === ingredient.item,
+                        )
+                        const query = ingredientSearch.trim().toLowerCase()
+                        const options = ingredientOptions.filter((option) =>
+                          `${option.name} ${option.sku} ${option.category}`
+                            .toLowerCase()
+                            .includes(query),
+                        )
+                        return (
+                          <div className="product-recipe-row" key={`recipe-ingredient-${index}`}>
+                            <FormField label="Ingredient">
+                              <select
+                                value={ingredient.item}
+                                onChange={(event) => updateRecipeIngredient(index, 'item', event.target.value)}
+                                required
+                              >
+                                <option value="">Select an inventory ingredient</option>
+                                {options.map((option) => (
+                                  <option key={option.id} value={option.id}>
+                                    {option.name} · {option.quantity} {option.unit} available
+                                  </option>
+                                ))}
+                                {selected && !options.some((option) => option.id === selected.id) && (
+                                  <option value={selected.id}>
+                                    {selected.name} · {selected.quantity} {selected.unit} available
+                                  </option>
+                                )}
+                              </select>
+                              {selected && (
+                                <small>{selected.category || 'Uncategorised'} · Unit: {selected.unit}</small>
+                              )}
+                            </FormField>
+                            <FormField label={`Quantity${selected ? ` (${selected.unit})` : ''}`}>
+                              <input
+                                type="number"
+                                min="0.001"
+                                step="0.001"
+                                value={ingredient.quantity}
+                                onChange={(event) => updateRecipeIngredient(index, 'quantity', event.target.value)}
+                                required
+                              />
+                            </FormField>
+                            <button
+                              type="button"
+                              className="product-recipe-remove"
+                              aria-label={`Remove ingredient ${index + 1}`}
+                              onClick={() => setRecipeIngredients((current) =>
+                                current.filter((_, rowIndex) => rowIndex !== index),
+                              )}
+                              disabled={recipeIngredients.length <= 1}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        )
+                      })}
+                      <button
+                        type="button"
+                        className="button button-outline product-recipe-add"
+                        onClick={() => setRecipeIngredients((current) => [
+                          ...current,
+                          { item: '', quantity: '' },
+                        ])}
+                      >
+                        <Plus size={15} /> Add ingredient
+                      </button>
+                    </div>
+                  )}
+                  {recipeLoadError && (
+                    <p className="product-recipe-help">Recipe setup requires permission to view and manage inventory ingredients.</p>
+                  )}
+                </div>
+              )}
+            </section>
             <div className="form-grid">
               <FormField label="Display order">
                 <input
