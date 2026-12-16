@@ -6,6 +6,7 @@ import type {
   CustomerDetails,
   CustomerDirectoryRow,
   CustomerErasureResult,
+  CustomerReviewStatus,
   DashboardData,
   ExternalBusinessOrder,
   ExternalInventoryLocation,
@@ -68,6 +69,7 @@ import type {
   TransactionalDataPurgeResult,
   TransactionalDataSummary,
   WebsiteTrafficDashboardData,
+  StaffReviewWorkspace,
 } from './types'
 import type {
   FinanceAccount,
@@ -357,6 +359,37 @@ export function staffCommunicationSocketUrl(ticket: string): string {
 }
 
 export const api = {
+  staffReviews(
+    token: string,
+    filters: Record<string, string | number | undefined>,
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') params.set(key, String(value))
+    })
+    return request<StaffReviewWorkspace>(
+      `/staff/reviews/?${params.toString()}`,
+      token,
+    )
+  },
+  moderateReview(
+    token: string,
+    reviewId: number,
+    status: CustomerReviewStatus,
+  ) {
+    return request<StaffReviewWorkspace['results'][number]>(
+      `/staff/reviews/${reviewId}/`,
+      token,
+      { method: 'PATCH', body: jsonBody({ status }) },
+    )
+  },
+  deleteReview(token: string, reviewId: number) {
+    return request<void>(
+      `/staff/reviews/${reviewId}/`,
+      token,
+      { method: 'DELETE' },
+    )
+  },
   customerDirectory(
     token: string,
     section: 'accounts' | 'guests',

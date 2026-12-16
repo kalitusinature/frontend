@@ -21,6 +21,7 @@ import {
   ShoppingCart,
   Send,
   Settings,
+  Star,
   UsersRound,
   TreePalm,
   UserRound,
@@ -58,6 +59,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { DataManagementPage } from './pages/DataManagementPage'
 import { WebsiteTrafficPage } from './pages/WebsiteTrafficPage'
 import { CustomersPage } from './pages/CustomersPage'
+import { ReviewsPage } from './pages/ReviewsPage'
 import { LoginPage } from './pages/LoginPage'
 import type { LoginResponse, StaffPageAccess, SystemConfiguration } from './types'
 import { configureSystemPreferences, formatTodayLabel } from './utils'
@@ -85,6 +87,7 @@ export type PageId =
   | 'dashboard'
   | 'traffic'
   | 'customers'
+  | 'reviews'
   | 'orders'
   | 'pos'
   | 'chats'
@@ -124,6 +127,7 @@ const navigationGroups: { label: string; items: NavigationItem[] }[] = [
     items: [
       { id: 'traffic', label: 'Customer Traffic', icon: BarChart3 },
       { id: 'customers', label: 'Customers', icon: UsersRound },
+      { id: 'reviews', label: 'Reviews & Ratings', icon: Star },
       { id: 'reservations', label: 'Reservations', icon: CalendarDays },
       { id: 'orders', label: 'Orders', icon: ReceiptText },
       { id: 'chats', label: 'Customer chat', icon: MessageCircle },
@@ -937,6 +941,7 @@ function App() {
               isSuperuser={Boolean(pageAccess?.is_superuser)}
             />
           )}
+          {activePage === 'reviews' && <ReviewsPage token={token} />}
           {activePage === 'orders' && (
             <OrdersPage
               {...pageProps}

@@ -661,6 +661,7 @@ export interface WebsiteTrafficDashboardData {
     active_customers: number
     new_customers: number
   }
+
   traffic_by_day: Array<{
     date: string
     page_views: number
@@ -691,6 +692,38 @@ export interface WebsiteTrafficDashboardData {
     session__device_type: string
     created_at: string
   }>
+}
+
+export type CustomerReviewStatus = 'pending' | 'published' | 'hidden'
+
+export interface StaffReviewRow {
+  id: number
+  reviewer_name: string
+  email: string
+  product_id: number | null
+  product_name: string | null
+  lodge_id: number | null
+  lodge_name: string | null
+  rating: number
+  comment: string
+  status: CustomerReviewStatus
+  created_at: string
+}
+
+export interface StaffReviewWorkspace {
+  count: number
+  next: string | null
+  previous: string | null
+  results: StaffReviewRow[]
+  stats: {
+    total: number
+    pending: number
+    published: number
+    hidden: number
+    average_rating: number | null
+  }
+  products: Array<{ id: number; name: string }>
+  review_url: string
 }
 
 export interface CustomerActivityCounts {
