@@ -263,6 +263,7 @@ export interface PurchasingItem {
   name: string
   sku: string | null
   category: string
+  description?: string
   item_type: 'stock' | 'service'
   unit_of_measure: string
   image_url?: string
@@ -273,6 +274,8 @@ export interface PurchasingItem {
   quantity_on_hand: string
   average_unit_cost_ugx: string
   reorder_level: string
+  maximum_stock?: string
+  reorder_quantity?: string
   is_active: boolean
 }
 

@@ -1499,7 +1499,10 @@ export const api = {
   },
   createInventoryRecipeIngredient(
     token: string,
-    input: Partial<PurchasingItem> | FormData,
+    input: (Partial<PurchasingItem> & {
+      opening_quantity?: string
+      opening_unit_cost_ugx?: string
+    }) | FormData,
   ) {
     return request<PurchasingItem>(
       '/staff/purchasing/inventory/recipes/ingredients/',

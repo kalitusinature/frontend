@@ -58,8 +58,13 @@ type NewIngredientDraft = {
   name: string
   sku: string
   category: string
+  description: string
   unit_of_measure: string
   reorder_level: string
+  maximum_stock: string
+  reorder_quantity: string
+  opening_quantity: string
+  opening_unit_cost_ugx: string
   image_url: string
 }
 
@@ -88,8 +93,13 @@ const emptyNewIngredient = (): NewIngredientDraft => ({
   name: '',
   sku: '',
   category: 'Ingredients',
+  description: '',
   unit_of_measure: 'piece',
   reorder_level: '0',
+  maximum_stock: '0',
+  reorder_quantity: '0',
+  opening_quantity: '',
+  opening_unit_cost_ugx: '',
   image_url: '',
 })
 
@@ -228,6 +238,18 @@ export function InventoryRecipesPanel({
       ...current,
       category: isCustom ? '' : value,
     }))
+  }
+
+  const openingStockError = () => {
+    const quantity = Number(quickIngredient.opening_quantity)
+    if (!quickIngredient.opening_quantity.trim() || !Number.isFinite(quantity) || quantity <= 0) {
+      return 'Enter an opening quantity greater than zero.'
+    }
+    const unitCost = Number(quickIngredient.opening_unit_cost_ugx)
+    if (!quickIngredient.opening_unit_cost_ugx.trim() || !Number.isFinite(unitCost) || unitCost < 0) {
+      return 'Enter a valid unit purchase cost (zero or more).'
+    }
+    return ''
   }
 
   useEffect(() => {
@@ -428,6 +450,11 @@ export function InventoryRecipesPanel({
       setFormError('Enter an ingredient name and measurement unit.')
       return
     }
+    const openingError = openingStockError()
+    if (openingError) {
+      setFormError(openingError)
+      return
+    }
     if (customIngredientCategory && !quickIngredient.category.trim()) {
       setFormError('Enter a category name.')
       return
@@ -438,9 +465,14 @@ export function InventoryRecipesPanel({
       const saved = await api.createInventoryRecipeIngredient(token, {
         name: quickIngredient.name.trim(),
         category: quickIngredient.category.trim(),
+        description: quickIngredient.description.trim(),
         item_type: 'stock',
         unit_of_measure: quickIngredient.unit_of_measure.trim(),
         reorder_level: quickIngredient.reorder_level || '0',
+        maximum_stock: quickIngredient.maximum_stock || '0',
+        reorder_quantity: quickIngredient.reorder_quantity || '0',
+        opening_quantity: quickIngredient.opening_quantity,
+        opening_unit_cost_ugx: quickIngredient.opening_unit_cost_ugx,
         is_active: true,
       })
       await loadData()
@@ -470,6 +502,13 @@ export function InventoryRecipesPanel({
       setStandaloneError('Enter an ingredient name and measurement unit.')
       return
     }
+    if (!editingIngredientId) {
+      const openingError = openingStockError()
+      if (openingError) {
+        setStandaloneError(openingError)
+        return
+      }
+    }
     if (customIngredientCategory && !quickIngredient.category.trim()) {
       setStandaloneError('Enter a category name.')
       return
@@ -484,6 +523,13 @@ export function InventoryRecipesPanel({
       itemInput.append('unit_of_measure', quickIngredient.unit_of_measure.trim())
       itemInput.append('reorder_level', quickIngredient.reorder_level || '0')
       itemInput.append('is_active', 'true')
+      if (!editingIngredientId) {
+        itemInput.append('description', quickIngredient.description.trim())
+        itemInput.append('maximum_stock', quickIngredient.maximum_stock || '0')
+        itemInput.append('reorder_quantity', quickIngredient.reorder_quantity || '0')
+        itemInput.append('opening_quantity', quickIngredient.opening_quantity)
+        itemInput.append('opening_unit_cost_ugx', quickIngredient.opening_unit_cost_ugx)
+      }
       if (ingredientImageFile) {
         itemInput.append('image_file', ingredientImageFile)
       } else if (removeIngredientImage) {
@@ -1198,6 +1244,16 @@ export function InventoryRecipesPanel({
                       )}
                       <FormField label="Stock measurement unit"><input value={quickIngredient.unit_of_measure} onChange={(event) => setQuickIngredient((current) => ({ ...current, unit_of_measure: event.target.value }))} /></FormField>
                       <FormField label="Minimum stock"><input type="number" min="0" step="0.001" value={quickIngredient.reorder_level} onChange={(event) => setQuickIngredient((current) => ({ ...current, reorder_level: event.target.value }))} /></FormField>
+                      <FormField label="Opening quantity (required)">
+                        <input type="number" min="0.001" step="0.001" value={quickIngredient.opening_quantity} onChange={(event) => setQuickIngredient((current) => ({ ...current, opening_quantity: event.target.value }))} />
+                      </FormField>
+                      <FormField label="Unit purchase cost (UGX, required)">
+                        <input type="number" min="0" step="0.01" value={quickIngredient.opening_unit_cost_ugx} onChange={(event) => setQuickIngredient((current) => ({ ...current, opening_unit_cost_ugx: event.target.value }))} />
+                      </FormField>
+                      <small className="recipe-field-hint">Opening stock is added to Main Store. Unit cost is used to calculate inventory value.</small>
+                      <FormField label="Maximum stock"><input type="number" min="0" step="0.001" value={quickIngredient.maximum_stock} onChange={(event) => setQuickIngredient((current) => ({ ...current, maximum_stock: event.target.value }))} /></FormField>
+                      <FormField label="Reorder quantity"><input type="number" min="0" step="0.001" value={quickIngredient.reorder_quantity} onChange={(event) => setQuickIngredient((current) => ({ ...current, reorder_quantity: event.target.value }))} /></FormField>
+                      <FormField label="Description"><textarea value={quickIngredient.description} onChange={(event) => setQuickIngredient((current) => ({ ...current, description: event.target.value }))} /></FormField>
                     </div>
                     <button type="button" className="button button-primary" disabled={ingredientSaving} onClick={() => void createIngredient()}>
                       {ingredientSaving ? 'Creating…' : 'Create and Add Ingredient'}
@@ -1322,8 +1378,13 @@ export function InventoryRecipesPanel({
                     name: selectedIngredient.name,
                     sku: selectedIngredient.sku,
                     category: selectedIngredient.category,
+                    description: '',
                     unit_of_measure: selectedIngredient.unit,
                     reorder_level: selectedIngredient.minimum,
+                    maximum_stock: '0',
+                    reorder_quantity: '0',
+                    opening_quantity: '',
+                    opening_unit_cost_ugx: '',
                     image_url: selectedIngredient.image_url ?? '',
                   })
                   setCustomIngredientCategory(false)
@@ -1539,6 +1600,20 @@ export function InventoryRecipesPanel({
             )}
             <FormField label="Unit (required)"><input value={quickIngredient.unit_of_measure} onChange={(event) => setQuickIngredient((current) => ({ ...current, unit_of_measure: event.target.value }))} required /></FormField>
             <FormField label="Minimum stock"><input type="number" min="0" step="0.001" value={quickIngredient.reorder_level} onChange={(event) => setQuickIngredient((current) => ({ ...current, reorder_level: event.target.value }))} /></FormField>
+            {!editingIngredientId && (
+              <>
+                <FormField label="Opening quantity (required)">
+                  <input type="number" min="0.001" step="0.001" value={quickIngredient.opening_quantity} onChange={(event) => setQuickIngredient((current) => ({ ...current, opening_quantity: event.target.value }))} required />
+                </FormField>
+                <FormField label="Unit purchase cost (UGX, required)">
+                  <input type="number" min="0" step="0.01" value={quickIngredient.opening_unit_cost_ugx} onChange={(event) => setQuickIngredient((current) => ({ ...current, opening_unit_cost_ugx: event.target.value }))} required />
+                </FormField>
+                <small className="recipe-field-hint">Opening stock is added to Main Store. Unit cost is used to calculate inventory value.</small>
+                <FormField label="Maximum stock"><input type="number" min="0" step="0.001" value={quickIngredient.maximum_stock} onChange={(event) => setQuickIngredient((current) => ({ ...current, maximum_stock: event.target.value }))} /></FormField>
+                <FormField label="Reorder quantity"><input type="number" min="0" step="0.001" value={quickIngredient.reorder_quantity} onChange={(event) => setQuickIngredient((current) => ({ ...current, reorder_quantity: event.target.value }))} /></FormField>
+                <FormField label="Description"><textarea value={quickIngredient.description} onChange={(event) => setQuickIngredient((current) => ({ ...current, description: event.target.value }))} /></FormField>
+              </>
+            )}
           </div>
           {standaloneError && <p className="recipe-form-error" role="alert">{standaloneError}</p>}
           <div className="recipe-modal-actions">

@@ -622,6 +622,7 @@
 .ingredient-movement-type { display: inline-flex; padding: 4px 7px; border-radius: 999px; color: #526e58; background: #eef4ef; font-size: 9px; font-weight: 700; text-transform: capitalize; }
 .recipe-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .recipe-form-grid .form-field { min-width: 0; }
+.recipe-field-hint { grid-column: 1 / -1; color: #718078; font-size: 11px; }
 .recipe-image-field { grid-column: 1 / -1; }
 .recipe-image-upload { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 11px; border: 1px solid #e4ebe6; border-radius: 10px; background: #fafcfb; }
 .recipe-image-preview { display: grid; width: 220px; height: 170px; flex: 0 0 auto; place-items: center; overflow: hidden; border: 1px dashed #d7e1da; border-radius: 8px; background: #fff; color: #829188; }
