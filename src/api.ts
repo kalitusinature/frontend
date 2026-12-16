@@ -102,6 +102,7 @@ import type {
   StaffPositionDetails,
   InventoryRecipe,
   InventoryRecipeDashboard,
+  InventoryRecipeIngredientOption,
   InventoryRecipeIngredientRow,
   InventoryRecipeReport,
   InventoryReport,
@@ -1484,6 +1485,15 @@ export const api = {
     if (query.trim()) params.set('q', query.trim())
     return request<InventoryRecipeIngredientRow[]>(
       `/staff/purchasing/inventory/recipes/ingredients/${params.size ? `?${params}` : ''}`,
+      token,
+    )
+  },
+  inventoryRecipeIngredientOptions(token: string, query = '', ids: number[] = []) {
+    const params = new URLSearchParams({ picker: 'true' })
+    if (query.trim()) params.set('q', query.trim())
+    if (ids.length) params.set('ids', ids.join(','))
+    return request<InventoryRecipeIngredientOption[]>(
+      `/staff/purchasing/inventory/recipes/ingredients/?${params}`,
       token,
     )
   },

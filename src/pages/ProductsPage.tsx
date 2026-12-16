@@ -22,7 +22,7 @@ import { ApiError, api } from '../api'
 import type { Category, Product, ProductInput } from '../types'
 import type {
   InventoryRecipe,
-  InventoryRecipeIngredientRow,
+  InventoryRecipeIngredientOption,
 } from '../purchasingTypes'
 import {
   EmptyState,
@@ -130,11 +130,14 @@ categoryFilterId: number
   const [recipeEnabled, setRecipeEnabled] = useState(false)
   const [recipeStage, setRecipeStage] = useState<'confirmed' | 'prepared' | 'completed'>('prepared')
   const [recipeIngredients, setRecipeIngredients] = useState<RecipeIngredientDraft[]>([])
-  const [ingredientOptions, setIngredientOptions] = useState<InventoryRecipeIngredientRow[]>([])
+  const [ingredientOptions, setIngredientOptions] = useState<InventoryRecipeIngredientOption[]>([])
   const [ingredientSearch, setIngredientSearch] = useState('')
+  const [ingredientSearchLoading, setIngredientSearchLoading] = useState(false)
+  const [ingredientSearchError, setIngredientSearchError] = useState('')
   const [recipeLoading, setRecipeLoading] = useState(false)
   const [recipeLoadError, setRecipeLoadError] = useState('')
   const recipeLoadedKey = useRef('')
+  const ingredientSearchRequest = useRef(0)
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [formError, setFormError] = useState('')
@@ -206,6 +209,8 @@ categoryFilterId: number
     setRecipeIngredients([{ item: '', quantity: '' }])
     setIngredientOptions([])
     setIngredientSearch('')
+    setIngredientSearchLoading(false)
+    setIngredientSearchError('')
     setRecipeLoadError('')
     recipeLoadedKey.current = ''
     const defaultCategory = categories.find((category) => category.id === categoryFilterId)
@@ -229,6 +234,8 @@ categoryFilterId: number
     setRecipeIngredients([{ item: '', quantity: '' }])
     setIngredientOptions([])
     setIngredientSearch('')
+    setIngredientSearchLoading(false)
+    setIngredientSearchError('')
     setRecipeLoadError('')
     recipeLoadedKey.current = ''
     const assignedCategoryIds = product.category_ids?.length
@@ -270,15 +277,23 @@ categoryFilterId: number
     setRecipeLoading(true)
     setRecipeLoadError('')
     Promise.all([
-      api.inventoryRecipeIngredients(token),
+      api.inventoryRecipeIngredientOptions(token),
       editing
         ? api.inventoryRecipes(token, editing.id, true)
         : Promise.resolve([] as InventoryRecipe[]),
     ])
-      .then(([rows, recipes]) => {
-        if (!active) return
-        setIngredientOptions(rows)
+      .then(async ([rows, recipes]) => {
         const recipe = recipes.find((row) => row.product_id === editing?.id)
+        const missingIds = recipe
+          ? recipe.ingredients
+              .map((ingredient) => ingredient.item_id)
+              .filter((id) => !rows.some((row) => row.id === id))
+          : []
+        const selectedRows = missingIds.length
+          ? await api.inventoryRecipeIngredientOptions(token, '', missingIds)
+          : []
+        if (!active) return
+        setIngredientOptions([...rows, ...selectedRows])
         if (recipe) {
           setRecipeIngredients(recipe.ingredients.map((ingredient) => ({
             item: String(ingredient.item_id),
@@ -307,6 +322,45 @@ categoryFilterId: number
       active = false
     }
   }, [editing, modalOpen, recipeEnabled, token])
+
+  useEffect(() => {
+    const query = ingredientSearch.trim()
+    if (!modalOpen || !recipeEnabled || !query) return
+
+    let active = true
+    const requestId = ++ingredientSearchRequest.current
+    const timer = window.setTimeout(() => {
+      api.inventoryRecipeIngredientOptions(token, query)
+        .then((rows) => {
+          if (!active || requestId !== ingredientSearchRequest.current) return
+          setIngredientOptions((current) => {
+            const merged = new Map(current.map((row) => [row.id, row]))
+            rows.forEach((row) => merged.set(row.id, row))
+            return Array.from(merged.values())
+          })
+          setIngredientSearchError('')
+        })
+        .catch((requestError: unknown) => {
+          if (active && requestId === ingredientSearchRequest.current) {
+            setIngredientSearchError(
+              requestError instanceof Error
+                ? requestError.message
+                : 'Could not search inventory ingredients.',
+            )
+          }
+        })
+        .finally(() => {
+          if (active && requestId === ingredientSearchRequest.current) {
+            setIngredientSearchLoading(false)
+          }
+        })
+    }, 250)
+
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [ingredientSearch, modalOpen, recipeEnabled, token])
 
   const updateRecipeIngredient = (
     index: number,
@@ -873,6 +927,8 @@ categoryFilterId: number
                   checked={recipeEnabled}
                   onChange={(event) => {
                     setRecipeEnabled(event.target.checked)
+                    setIngredientSearchLoading(false)
+                    setIngredientSearchError('')
                     setFormError('')
                   }}
                 />
@@ -906,11 +962,21 @@ categoryFilterId: number
                     <input
                       type="search"
                       value={ingredientSearch}
-                      onChange={(event) => setIngredientSearch(event.target.value)}
+                      onChange={(event) => {
+                        setIngredientSearch(event.target.value)
+                        setIngredientSearchError('')
+                        setIngredientSearchLoading(Boolean(event.target.value.trim()))
+                      }}
                       placeholder="Filter ingredients by name or category"
                       aria-label="Filter inventory ingredients"
                     />
                   </label>
+                  {ingredientSearchLoading && (
+                    <p className="product-recipe-status">Searching inventory ingredients…</p>
+                  )}
+                  {ingredientSearchError && (
+                    <p className="product-recipe-error" role="alert">{ingredientSearchError}</p>
+                  )}
                   {recipeLoading ? (
                     <p className="product-recipe-status">Loading inventory ingredients…</p>
                   ) : recipeLoadError ? (

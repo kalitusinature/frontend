@@ -205,6 +205,16 @@ export interface InventoryRecipeIngredientRow {
   }>
 }
 
+export interface InventoryRecipeIngredientOption {
+  id: number
+  name: string
+  sku: string
+  category: string
+  quantity: string
+  unit: string
+  status: 'in' | 'low' | 'out'
+}
+
 export interface InventoryRecipeReport {
   report: string
   start: string
