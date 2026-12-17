@@ -120,6 +120,7 @@ type NavigationItem = {
 
 const primaryNavigation: NavigationItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: Gauge },
+  { id: 'pos', label: 'Point of Sale', icon: ScanLine },
   { id: 'orders', label: 'Orders', icon: ReceiptText },
   { id: 'reservations', label: 'Reservations', icon: CalendarDays },
   { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
@@ -142,7 +143,6 @@ const navigationGroups: { label: string; items: NavigationItem[] }[] = [
   {
     label: 'Resort operations',
     items: [
-      { id: 'pos', label: 'Point of Sale', icon: ScanLine },
       { id: 'lodges', label: 'Lodges & cottages', icon: TreePalm },
       { id: 'purchases', label: 'Purchases & Suppliers', icon: ShoppingCart },
     ],
@@ -267,9 +267,7 @@ function App() {
     sourceType: string
   } | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [expandedNavigationGroup, setExpandedNavigationGroup] = useState<string | null>(
-    'Resort operations',
-  )
+  const [expandedNavigationGroup, setExpandedNavigationGroup] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [checkingToken, setCheckingToken] = useState(
     Boolean(token) || Boolean(staffHandoffCode),
