@@ -267,6 +267,7 @@ function App() {
     sourceType: string
   } | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [expandedNavigationGroup, setExpandedNavigationGroup] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [checkingToken, setCheckingToken] = useState(
     Boolean(token) || Boolean(staffHandoffCode),
@@ -767,12 +768,16 @@ function App() {
     navigateToPage(page)
   }
 
-  const renderNavigationItem = ({ id, label, icon: Icon }: NavigationItem) => (
+  const renderNavigationItem = (
+    { id, label, icon: Icon }: NavigationItem,
+    groupLabel?: string,
+  ) => (
     <button
       key={id}
       className={`nav-item ${activePage === id ? 'nav-item-active' : ''}`}
       onClick={() => {
         navigateToPage(id)
+        setExpandedNavigationGroup(groupLabel ?? null)
         setSidebarOpen(false)
       }}
     >
@@ -842,7 +847,7 @@ function App() {
           <div className="nav-primary">
             {primaryNavigation
               .filter(({ id }) => pageAllowed(pageAccess, id))
-              .map(renderNavigationItem)}
+              .map((item) => renderNavigationItem(item))}
           </div>
           {navigationGroups.map(({ label: groupLabel, items }) => {
             const visibleItems = items.filter(({ id }) => pageAllowed(pageAccess, id))
@@ -851,13 +856,18 @@ function App() {
               <details
                 className="nav-group"
                 key={groupLabel}
-                open={visibleItems.some(({ id }) => activePage === id)}
+                open={expandedNavigationGroup === groupLabel}
+                onToggle={(event) =>
+                  setExpandedNavigationGroup(
+                    event.currentTarget.open ? groupLabel : null,
+                  )
+                }
               >
                 <summary className="nav-group-label">
                   <span>{groupLabel}</span>
                   <ChevronDown size={15} aria-hidden="true" />
                 </summary>
-                {visibleItems.map(renderNavigationItem)}
+                {visibleItems.map((item) => renderNavigationItem(item, groupLabel))}
               </details>
             )
           })}
