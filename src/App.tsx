@@ -267,7 +267,9 @@ function App() {
     sourceType: string
   } | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [expandedNavigationGroup, setExpandedNavigationGroup] = useState<string | null>(null)
+  const [expandedNavigationGroup, setExpandedNavigationGroup] = useState<string | null>(
+    'Resort operations',
+  )
   const [notice, setNotice] = useState('')
   const [checkingToken, setCheckingToken] = useState(
     Boolean(token) || Boolean(staffHandoffCode),
