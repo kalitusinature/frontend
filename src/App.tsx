@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   CalendarDays,
   BarChart3,
+  ChevronDown,
   ClipboardCheck,
   CreditCard,
   Database,
@@ -117,19 +118,22 @@ type NavigationItem = {
   icon: LucideIcon
 }
 
+const primaryNavigation: NavigationItem[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: Gauge },
+  { id: 'orders', label: 'Orders', icon: ReceiptText },
+  { id: 'reservations', label: 'Reservations', icon: CalendarDays },
+  { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
+  { id: 'products', label: 'Stock and Inventory', icon: PackageSearch },
+  { id: 'invoices', label: 'Receipt and invoice', icon: FileText },
+]
+
 const navigationGroups: { label: string; items: NavigationItem[] }[] = [
   {
-    label: 'Overview',
-    items: [{ id: 'dashboard', label: 'Dashboard', icon: Gauge }],
-  },
-  {
-    label: 'Guests & bookings',
+    label: 'Guest management',
     items: [
       { id: 'traffic', label: 'Customer Traffic', icon: BarChart3 },
       { id: 'customers', label: 'Customers', icon: UsersRound },
       { id: 'reviews', label: 'Reviews & Ratings', icon: Star },
-      { id: 'reservations', label: 'Reservations', icon: CalendarDays },
-      { id: 'orders', label: 'Orders', icon: ReceiptText },
       { id: 'chats', label: 'Customer chat', icon: MessageCircle },
       { id: 'support-tickets', label: 'Support tickets', icon: Mail },
       { id: 'service-inquiries', label: 'Service inquiries', icon: MessageSquare },
@@ -140,17 +144,14 @@ const navigationGroups: { label: string; items: NavigationItem[] }[] = [
     items: [
       { id: 'pos', label: 'Point of Sale', icon: ScanLine },
       { id: 'lodges', label: 'Lodges & cottages', icon: TreePalm },
-      { id: 'products', label: 'Products & Inventory', icon: PackageSearch },
       { id: 'purchases', label: 'Purchases & Suppliers', icon: ShoppingCart },
     ],
   },
   {
-    label: 'Finance',
+    label: 'Finance tools',
     items: [
       { id: 'expenses', label: 'Expenses', icon: Receipt },
       { id: 'payment-receipts', label: 'Payment receipts', icon: CreditCard },
-      { id: 'invoices', label: 'Invoices', icon: FileText },
-      { id: 'finance', label: 'Finance & Accounting', icon: Landmark },
     ],
   },
   {
@@ -177,7 +178,10 @@ const navigationGroups: { label: string; items: NavigationItem[] }[] = [
     ],
   },
 ]
-const navigation = navigationGroups.flatMap(({ items }) => items)
+const navigation = [
+  ...primaryNavigation,
+  ...navigationGroups.flatMap(({ items }) => items),
+]
 
 function titleForPage(page: PageId): string {
   if (page === 'account') return 'My account'
@@ -763,6 +767,46 @@ function App() {
     navigateToPage(page)
   }
 
+  const renderNavigationItem = ({ id, label, icon: Icon }: NavigationItem) => (
+    <button
+      key={id}
+      className={`nav-item ${activePage === id ? 'nav-item-active' : ''}`}
+      onClick={() => {
+        navigateToPage(id)
+        setSidebarOpen(false)
+      }}
+    >
+      <Icon size={18} strokeWidth={1.8} />
+      <span>{label}</span>
+      {id === 'orders' && unreadOrders > 0 && (
+        <span className="nav-count-badge" aria-label={`${unreadOrders} unread orders`}>
+          {unreadOrders > 99 ? '99+' : unreadOrders}
+        </span>
+      )}
+      {id === 'reservations' && unreadReservations > 0 && (
+        <span
+          className="nav-count-badge"
+          aria-label={`${unreadReservations} unread reservations`}
+        >
+          {unreadReservations > 99 ? '99+' : unreadReservations}
+        </span>
+      )}
+      {id === 'chats' && unreadChats > 0 && (
+        <span className="nav-count-badge" aria-label={`${unreadChats} unread chats`}>
+          {unreadChats > 99 ? '99+' : unreadChats}
+        </span>
+      )}
+      {id === 'messages-calls' && realtime.unreadCount > 0 && (
+        <span
+          className="nav-count-badge"
+          aria-label={`${realtime.unreadCount} unread staff messages`}
+        >
+          {realtime.unreadCount > 99 ? '99+' : realtime.unreadCount}
+        </span>
+      )}
+    </button>
+  )
+
   return (
     <div className="admin-shell">
       {sidebarOpen && (
@@ -795,49 +839,26 @@ function App() {
 
         <div className="nav-caption">WORKSPACE</div>
         <nav className="main-nav" aria-label="Main navigation">
+          <div className="nav-primary">
+            {primaryNavigation
+              .filter(({ id }) => pageAllowed(pageAccess, id))
+              .map(renderNavigationItem)}
+          </div>
           {navigationGroups.map(({ label: groupLabel, items }) => {
             const visibleItems = items.filter(({ id }) => pageAllowed(pageAccess, id))
             if (visibleItems.length === 0) return null
             return (
-              <section className="nav-group" key={groupLabel}>
-                <h2 className="nav-group-label">{groupLabel}</h2>
-                {visibleItems.map(({ id, label, icon: Icon }) => (
-                  <button
-                    key={id}
-                    className={`nav-item ${activePage === id ? 'nav-item-active' : ''}`}
-                    onClick={() => {
-                      navigateToPage(id)
-                      setSidebarOpen(false)
-                    }}
-                  >
-                    <Icon size={18} strokeWidth={1.8} />
-                    <span>{label}</span>
-                    {id === 'orders' && unreadOrders > 0 && (
-                      <span className="nav-count-badge" aria-label={`${unreadOrders} unread orders`}>
-                        {unreadOrders > 99 ? '99+' : unreadOrders}
-                      </span>
-                    )}
-                    {id === 'reservations' && unreadReservations > 0 && (
-                      <span
-                        className="nav-count-badge"
-                        aria-label={`${unreadReservations} unread reservations`}
-                      >
-                        {unreadReservations > 99 ? '99+' : unreadReservations}
-                      </span>
-                    )}
-                    {id === 'chats' && unreadChats > 0 && (
-                      <span className="nav-count-badge" aria-label={`${unreadChats} unread chats`}>
-                        {unreadChats > 99 ? '99+' : unreadChats}
-                      </span>
-                    )}
-                    {id === 'messages-calls' && realtime.unreadCount > 0 && (
-                      <span className="nav-count-badge" aria-label={`${realtime.unreadCount} unread staff messages`}>
-                        {realtime.unreadCount > 99 ? '99+' : realtime.unreadCount}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </section>
+              <details
+                className="nav-group"
+                key={groupLabel}
+                open={visibleItems.some(({ id }) => activePage === id)}
+              >
+                <summary className="nav-group-label">
+                  <span>{groupLabel}</span>
+                  <ChevronDown size={15} aria-hidden="true" />
+                </summary>
+                {visibleItems.map(renderNavigationItem)}
+              </details>
             )
           })}
         </nav>

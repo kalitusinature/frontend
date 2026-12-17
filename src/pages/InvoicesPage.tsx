@@ -938,7 +938,7 @@ export function InvoicesPage({
       <section className="invoices-page-heading">
         <div>
           <div className="eyebrow">POINT OF SALE</div>
-          <h1>Invoices &amp; receipts</h1>
+          <h1>Receipt and invoice</h1>
         </div>
         <button type="button" className="button button-primary invoices-new-document" onClick={startNewInvoice}>
           <FilePlus2 size={16} /> New

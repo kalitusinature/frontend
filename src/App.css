@@ -7940,20 +7940,67 @@
   gap: 13px;
 }
 
+.nav-primary {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid rgba(220, 235, 227, 0.14);
+}
+
+.nav-primary .nav-item {
+  min-height: 42px;
+}
+
 .nav-group {
   display: grid;
   gap: 4px;
 }
 
 .nav-group-label {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 0;
-  padding: 0 13px 3px;
+  padding: 0 12px;
+  border-radius: 7px;
   color: #85a08f;
   font-size: 9px;
   font-weight: 750;
   letter-spacing: 1.15px;
   line-height: 1.4;
+  list-style: none;
   text-transform: uppercase;
+  cursor: pointer;
+  user-select: none;
+}
+
+.nav-group-label::-webkit-details-marker {
+  display: none;
+}
+
+.nav-group-label::marker {
+  content: "";
+}
+
+.nav-group-label:hover {
+  color: #e8f0ec;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.nav-group-label:focus-visible {
+  outline: 2px solid #68c99e;
+  outline-offset: 2px;
+}
+
+.nav-group-label svg {
+  flex: 0 0 auto;
+  transition: transform 150ms ease;
+}
+
+.nav-group[open] > .nav-group-label svg {
+  transform: rotate(180deg);
 }
 
 .nav-group .nav-item {
