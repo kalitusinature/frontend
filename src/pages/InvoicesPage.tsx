@@ -654,14 +654,14 @@ export function InvoicesPage({
     setResendingInvoiceId(documentId)
     setError('')
     try {
-      await api.resendCottageInvoiceEmail(token, documentId)
+      await api.resendSalesDocumentInvoiceEmail(token, category, documentId)
       setLedgerRefresh((value) => value + 1)
-      notify('Cottage invoice email resend requested.')
+      notify('Invoice email resend requested.')
     } catch (requestError) {
       setError(
         requestError instanceof Error
           ? requestError.message
-          : 'Could not resend the cottage invoice email.',
+          : 'Could not resend the invoice email.',
       )
     } finally {
       setResendingInvoiceId(null)
@@ -1507,10 +1507,10 @@ export function InvoicesPage({
                   <strong>{formatUGX(saved.total_ugx)}</strong>
                   <small>Paid {formatUGX(saved.amount_paid_ugx)} · Due {formatUGX(saved.balance_ugx)}</small>
                 </div>
-                {saved.category === 'cottage' && saved.document_type === 'invoice' && (
+                {['cottage', 'others'].includes(saved.category) && saved.document_type === 'invoice' && (
                   <div className={`invoice-email-status invoice-email-status-${saved.invoice_email_status || 'pending'}`}>
                     <span>
-                      Invoice email: {saved.invoice_email_status === 'sent'
+                      {saved.category === 'others' ? 'Booking confirmation' : 'Invoice'} email: {saved.invoice_email_status === 'sent'
                         ? 'Sent'
                         : saved.invoice_email_status === 'failed'
                           ? 'Failed'
@@ -1534,7 +1534,7 @@ export function InvoicesPage({
                   >
                     <Eye size={14} /> Open
                   </button>
-                  {saved.category === 'cottage' &&
+                  {['cottage', 'others'].includes(saved.category) &&
                     saved.document_type === 'invoice' &&
                     ['', 'pending', 'sent', 'failed'].includes(saved.invoice_email_status) && (
                       <button

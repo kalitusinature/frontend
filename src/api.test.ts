@@ -36,10 +36,12 @@ describe('sales document endpoints', () => {
       items: [],
     })
     await api.resendCottageInvoiceEmail('token', 42)
+    await api.resendSalesDocumentInvoiceEmail('token', 'others', 43)
 
     expect(requestedUrls[0]).toContain('/staff/invoices/cottages/?page=1')
     expect(requestedUrls[1]).toContain('/staff/invoices/cottages/')
     expect(requestedUrls[2]).toContain('/staff/invoices/cottages/42/resend-email/')
+    expect(requestedUrls[3]).toContain('/staff/invoices/others/43/resend-email/')
   })
 })
 

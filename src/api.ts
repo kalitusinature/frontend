@@ -1192,6 +1192,22 @@ export const api = {
       { method: 'POST' },
     )
   },
+  resendSalesDocumentInvoiceEmail(
+    token: string,
+    category: SalesDocumentCategory,
+    documentId: number,
+  ) {
+    const routeCategory = category === 'cottage'
+      ? 'cottages'
+      : category === 'others'
+        ? 'others'
+        : 'cottages'
+    return request<SalesDocument>(
+      `/staff/invoices/${routeCategory}/${documentId}/resend-email/`,
+      token,
+      { method: 'POST' },
+    )
+  },
   outgoingEmails(
     token: string,
     filters: {
