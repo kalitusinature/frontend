@@ -44,7 +44,7 @@ import {
   Modal,
   PageHeading,
 } from '../components/ui'
-import { formatUGX } from '../utils'
+import { formatNumber, formatUGX } from '../utils'
 import { optimizeImage } from '../image'
 import './ProductsInventoryPage.css'
 
@@ -1215,7 +1215,7 @@ export function ProductsInventoryPage({
                     <span>{item.label}</span>
                     <i aria-hidden="true">{item.icon}</i>
                   </div>
-                  <strong>{item.value}</strong>
+                  <strong>{formatNumber(item.value)}</strong>
                   <small>{item.note}</small>
                 </article>
               ))}
@@ -1248,14 +1248,14 @@ export function ProductsInventoryPage({
                             <span
                               className="inventory-overview-stock-track"
                               role="img"
-                              aria-label={`${row.quantity} ${row.unit} in stock; reorder at ${row.reorder_level}`}
+                              aria-label={`${formatNumber(row.quantity)} ${row.unit} in stock; reorder at ${formatNumber(row.reorder_level)}`}
                             >
                               <span style={{ width: `${fill}%` }} />
                             </span>
                           </div>
                           <div className="inventory-overview-alert-quantity">
-                            <strong>{row.quantity} {row.unit}</strong>
-                            <small>Reorder at {row.reorder_level}</small>
+                            <strong>{formatNumber(row.quantity)} {row.unit}</strong>
+                            <small>Reorder at {formatNumber(row.reorder_level)}</small>
                           </div>
                         </div>
                       )
@@ -1292,7 +1292,7 @@ export function ProductsInventoryPage({
                             <span>{String(row.movement_type).replace(/_/g, ' ')}</span>
                           </div>
                           <strong className="inventory-overview-movement-quantity">
-                            {isStockIn ? `+${row.quantity_in}` : `-${row.quantity_out}`}
+                            {isStockIn ? `+${formatNumber(row.quantity_in)}` : `-${formatNumber(row.quantity_out)}`}
                           </strong>
                         </div>
                       )
@@ -1391,8 +1391,8 @@ export function ProductsInventoryPage({
                       </td>
                       <td data-label="SKU">{row.sku || '—'}</td>
                       <td data-label="Category">{row.category || '—'}</td>
-                      <td data-label="Quantity">{row.quantity} {row.unit}</td>
-                      <td data-label="Minimum">{row.minimum}</td>
+                      <td data-label="Quantity">{formatNumber(row.quantity)} {row.unit}</td>
+                      <td data-label="Minimum">{formatNumber(row.minimum)}</td>
                       <td data-label="Avg. cost">{formatUGX(Number(row.average_cost || 0))}</td>
                       <td data-label="Value">{formatUGX(Number(row.stock_value || 0))}</td>
                       <td data-label="Status">
@@ -1482,7 +1482,7 @@ export function ProductsInventoryPage({
                   <span>{item.label}</span>
                   <i aria-hidden="true">{item.icon}</i>
                 </div>
-                <strong>{item.value}</strong>
+                <strong>{formatNumber(item.value)}</strong>
                 <small>{item.note}</small>
               </article>
             ))}
@@ -1723,10 +1723,10 @@ export function ProductsInventoryPage({
                             <td>{row.sku || '—'}</td>
                             <td>{row.category || '—'}</td>
                             <td><span className={`movement-type-pill ${tone}`}>{row.movement_label}</span></td>
-                            <td className="movement-quantity-in">{row.quantity_in}</td>
-                            <td className="movement-quantity-out">{row.quantity_out}</td>
-                            <td>{row.previous_balance}</td>
-                            <td><strong>{row.new_balance}</strong></td>
+                            <td className="movement-quantity-in">{formatNumber(row.quantity_in)}</td>
+                            <td className="movement-quantity-out">{formatNumber(row.quantity_out)}</td>
+                            <td>{formatNumber(row.previous_balance)}</td>
+                            <td><strong>{formatNumber(row.new_balance)}</strong></td>
                             <td>{formatUGX(Number(row.unit_cost))}</td>
                             <td>{formatUGX(Number(row.total_value))}</td>
                             <td>{row.related_transaction || '—'}</td>
@@ -2208,10 +2208,10 @@ export function ProductsInventoryPage({
             <div className="inventory-stock-detail">
               {selectedStockItem.image_url && <img src={selectedStockItem.image_url} alt={selectedStockItem.name} />}
               <div className="inventory-movement-detail-grid">
-                <div><span>Available quantity</span><strong>{selectedStockItem.available_quantity ?? selectedStockItem.quantity} {selectedStockItem.unit}</strong></div>
-                <div><span>Reserved quantity</span><strong>{selectedStockItem.reserved_quantity ?? '0.000'}</strong></div>
-                <div><span>Minimum / Maximum</span><strong>{selectedStockItem.minimum} / {selectedStockItem.maximum}</strong></div>
-                <div><span>Reorder quantity</span><strong>{selectedStockItem.reorder_quantity}</strong></div>
+                <div><span>Available quantity</span><strong>{formatNumber(selectedStockItem.available_quantity ?? selectedStockItem.quantity)} {selectedStockItem.unit}</strong></div>
+                <div><span>Reserved quantity</span><strong>{formatNumber(selectedStockItem.reserved_quantity ?? '0')}</strong></div>
+                <div><span>Minimum / Maximum</span><strong>{formatNumber(selectedStockItem.minimum)} / {formatNumber(selectedStockItem.maximum)}</strong></div>
+                <div><span>Reorder quantity</span><strong>{formatNumber(selectedStockItem.reorder_quantity)}</strong></div>
                 <div><span>Average unit cost</span><strong>{formatUGX(Number(selectedStockItem.average_cost || 0))}</strong></div>
                 <div><span>Total valuation</span><strong>{formatUGX(Number(selectedStockItem.stock_value || 0))}</strong></div>
                 <div><span>Preferred supplier</span><strong>{selectedStockItem.preferred_supplier || '—'}</strong></div>
@@ -2298,7 +2298,7 @@ export function ProductsInventoryPage({
                     <tbody>
                       {selectedStockItem.batches.map((batch: any) => (
                         <tr key={batch.id}>
-                          <td>{batch.batch_number}</td><td>{batch.location}</td><td>{batch.quantity_remaining}</td>
+                          <td>{batch.batch_number}</td><td>{batch.location}</td><td>{formatNumber(batch.quantity_remaining)}</td>
                           <td>{batch.expiry_date || '—'}</td><td>{batch.supplier || '—'}</td>
                         </tr>
                       ))}
@@ -2420,7 +2420,7 @@ export function ProductsInventoryPage({
                     .filter((batch: any) => String(batch.location_id) === movementDraft.location)
                     .map((batch: any) => (
                       <option key={batch.id} value={batch.id}>
-                        {batch.number}{batch.expiry_date ? ` · expires ${batch.expiry_date}` : ''} · {batch.quantity_remaining} remaining
+                        {batch.number}{batch.expiry_date ? ` · expires ${batch.expiry_date}` : ''} · {formatNumber(batch.quantity_remaining)} remaining
                       </option>
                     ))}
                 </select>
@@ -2480,7 +2480,7 @@ export function ProductsInventoryPage({
                   .filter((batch: any) => String(batch.location_id) === lossDraft.location)
                   .map((batch: any) => (
                     <option key={batch.id} value={batch.id}>
-                      {batch.number}{batch.expiry_date ? ` · expires ${batch.expiry_date}` : ''} · {batch.quantity_remaining} remaining
+                      {batch.number}{batch.expiry_date ? ` · expires ${batch.expiry_date}` : ''} · {formatNumber(batch.quantity_remaining)} remaining
                     </option>
                   ))}
               </select>
@@ -2609,10 +2609,10 @@ export function ProductsInventoryPage({
                 <div><span>Product / SKU</span><strong>{movementDetail.item} · {movementDetail.sku || 'No SKU'}</strong></div>
                 <div><span>Category</span><strong>{movementDetail.category || '—'}</strong></div>
                 <div><span>Movement type</span><strong>{movementDetail.movement_label}</strong></div>
-                <div><span>Quantity received</span><strong>{movementDetail.quantity_in}</strong></div>
-                <div><span>Quantity issued</span><strong>{movementDetail.quantity_out}</strong></div>
-                <div><span>Previous balance</span><strong>{movementDetail.previous_balance}</strong></div>
-                <div><span>New balance</span><strong>{movementDetail.new_balance}</strong></div>
+                <div><span>Quantity received</span><strong>{formatNumber(movementDetail.quantity_in)}</strong></div>
+                <div><span>Quantity issued</span><strong>{formatNumber(movementDetail.quantity_out)}</strong></div>
+                <div><span>Previous balance</span><strong>{formatNumber(movementDetail.previous_balance)}</strong></div>
+                <div><span>New balance</span><strong>{formatNumber(movementDetail.new_balance)}</strong></div>
                 <div><span>Unit cost</span><strong>{formatUGX(Number(movementDetail.unit_cost))}</strong></div>
                 <div><span>Total transaction value</span><strong>{formatUGX(Number(movementDetail.total_value))}</strong></div>
                 <div><span>Related transaction</span><strong>{movementDetail.related_transaction.reference || movementDetail.related_transaction.type || '—'}</strong></div>

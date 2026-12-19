@@ -3,6 +3,7 @@ import {
   configureSystemPreferences,
   formatDate,
   formatDateTime,
+  formatNumber,
   formatTime,
   todayDateInput,
 } from './utils'
@@ -12,6 +13,20 @@ afterEach(() => {
 })
 
 describe('system formatting preferences', () => {
+  it('omits insignificant decimal zeros while keeping meaningful precision', () => {
+    configureSystemPreferences({
+      date_format: 'DMY',
+      default_currency: 'UGX',
+      number_locale: 'en-US',
+      time_format: '24h',
+      time_zone: 'Africa/Kampala',
+    })
+
+    expect(formatNumber('30000.00')).toBe('30,000')
+    expect(formatNumber('2.00')).toBe('2')
+    expect(formatNumber('2.125')).toBe('2.125')
+  })
+
   it('formats calendar dates with the selected date order', () => {
     configureSystemPreferences({
       date_format: 'MDY',

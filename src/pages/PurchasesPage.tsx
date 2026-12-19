@@ -33,7 +33,7 @@ import type {
   SupplierPayment,
   SupplierStatement,
 } from '../purchasingTypes'
-import { formatUGX } from '../utils'
+import { formatNumber, formatUGX } from '../utils'
 import './PurchasesPage.css'
 
 type OrderLineDraft = {
@@ -1181,9 +1181,9 @@ export function PurchasesPage({
                       <tr key={item.id}>
                         <td>{item.name}</td><td>{item.sku || '—'}</td>
                         <td>{item.item_type === 'stock' ? 'Stock' : 'Service'}</td>
-                        <td>{item.item_type === 'stock' ? `${item.quantity_on_hand} ${item.unit_of_measure}` : '—'}</td>
+                        <td>{item.item_type === 'stock' ? `${formatNumber(item.quantity_on_hand)} ${item.unit_of_measure}` : '—'}</td>
                         <td>{amount(item.average_unit_cost_ugx)}</td>
-                        <td>{item.reorder_level}</td>
+                        <td>{formatNumber(item.reorder_level)}</td>
                       </tr>
                     ))}</tbody>
                   </table>
@@ -1416,7 +1416,7 @@ export function PurchasesPage({
             </div>
             {receiptDraft.items.map((line, index) => (
               <div className="purchases-line-editor receiving-line" key={line.purchase_order_line}>
-                <strong>{line.item_name}<small>Remaining {line.quantity_remaining} {line.quantity_ordered}</small></strong>
+                <strong>{line.item_name}<small>Remaining {formatNumber(line.quantity_remaining)} / {formatNumber(line.quantity_ordered)}</small></strong>
                 <input required type="number" min="0" max={line.quantity_remaining} step="0.001" aria-label="Quantity received" value={line.quantity_received} onChange={(event) => setReceiptDraft({ ...receiptDraft, items: receiptDraft.items.map((row, rowIndex) => rowIndex === index ? { ...row, quantity_received: event.target.value } : row) })} />
                 <input type="number" min="0" step="0.001" aria-label="Quantity rejected" placeholder="Rejected" value={line.quantity_rejected} onChange={(event) => setReceiptDraft({ ...receiptDraft, items: receiptDraft.items.map((row, rowIndex) => rowIndex === index ? { ...row, quantity_rejected: event.target.value } : row) })} />
                 <input required type="number" min="0" step="0.01" aria-label="Unit cost" value={line.unit_cost_ugx} onChange={(event) => setReceiptDraft({ ...receiptDraft, items: receiptDraft.items.map((row, rowIndex) => rowIndex === index ? { ...row, unit_cost_ugx: event.target.value } : row) })} />
@@ -1503,7 +1503,7 @@ export function PurchasesPage({
       {dialog === 'return' && returnContext && (
         <Modal title={`Return ${returnContext.line.item_name}`} subtitle="This reduces available stock and posts a supplier credit note and accounting entry." onClose={closeDialog}>
           <form className="editor-form" onSubmit={(event) => void saveReturn(event)}>
-            <FormField label={`Return quantity (accepted: ${Number(returnContext.line.quantity_received) - Number(returnContext.line.quantity_rejected)} ${returnContext.line.quantity_ordered})`}>
+            <FormField label={`Return quantity (accepted: ${formatNumber(Number(returnContext.line.quantity_received) - Number(returnContext.line.quantity_rejected))} ${formatNumber(returnContext.line.quantity_ordered)})`}>
               <input required type="number" min="0.001" max={Number(returnContext.line.quantity_received) - Number(returnContext.line.quantity_rejected)} step="0.001" value={returnDraft.quantity} onChange={(event) => setReturnDraft({ ...returnDraft, quantity: event.target.value })} />
             </FormField>
             <FormField label="Related supplier invoice (optional)">

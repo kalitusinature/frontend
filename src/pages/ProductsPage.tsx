@@ -35,7 +35,7 @@ import {
   PageHeading,
 } from '../components/ui'
 import { optimizeImage } from '../image'
-import { formatUGX } from '../utils'
+import { formatNumber, formatUGX } from '../utils'
 
 type ProductDraft = Omit<ProductInput, 'price_ugx' | 'sort_order'> & {
   price_ugx: string
@@ -1009,12 +1009,12 @@ categoryFilterId: number
                                 <option value="">Select an inventory ingredient</option>
                                 {options.map((option) => (
                                   <option key={option.id} value={option.id}>
-                                    {option.name} · {option.quantity} {option.unit} available
+                                    {option.name} · {formatNumber(option.quantity)} {option.unit} available
                                   </option>
                                 ))}
                                 {selected && !options.some((option) => option.id === selected.id) && (
                                   <option value={selected.id}>
-                                    {selected.name} · {selected.quantity} {selected.unit} available
+                                    {selected.name} · {formatNumber(selected.quantity)} {selected.unit} available
                                   </option>
                                 )}
                               </select>

@@ -16,7 +16,7 @@ import {
   Modal,
   StatusPill,
 } from '../components/ui'
-import { formatDateTime, formatUGX } from '../utils'
+import { formatDateTime, formatNumber, formatUGX } from '../utils'
 import './ExternalBusinessOrdersPanel.css'
 
 type DraftItem = {
@@ -622,7 +622,7 @@ export function ExternalBusinessOrdersPanel({
                 <p className={selected.can_prepare_completely ? 'external-stock-ok' : 'external-stock-short'}>
                   {selected.can_prepare_completely ? 'Available to prepare completely. Confirming reserves these ingredients.' : 'Insufficient stock. Replenish the listed ingredients before confirming.'}
                 </p>
-                <div className="table-wrap"><table className="data-table"><thead><tr><th>Ingredient</th><th>Required</th><th>Available</th><th>Reserved</th><th>Consumed</th><th>Est. cost</th><th>Movement</th></tr></thead><tbody>{selected.ingredients.map((ingredient) => <tr key={ingredient.id}><td>{ingredient.item}<small>{ingredient.sku} · {ingredient.location}</small></td><td>{ingredient.required_quantity} {ingredient.unit}</td><td className={ingredient.sufficient ? '' : 'external-stock-short'}>{ingredient.available_quantity} {ingredient.unit}</td><td>{ingredient.reserved_quantity}</td><td>{ingredient.consumed_quantity}</td><td>{formatUGX(Number(ingredient.total_cost_ugx))}</td><td>{ingredient.movement_reference || '—'}</td></tr>)}</tbody></table></div>
+                <div className="table-wrap"><table className="data-table"><thead><tr><th>Ingredient</th><th>Required</th><th>Available</th><th>Reserved</th><th>Consumed</th><th>Est. cost</th><th>Movement</th></tr></thead><tbody>{selected.ingredients.map((ingredient) => <tr key={ingredient.id}><td>{ingredient.item}<small>{ingredient.sku} · {ingredient.location}</small></td><td>{formatNumber(ingredient.required_quantity)} {ingredient.unit}</td><td className={ingredient.sufficient ? '' : 'external-stock-short'}>{formatNumber(ingredient.available_quantity)} {ingredient.unit}</td><td>{formatNumber(ingredient.reserved_quantity)}</td><td>{formatNumber(ingredient.consumed_quantity)}</td><td>{formatUGX(Number(ingredient.total_cost_ugx))}</td><td>{ingredient.movement_reference || '—'}</td></tr>)}</tbody></table></div>
                 <WorkflowActions order={selected} busy={saving} onAction={(action) => void runAction(action)} />
               </div>
             )}

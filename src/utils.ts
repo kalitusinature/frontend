@@ -45,6 +45,17 @@ export function formatUGX(value: number): string {
   }).format(value)
 }
 
+export function formatNumber(
+  value: number | string,
+  maximumFractionDigits = 3,
+): string {
+  const numericValue = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(numericValue)) return String(value)
+  return new Intl.NumberFormat(formattingPreferences.number_locale, {
+    maximumFractionDigits,
+  }).format(numericValue)
+}
+
 export function formatDate(value: string): string {
   const { date, dateOnly } = dateParts(value)
   const formattedParts = new Intl.DateTimeFormat('en-GB', {

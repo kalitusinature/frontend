@@ -27,7 +27,7 @@ import {
   Modal,
 } from '../components/ui'
 import { inventoryCategorySuggestions } from '../inventoryCategories'
-import { formatUGX } from '../utils'
+import { formatNumber, formatUGX } from '../utils'
 
 type RecipeSection = 'overview' | 'recipes' | 'ingredients' | 'costing' | 'usage'
 
@@ -722,7 +722,7 @@ export function InventoryRecipesPanel({
                         <span className="recipe-stat-indicator" />
                         <span>{stat.label}</span>
                       </div>
-                      <strong>{stat.value}</strong>
+                      <strong>{formatNumber(stat.value)}</strong>
                       <small>{stat.note}</small>
                     </article>
                   ))}
@@ -790,8 +790,8 @@ export function InventoryRecipesPanel({
                             </span>
                           </span>
                           <span className="recipe-replenishment-quantity">
-                            <strong>{item.quantity}</strong>
-                            <small>of {item.minimum} {item.unit}</small>
+                            <strong>{formatNumber(item.quantity)}</strong>
+                            <small>of {formatNumber(item.minimum)} {item.unit}</small>
                           </span>
                         </button>
                       ))}
@@ -996,8 +996,8 @@ export function InventoryRecipesPanel({
                               </span>
                             </td>
                             <td data-label="On hand" className="recipe-ingredient-on-hand">
-                              <strong>{ingredient.quantity} <small>{ingredient.unit}</small></strong>
-                              <span>Minimum {ingredient.minimum} {ingredient.unit}</span>
+                              <strong>{formatNumber(ingredient.quantity)} <small>{ingredient.unit}</small></strong>
+                              <span>Minimum {formatNumber(ingredient.minimum)} {ingredient.unit}</span>
                             </td>
                             <td data-label="Unit cost">
                               <strong className="recipe-ingredient-money">{formatUGX(Number(ingredient.unit_cost))}</strong>
@@ -1213,7 +1213,7 @@ export function InventoryRecipesPanel({
                             .filter((row) => !ingredientSearch || `${row.name} ${row.sku} ${row.category}`.toLowerCase().includes(ingredientSearch.toLowerCase()))
                             .map((row) => (
                               <option key={row.id} value={row.id}>
-                                {row.name} · {row.quantity} {row.unit} · {formatUGX(Number(row.unit_cost))} / {row.unit}
+                                {row.name} · {formatNumber(row.quantity)} {row.unit} · {formatUGX(Number(row.unit_cost))} / {row.unit}
                               </option>
                             ))}
                         </select>
@@ -1305,7 +1305,7 @@ export function InventoryRecipesPanel({
                   <div><span>Preparation cost / serving</span><b>{formatUGX(Number(modalDraft.other_cost_ugx || 0))}</b></div>
                   <div><span>Total recipe cost / serving</span><b>{previewTotalCost === undefined ? '—' : formatUGX(previewTotalCost)}</b></div>
                   <div><span>Gross profit / serving</span><b>{previewProfit === undefined ? '—' : formatUGX(previewProfit)}</b></div>
-                  <div><span>Gross margin</span><b>{previewProfit === undefined || !selectedProduct?.price_ugx ? '—' : `${(previewProfit / selectedProduct.price_ugx * 100).toFixed(2)}%`}</b></div>
+                  <div><span>Gross margin</span><b>{previewProfit === undefined || !selectedProduct?.price_ugx ? '—' : `${formatNumber(previewProfit / selectedProduct.price_ugx * 100, 2)}%`}</b></div>
                 </div>
                 <FormField label="Additional preparation cost per serving (UGX)">
                   <input type="number" min="0" step="0.01" value={modalDraft.other_cost_ugx} onChange={(event) => updateRecipeField('other_cost_ugx', event.target.value)} />
@@ -1359,16 +1359,16 @@ export function InventoryRecipesPanel({
               <div><span>Selling price</span><b>{formatUGX(Number(selectedRecipe.selling_price))}</b></div>
               <div><span>Recipe cost</span><b>{formatUGX(Number(selectedRecipe.total_cost_ugx))}</b></div>
               <div><span>Gross profit</span><b>{formatUGX(Number(selectedRecipe.gross_profit_ugx))}</b></div>
-              <div><span>Gross margin</span><b>{selectedRecipe.gross_margin_percent}%</b></div>
+              <div><span>Gross margin</span><b>{formatNumber(selectedRecipe.gross_margin_percent, 2)}%</b></div>
             </div>
             <h3>Ingredients</h3>
             <div className="table-shell"><table>
               <thead><tr><th>Ingredient</th><th>Quantity</th><th>Unit Cost</th><th>Cost / serving</th><th>Available</th><th>Status</th></tr></thead>
               <tbody>{selectedRecipe.ingredients.map((ingredient) => (
                 <tr key={ingredient.item_id}>
-                  <td>{ingredient.item}</td><td>{ingredient.quantity} {ingredient.unit}</td>
+                  <td>{ingredient.item}</td><td>{formatNumber(ingredient.quantity)} {ingredient.unit}</td>
                   <td>{formatUGX(Number(ingredient.unit_cost))}</td><td>{formatUGX(Number(ingredient.total_cost_ugx))}</td>
-                  <td>{ingredient.available_stock} {ingredient.item_unit}</td><td>{ingredient.stock_status}</td>
+                  <td>{formatNumber(ingredient.available_stock ?? '0')} {ingredient.item_unit}</td><td>{ingredient.stock_status}</td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -1390,7 +1390,7 @@ export function InventoryRecipesPanel({
       )}
 
       {selectedIngredient && (
-        <Modal title={selectedIngredient.name} subtitle={`${selectedIngredient.sku || 'Inventory ingredient'} · ${selectedIngredient.quantity} ${selectedIngredient.unit} on hand`} onClose={() => { setSelectedIngredient(null); setIngredientUsage(null); setConfirmIngredientRemoval(false) }} className="recipe-detail-modal">
+        <Modal title={selectedIngredient.name} subtitle={`${selectedIngredient.sku || 'Inventory ingredient'} · ${formatNumber(selectedIngredient.quantity)} ${selectedIngredient.unit} on hand`} onClose={() => { setSelectedIngredient(null); setIngredientUsage(null); setConfirmIngredientRemoval(false) }} className="recipe-detail-modal">
           {usageLoading ? <LoadingState label="Loading ingredient usage and purchase history…" /> : ingredientUsage ? (
             <div className="recipe-detail-body ingredient-detail-body">
               {ingredientDeleteError && (
@@ -1454,14 +1454,14 @@ export function InventoryRecipesPanel({
                 <div className="ingredient-detail-context-copy">
                   <span>{selectedIngredient.category || 'Uncategorised ingredient'}</span>
                   <strong>{selectedIngredient.sku || 'No SKU assigned'}</strong>
-                  <small>Reorder point: {selectedIngredient.minimum} {selectedIngredient.unit}</small>
+                  <small>Reorder point: {formatNumber(selectedIngredient.minimum)} {selectedIngredient.unit}</small>
                 </div>
                 <span className={`recipe-availability ${selectedIngredient.status}`}>
                   {selectedIngredient.status === 'in' ? 'In stock' : selectedIngredient.status === 'low' ? 'Low stock' : 'Out of stock'}
                 </span>
               </div>
               <div className="ingredient-detail-metrics">
-                <div><span>Total consumed</span><strong>{ingredientUsage.total_quantity} <small>{selectedIngredient.unit}</small></strong></div>
+                <div><span>Total consumed</span><strong>{formatNumber(ingredientUsage.total_quantity)} <small>{selectedIngredient.unit}</small></strong></div>
                 <div><span>Consumption cost</span><strong>{formatUGX(Number(ingredientUsage.total_cost))}</strong></div>
                 <div><span>Unit cost</span><strong>{formatUGX(Number(selectedIngredient.unit_cost))}</strong></div>
                 <div><span>Stock value</span><strong>{formatUGX(Number(selectedIngredient.stock_value))}</strong></div>
@@ -1477,7 +1477,7 @@ export function InventoryRecipesPanel({
                       <div key={recipe.id}>
                         <span className="ingredient-recipe-icon"><BookOpen size={15} /></span>
                         <strong>{recipe.name}</strong>
-                        <span>{recipe.quantity} {recipe.unit}</span>
+                        <span>{formatNumber(recipe.quantity)} {recipe.unit}</span>
                       </div>
                     ))}
                   </div>
@@ -1494,7 +1494,7 @@ export function InventoryRecipesPanel({
                   <div className="table-shell ingredient-history-table-shell"><table className="ingredient-history-table">
                     <thead><tr><th>Product</th><th>Net quantity</th><th>Cost</th><th>Order movements</th></tr></thead>
                     <tbody>{ingredientUsage.consumption_by_product.map((row: any) => <tr key={row.product_id}>
-                      <td>{row.product}</td><td>{row.quantity} {selectedIngredient.unit}</td>
+                      <td>{row.product}</td><td>{formatNumber(row.quantity)} {selectedIngredient.unit}</td>
                       <td>{formatUGX(Number(row.cost))}</td><td>{row.transactions}</td>
                     </tr>)}</tbody>
                   </table></div>
@@ -1509,7 +1509,7 @@ export function InventoryRecipesPanel({
                   <div className="table-shell ingredient-history-table-shell"><table className="ingredient-history-table">
                     <thead><tr><th>Date</th><th>Quantity</th><th>Cost</th></tr></thead>
                     <tbody>{ingredientUsage.consumption_by_date.map((row: any) => <tr key={row.date}>
-                      <td>{row.date}</td><td>{row.quantity} {selectedIngredient.unit}</td><td>{formatUGX(Number(row.cost))}</td>
+                      <td>{row.date}</td><td>{formatNumber(row.quantity)} {selectedIngredient.unit}</td><td>{formatUGX(Number(row.cost))}</td>
                     </tr>)}</tbody>
                   </table></div>
                 ) : <div className="ingredient-detail-empty">No consumption has been recorded by date.</div>}
@@ -1525,7 +1525,7 @@ export function InventoryRecipesPanel({
                     <tbody>{ingredientUsage.movements.map((movement: any) => <tr key={movement.movement}>
                       <td>{new Date(movement.date).toLocaleString()}</td><td>{movement.product || '—'}</td><td>{movement.order_id || '—'}</td>
                       <td><span className="ingredient-movement-type">{String(movement.movement_type || 'movement').replace(/_/g, ' ')}</span></td>
-                      <td>{movement.quantity} {movement.unit}</td><td>{formatUGX(Number(movement.total_cost))}</td>
+                      <td>{formatNumber(movement.quantity)} {movement.unit}</td><td>{formatUGX(Number(movement.total_cost))}</td>
                     </tr>)}</tbody>
                   </table></div>
                 ) : <div className="ingredient-detail-empty">No order-linked consumption has been recorded.</div>}
@@ -1540,7 +1540,7 @@ export function InventoryRecipesPanel({
                     <thead><tr><th>Date</th><th>Supplier</th><th>Receipt</th><th>Quantity</th><th>Unit cost</th><th>Total</th></tr></thead>
                     <tbody>{ingredientUsage.purchase_history.map((movement: any) => <tr key={movement.movement}>
                       <td>{new Date(movement.date).toLocaleDateString()}</td><td>{movement.supplier || '—'}</td>
-                      <td>{movement.transaction || movement.movement}</td><td>{movement.quantity} {selectedIngredient.unit}</td>
+                      <td>{movement.transaction || movement.movement}</td><td>{formatNumber(movement.quantity)} {selectedIngredient.unit}</td>
                       <td>{formatUGX(Number(movement.unit_cost))}</td><td>{formatUGX(Number(movement.total_cost))}</td>
                     </tr>)}</tbody>
                   </table></div>
@@ -1557,8 +1557,8 @@ export function InventoryRecipesPanel({
                     <tbody>{ingredientUsage.movement_history.map((movement: any) => <tr key={movement.movement}>
                       <td>{new Date(movement.date).toLocaleDateString()}</td><td>{movement.movement}</td>
                       <td><span className="ingredient-movement-type">{String(movement.movement_type || 'movement').replace(/_/g, ' ')}</span></td>
-                      <td>{movement.quantity_in} {selectedIngredient.unit}</td>
-                      <td>{movement.quantity_out} {selectedIngredient.unit}</td><td>{movement.reason || '—'}</td>
+                      <td>{formatNumber(movement.quantity_in)} {selectedIngredient.unit}</td>
+                      <td>{formatNumber(movement.quantity_out)} {selectedIngredient.unit}</td><td>{movement.reason || '—'}</td>
                     </tr>)}</tbody>
                   </table></div>
                 ) : <div className="ingredient-detail-empty">No stock movements have been posted for this ingredient.</div>}
@@ -1590,7 +1590,7 @@ export function InventoryRecipesPanel({
             </div>
             <ul className="danger-confirmation-list">
               <li>
-                Its current stock of {selectedIngredient.quantity} {selectedIngredient.unit} remains recorded but is no longer active inventory.
+                Its current stock of {formatNumber(selectedIngredient.quantity)} {selectedIngredient.unit} remains recorded but is no longer active inventory.
               </li>
               <li>Purchase, order-consumption, and stock-movement history is retained.</li>
               <li>
