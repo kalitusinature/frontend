@@ -574,12 +574,12 @@ export function InvoicesPage({
       return 'Enter the customer email address so the booking confirmation can be sent.'
     }
     if (category === 'others' && (invoice.startDate || invoice.endDate)) {
-      if (!invoice.startDate || !invoice.endDate) {
-        return 'Enter both the arrival and departure dates.'
-      }
-      if (invoice.endDate <= invoice.startDate) {
-        return 'Departure must be after arrival.'
-      }
+      if (!invoice.startDate || !invoice.endDate) return 'Enter both the arrival and departure dates.'
+    } else if (category === 'others') {
+      return 'Enter both the arrival and departure dates.'
+    }
+    if (category === 'others' && invoice.endDate <= invoice.startDate) {
+      return 'Departure must be after arrival.'
     }
     if (category === 'cottage') {
       if (cottageSource === 'reservation' && !invoice.reservationId) {
@@ -1210,11 +1210,11 @@ export function InvoicesPage({
                   </>
                 )}
                 <FormField label="Start / arrival date">
-                  <input type="date" value={invoice.startDate}
+                  <input type="date" required value={invoice.startDate}
                     onChange={(event) => updateInvoice({ startDate: event.target.value, date: event.target.value || invoice.date })}/>
                 </FormField>
                 <FormField label="End / departure date">
-                  <input type="date" value={invoice.endDate}
+                  <input type="date" required value={invoice.endDate}
                     onChange={(event) => updateInvoice({ endDate: event.target.value })}/>
                 </FormField>
                 <FormField label="Camping equipment / services">
