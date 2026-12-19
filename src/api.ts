@@ -39,6 +39,7 @@ import type {
   SalesDocument,
   SalesDocumentCategory,
   SalesDocumentInput,
+  InvoiceResponsiblePerson,
   ServiceInquiry,
   ServiceInquiryType,
   StaffAccount,
@@ -1161,6 +1162,12 @@ export const api = {
     const suffix = params.size ? `?${params.toString()}` : ''
     return request<Paginated<SalesDocument>>(
       `${salesDocumentPath(category)}${suffix}`,
+      token,
+    )
+  },
+  invoiceResponsiblePeople(token: string) {
+    return request<InvoiceResponsiblePerson[]>(
+      '/staff/invoices/others/responsible-people/',
       token,
     )
   },

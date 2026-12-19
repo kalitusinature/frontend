@@ -506,8 +506,14 @@ export interface SalesDocumentItem {
   product_id: number | null
   description: string
   quantity: number
+  charge_mode: 'quantity' | 'days_nights' | 'one_time'
   unit_cost_ugx: number
   line_total_ugx: number
+}
+
+export interface InvoiceResponsiblePerson {
+  id: number
+  name: string
 }
 
 export interface SalesDocument {
@@ -566,6 +572,7 @@ export interface SalesDocumentInput {
     product_id?: number
     description: string
     quantity: number
+    charge_mode?: 'quantity' | 'days_nights' | 'one_time'
     unit_cost_ugx: number
   }[]
 }

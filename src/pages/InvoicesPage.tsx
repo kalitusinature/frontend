@@ -18,6 +18,7 @@ import type {
   SalesDocument,
   SalesDocumentCategory,
   SalesDocumentInput,
+  InvoiceResponsiblePerson,
 } from '../types'
 import { FormField, Modal } from '../components/ui'
 import { formatUGX } from '../utils'
@@ -29,6 +30,13 @@ type InvoiceItem = {
   description: string
   quantity: string
   unitPrice: string
+  chargeMode: 'quantity' | 'days_nights' | 'one_time'
+}
+
+type BookingVehicle = {
+  registration_number?: string
+  has_rooftop_tent?: boolean
+  rooftop_tents?: number | string
 }
 
 type Invoice = {
@@ -162,7 +170,13 @@ function createBlankInvoice(category: SalesDocumentCategory = 'menu'): Invoice {
     kind: 'invoice',
     paymentMethod: 'cash',
     amountPaid: '0',
-    items: [{ id: Date.now(), description: '', quantity: '1', unitPrice: '' }],
+    items: [{
+      id: Date.now(),
+      description: '',
+      quantity: '1',
+      unitPrice: '',
+      chargeMode: 'quantity',
+    }],
   }
 }
 
@@ -182,13 +196,28 @@ function formatInvoiceDate(value: string): string {
   return `${day}${suffix} ${new Intl.DateTimeFormat('en-UG', { month: 'short', year: 'numeric' }).format(date)}`
 }
 
+function bookingNights(arrival: string, departure: string): number {
+  if (!arrival || !departure || departure <= arrival) return 1
+  return Math.max(
+    1,
+    Math.round(
+      (new Date(`${departure}T00:00:00`).getTime() -
+        new Date(`${arrival}T00:00:00`).getTime()) / 86_400_000,
+    ),
+  )
+}
+
 function InvoiceDocument({ invoice, logoUrl }: { invoice: Invoice; logoUrl: string }) {
+  const vehicles: BookingVehicle[] = Array.isArray(invoice.bookingDetails.vehicles)
+    ? invoice.bookingDetails.vehicles as BookingVehicle[]
+    : []
   const items = invoice.items
     .filter((item) => item.description.trim())
     .map((item) => ({
       description: item.description.trim(),
       quantity: Number(item.quantity),
       unitPrice: Number(item.unitPrice),
+      chargeMode: item.chargeMode,
     }))
   const total = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
   const paid = Number(invoice.amountPaid) || 0
@@ -281,6 +310,68 @@ function InvoiceDocument({ invoice, logoUrl }: { invoice: Invoice; logoUrl: stri
               </strong>
             </div>
           )}
+          {invoice.category === 'others' && (
+            <>
+              {invoice.bookingDetails.service_category && (
+                <div className="invoice-document-meta-line">
+                  <span className="invoice-document-meta-label">Booking type:</span>
+                  <strong className="invoice-document-meta-value">
+                    {String(invoice.bookingDetails.service_category)}
+                  </strong>
+                </div>
+              )}
+              {invoice.bookingDetails.number_of_people !== undefined && (
+                <div className="invoice-document-meta-line">
+                  <span className="invoice-document-meta-label">Guests:</span>
+                  <strong className="invoice-document-meta-value">
+                    {String(invoice.bookingDetails.number_of_people)}
+                  </strong>
+                </div>
+              )}
+              {invoice.bookingDetails.responsible_person_name && (
+                <div className="invoice-document-meta-line">
+                  <span className="invoice-document-meta-label">Responsible:</span>
+                  <strong className="invoice-document-meta-value">
+                    {String(invoice.bookingDetails.responsible_person_name)}
+                  </strong>
+                </div>
+              )}
+              {vehicles.map((vehicle, index) => (
+                <div className="invoice-document-meta-line" key={`document-vehicle-${index}`}>
+                  <span className="invoice-document-meta-label">Vehicle {index + 1}:</span>
+                  <strong className="invoice-document-meta-value">
+                    {[vehicle.registration_number || '4x4', vehicle.has_rooftop_tent
+                      ? `${Number(vehicle.rooftop_tents) || 0} rooftop tent(s)`
+                      : 'No rooftop tent'].join(' · ')}
+                  </strong>
+                </div>
+              ))}
+              {invoice.bookingDetails.equipment && (
+                <div className="invoice-document-meta-line">
+                  <span className="invoice-document-meta-label">Equipment:</span>
+                  <strong className="invoice-document-meta-value">
+                    {String(invoice.bookingDetails.equipment)}
+                  </strong>
+                </div>
+              )}
+              {invoice.bookingDetails.payment_received_date && (
+                <div className="invoice-document-meta-line">
+                  <span className="invoice-document-meta-label">Paid date:</span>
+                  <strong className="invoice-document-meta-value">
+                    {formatInvoiceDate(String(invoice.bookingDetails.payment_received_date))}
+                  </strong>
+                </div>
+              )}
+              {invoice.bookingDetails.payment_reference && (
+                <div className="invoice-document-meta-line">
+                  <span className="invoice-document-meta-label">Payment ref:</span>
+                  <strong className="invoice-document-meta-value">
+                    {String(invoice.bookingDetails.payment_reference)}
+                  </strong>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </section>
       <table className="invoice-document-table">
@@ -293,8 +384,12 @@ function InvoiceDocument({ invoice, logoUrl }: { invoice: Invoice; logoUrl: stri
         <thead>
           <tr>
             <th>Description</th>
-            <th className="invoice-document-number">Qty</th>
-            <th className="invoice-document-number">Unit cost</th>
+            <th className="invoice-document-number">
+              {invoice.category === 'others' ? 'Qty / duration' : 'Qty'}
+            </th>
+            <th className="invoice-document-number">
+              {invoice.category === 'others' ? 'Rate / charge' : 'Unit cost'}
+            </th>
             <th className="invoice-document-number">Total</th>
           </tr>
         </thead>
@@ -302,7 +397,13 @@ function InvoiceDocument({ invoice, logoUrl }: { invoice: Invoice; logoUrl: stri
           {items.map((item, index) => (
             <tr key={`${item.description}-${index}`}>
               <td>{item.description}</td>
-              <td className="invoice-document-number">{item.quantity}</td>
+              <td className="invoice-document-number">
+                {item.chargeMode === 'one_time'
+                  ? 'Once'
+                  : item.chargeMode === 'days_nights'
+                    ? `${item.quantity} Nights`
+                    : item.quantity}
+              </td>
               <td className="invoice-document-number">{formatAmount(item.unitPrice)}</td>
               <td className="invoice-document-number invoice-document-amount">
                 {formatAmount(item.quantity * item.unitPrice)}
@@ -383,6 +484,9 @@ export function InvoicesPage({
   const [products, setProducts] = useState<Product[]>([])
   const [productsLoading, setProductsLoading] = useState(true)
   const [productsError, setProductsError] = useState('')
+  const [responsiblePeople, setResponsiblePeople] = useState<InvoiceResponsiblePerson[]>([])
+  const [responsiblePeopleLoading, setResponsiblePeopleLoading] = useState(true)
+  const [responsiblePeopleError, setResponsiblePeopleError] = useState('')
   const [lodges, setLodges] = useState<Lodge[]>([])
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [cottageLoading, setCottageLoading] = useState(true)
@@ -499,6 +603,35 @@ export function InvoicesPage({
     [enteredItems],
   )
   const paid = Number(invoice.amountPaid) || 0
+  const bookingVehicles: BookingVehicle[] = Array.isArray(invoice.bookingDetails.vehicles)
+    ? invoice.bookingDetails.vehicles as BookingVehicle[]
+    : []
+
+  useEffect(() => {
+    let active = true
+    api.invoiceResponsiblePeople(token)
+      .then((people) => {
+        if (active) {
+          setResponsiblePeople(people)
+          setResponsiblePeopleError('')
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setResponsiblePeopleError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'Could not load active staff members.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setResponsiblePeopleLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [token])
 
   const mutateInvoice = (update: (current: Invoice) => Invoice) => {
     setInvoice((current) => update(
@@ -517,6 +650,54 @@ export function InvoicesPage({
     }))
   }
 
+  const updateBookingDate = (field: 'startDate' | 'endDate', value: string) => {
+    mutateInvoice((current) => {
+      const startDate = field === 'startDate' ? value : current.startDate
+      const endDate = field === 'endDate' ? value : current.endDate
+      const nights = bookingNights(startDate, endDate)
+      return {
+        ...current,
+        [field]: value,
+        ...(field === 'startDate' ? { date: value || current.date } : {}),
+        items: current.items.map((item) => (
+          item.chargeMode === 'days_nights'
+            ? { ...item, quantity: String(nights) }
+            : item
+        )),
+      }
+    })
+  }
+
+  const updateVehicle = (index: number, updates: Partial<BookingVehicle>) => {
+    const vehicles = bookingVehicles.map((vehicle, vehicleIndex) => (
+      vehicleIndex === index ? { ...vehicle, ...updates } : vehicle
+    ))
+    updateInvoice({
+      bookingDetails: { ...invoice.bookingDetails, vehicles },
+    })
+  }
+
+  const addVehicle = () => {
+    updateInvoice({
+      bookingDetails: {
+        ...invoice.bookingDetails,
+        vehicles: [
+          ...bookingVehicles,
+          { registration_number: '', has_rooftop_tent: false, rooftop_tents: 0 },
+        ],
+      },
+    })
+  }
+
+  const removeVehicle = (index: number) => {
+    updateInvoice({
+      bookingDetails: {
+        ...invoice.bookingDetails,
+        vehicles: bookingVehicles.filter((_, vehicleIndex) => vehicleIndex !== index),
+      },
+    })
+  }
+
   const addProduct = () => {
     const product = products.find((item) => String(item.id) === productId)
     if (!product) return
@@ -530,6 +711,7 @@ export function InvoicesPage({
           description: product.name,
           quantity: '1',
           unitPrice: String(product.price_ugx),
+          chargeMode: 'quantity',
         },
       ],
     }))
@@ -542,7 +724,13 @@ export function InvoicesPage({
       ...current,
       items: [
         ...current.items,
-        { id: Date.now() + current.items.length, description: '', quantity: '1', unitPrice: '' },
+        {
+          id: Date.now() + current.items.length,
+          description: '',
+          quantity: '1',
+          unitPrice: '',
+          chargeMode: 'quantity',
+        },
       ],
     }))
   }
@@ -581,6 +769,17 @@ export function InvoicesPage({
     if (category === 'others' && invoice.endDate <= invoice.startDate) {
       return 'Departure must be after arrival.'
     }
+    if (category === 'others') {
+      if (bookingVehicles.length > 20) return 'Add no more than 20 vehicles to one booking.'
+      if (bookingVehicles.some((vehicle) => (
+        vehicle.has_rooftop_tent &&
+        (!Number.isSafeInteger(Number(vehicle.rooftop_tents)) ||
+          Number(vehicle.rooftop_tents) < 1 ||
+          Number(vehicle.rooftop_tents) > 99)
+      ))) {
+        return 'Enter a whole rooftop-tent count from 1 to 99 for each equipped vehicle.'
+      }
+    }
     if (category === 'cottage') {
       if (cottageSource === 'reservation' && !invoice.reservationId) {
         return 'Select an existing cottage reservation.'
@@ -610,6 +809,24 @@ export function InvoicesPage({
     }
     setSaving(true)
     setError('')
+    const bookingDetails = category === 'others'
+      ? {
+          ...invoice.bookingDetails,
+          arrival_date: invoice.startDate || null,
+          departure_date: invoice.endDate || null,
+          ...(Array.isArray(invoice.bookingDetails.vehicles)
+            ? {
+                vehicles: bookingVehicles.map((vehicle) => ({
+                  registration_number: vehicle.registration_number?.trim() ?? '',
+                  has_rooftop_tent: Boolean(vehicle.has_rooftop_tent),
+                  rooftop_tents: vehicle.has_rooftop_tent
+                    ? Number(vehicle.rooftop_tents) || 0
+                    : 0,
+                })),
+              }
+            : {}),
+        }
+      : invoice.bookingDetails
     const input: SalesDocumentInput = {
       document_type: invoice.kind,
       customer_name: invoice.customerName.trim(),
@@ -621,19 +838,14 @@ export function InvoicesPage({
       document_date: invoice.date,
       due_date: invoice.dueDate || null,
       note: invoice.note.trim(),
-      booking_details: category === 'others'
-        ? {
-            ...invoice.bookingDetails,
-            arrival_date: invoice.startDate || null,
-            departure_date: invoice.endDate || null,
-          }
-        : invoice.bookingDetails,
+      booking_details: bookingDetails,
       payment_method: invoice.paymentMethod,
       amount_paid_ugx: paid,
       items: enteredItems.map((item) => ({
         ...(item.productId ? { product_id: item.productId } : {}),
         description: item.description.trim(),
         quantity: Number(item.quantity),
+        charge_mode: item.chargeMode,
         unit_cost_ugx: Number(item.unitPrice),
       })),
       ...(category === 'cottage'
@@ -675,6 +887,7 @@ export function InvoicesPage({
           description: item.description,
           quantity: String(item.quantity),
           unitPrice: String(item.unit_cost_ugx),
+          chargeMode: item.charge_mode ?? 'quantity',
         })),
       }))
       setLedgerRefresh((value) => value + 1)
@@ -935,6 +1148,7 @@ export function InvoicesPage({
         unitPrice: reservation.nightly_rate_ugx === null
           ? ''
           : String(reservation.nightly_rate_ugx),
+        chargeMode: 'quantity',
       }],
     })
     setError('')
@@ -970,6 +1184,7 @@ export function InvoicesPage({
         description: item.description,
         quantity: String(item.quantity),
         unitPrice: String(item.unit_cost_ugx),
+        chargeMode: item.charge_mode ?? 'quantity',
       })),
     })
     setError('')
@@ -1205,23 +1420,109 @@ export function InvoicesPage({
                 </FormField>
                 {String(invoice.bookingDetails.service_category ?? 'Camping') === 'Camping' && (
                   <>
-                    <FormField label="4x4 vehicles">
-                      <input type="number" min="0" value={String(invoice.bookingDetails.vehicles ?? '')}
-                        onChange={(event) => updateInvoice({ bookingDetails: { ...invoice.bookingDetails, vehicles: event.target.value } })}/>
-                    </FormField>
-                    <FormField label="Rooftop tents">
-                      <input type="number" min="0" value={String(invoice.bookingDetails.rooftop_tents ?? '')}
-                        onChange={(event) => updateInvoice({ bookingDetails: { ...invoice.bookingDetails, rooftop_tents: event.target.value } })}/>
-                    </FormField>
+                    <div className="invoice-booking-vehicles">
+                      <div className="invoice-section-heading">
+                        <h3>4x4 vehicles</h3>
+                        <button
+                          type="button"
+                          className="button button-outline button-small"
+                          onClick={addVehicle}
+                          disabled={bookingVehicles.length >= 20}
+                        >
+                          <Plus size={14} /> Add vehicle
+                        </button>
+                      </div>
+                      {bookingVehicles.map((vehicle, index) => (
+                        <div className="invoice-booking-vehicle" key={`vehicle-${index}`}>
+                          <FormField label={`Vehicle ${index + 1} registration / identifier`}>
+                            <input
+                              value={vehicle.registration_number ?? ''}
+                              maxLength={40}
+                              onChange={(event) => updateVehicle(index, {
+                                registration_number: event.target.value,
+                              })}
+                              placeholder="Vehicle registration or identifier"
+                            />
+                          </FormField>
+                          <FormField label="Rooftop tent fitted">
+                            <select
+                              value={vehicle.has_rooftop_tent ? 'yes' : 'no'}
+                              onChange={(event) => updateVehicle(index, {
+                                has_rooftop_tent: event.target.value === 'yes',
+                                rooftop_tents: event.target.value === 'yes'
+                                  ? Math.max(1, Number(vehicle.rooftop_tents) || 0)
+                                  : 0,
+                              })}
+                            >
+                              <option value="no">No</option>
+                              <option value="yes">Yes</option>
+                            </select>
+                          </FormField>
+                          {vehicle.has_rooftop_tent && (
+                            <FormField label="Number of rooftop tents">
+                              <input
+                                type="number"
+                                min="1"
+                                max="99"
+                                step="1"
+                                value={String(vehicle.rooftop_tents ?? 1)}
+                                onChange={(event) => updateVehicle(index, {
+                                  rooftop_tents: event.target.value,
+                                })}
+                              />
+                            </FormField>
+                          )}
+                          <button
+                            type="button"
+                            className="button button-outline button-small"
+                            onClick={() => removeVehicle(index)}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                      {!bookingVehicles.length && (
+                        <p className="invoice-inline-notice">Add each vehicle separately to record its tent details.</p>
+                      )}
+                    </div>
                   </>
                 )}
                 <FormField label="Start / arrival date">
                   <input type="date" required value={invoice.startDate}
-                    onChange={(event) => updateInvoice({ startDate: event.target.value, date: event.target.value || invoice.date })}/>
+                    onChange={(event) => updateBookingDate('startDate', event.target.value)}/>
                 </FormField>
                 <FormField label="End / departure date">
                   <input type="date" required value={invoice.endDate}
-                    onChange={(event) => updateInvoice({ endDate: event.target.value })}/>
+                    onChange={(event) => updateBookingDate('endDate', event.target.value)}/>
+                </FormField>
+                <FormField label="Responsible person">
+                  <select
+                    value={String(invoice.bookingDetails.responsible_person_id ?? '')}
+                    onChange={(event) => {
+                      const person = responsiblePeople.find(
+                        (entry) => String(entry.id) === event.target.value,
+                      )
+                      updateInvoice({
+                        bookingDetails: {
+                          ...invoice.bookingDetails,
+                          responsible_person_id: person?.id ?? '',
+                          responsible_person_name: person?.name ?? '',
+                        },
+                      })
+                    }}
+                    disabled={responsiblePeopleLoading || responsiblePeople.length === 0}
+                  >
+                    <option value="">
+                      {responsiblePeopleLoading
+                        ? 'Loading staff…'
+                        : responsiblePeople.length
+                          ? 'Select staff member (optional)…'
+                          : 'No active staff available'}
+                    </option>
+                    {responsiblePeople.map((person) => (
+                      <option key={person.id} value={person.id}>{person.name}</option>
+                    ))}
+                  </select>
                 </FormField>
                 <FormField label="Camping equipment / services">
                   <input value={String(invoice.bookingDetails.equipment ?? '')}
@@ -1234,6 +1535,16 @@ export function InvoicesPage({
                     placeholder="Customer requests"/>
                 </FormField>
               </div>
+              {responsiblePeopleError && (
+                <p className="form-error" role="alert">
+                  Staff list unavailable: {responsiblePeopleError}
+                </p>
+              )}
+              {invoice.startDate && invoice.endDate && invoice.endDate > invoice.startDate && (
+                <p className="invoice-inline-notice">
+                  Booking duration: {bookingNights(invoice.startDate, invoice.endDate)} night(s).
+                </p>
+              )}
             </section>
           )}
           <div className="invoice-form-grid">
@@ -1311,7 +1622,7 @@ export function InvoicesPage({
 
           <div className="invoice-section-heading">
             <h3>Items</h3>
-            <span>{invoice.items.length} line{invoice.items.length === 1 ? '' : 's'} · Qty × unit cost = total</span>
+            <span>{invoice.items.length} line{invoice.items.length === 1 ? '' : 's'} · Quantity × rate = total</span>
           </div>
           <div className="invoice-product-add">
             {category === 'menu' && (
@@ -1359,16 +1670,25 @@ export function InvoicesPage({
               </button>
             </div>
           )}
-          <div className="invoice-line-list" role="table" aria-label="Invoice line items">
+          <div
+            className={`invoice-line-list${category === 'others' ? ' invoice-line-list-others' : ''}`}
+            role="table"
+            aria-label="Invoice line items"
+          >
             <div className="invoice-line invoice-line-header" role="row">
               <span role="columnheader">Description</span>
-              <span role="columnheader">Qty</span>
-              <span role="columnheader">Unit cost (UGX)</span>
+              {category === 'others' && <span role="columnheader">Charge mode</span>}
+              <span role="columnheader">{category === 'others' ? 'Qty / nights' : 'Qty'}</span>
+              <span role="columnheader">{category === 'others' ? 'Rate / charge (UGX)' : 'Unit cost (UGX)'}</span>
               <span role="columnheader">Total</span>
               <span className="sr-only" role="columnheader">Actions</span>
             </div>
             {invoice.items.map((item) => (
-              <div className="invoice-line" key={item.id} role="row">
+              <div
+                className={`invoice-line${category === 'others' ? ' invoice-line-others' : ''}`}
+                key={item.id}
+                role="row"
+              >
                 <div role="cell">
                   <FormField label="Description">
                     <input
@@ -1379,19 +1699,44 @@ export function InvoicesPage({
                     />
                   </FormField>
                 </div>
+                {category === 'others' && (
+                  <div role="cell">
+                    <FormField label="Charge mode">
+                      <select
+                        value={item.chargeMode}
+                        onChange={(event) => {
+                          const chargeMode = event.target.value as InvoiceItem['chargeMode']
+                          updateItem(item.id, {
+                            chargeMode,
+                            quantity: chargeMode === 'one_time'
+                              ? '1'
+                              : chargeMode === 'days_nights'
+                                ? String(bookingNights(invoice.startDate, invoice.endDate))
+                                : item.quantity,
+                          })
+                        }}
+                      >
+                        <option value="quantity">Quantity</option>
+                        <option value="days_nights">Days / Nights</option>
+                        <option value="one_time">One-time</option>
+                      </select>
+                    </FormField>
+                  </div>
+                )}
                 <div role="cell">
-                  <FormField label="Qty">
+                  <FormField label={category === 'others' ? 'Qty / nights' : 'Qty'}>
                     <input
                       type="number"
                       min="1"
                       step="1"
                       value={item.quantity}
                       onChange={(event) => updateItem(item.id, { quantity: event.target.value })}
+                      disabled={item.chargeMode === 'one_time'}
                     />
                   </FormField>
                 </div>
                 <div role="cell">
-                  <FormField label="Unit cost (UGX)">
+                  <FormField label={category === 'others' ? 'Rate / charge (UGX)' : 'Unit cost (UGX)'}>
                     <input
                       type="number"
                       min="0"
@@ -1446,6 +1791,35 @@ export function InvoicesPage({
                 }}
               />
             </FormField>
+            {category === 'others' && paid > 0 && (
+              <>
+                <FormField label="Payment received date">
+                  <input
+                    type="date"
+                    value={String(invoice.bookingDetails.payment_received_date ?? '')}
+                    onChange={(event) => updateInvoice({
+                      bookingDetails: {
+                        ...invoice.bookingDetails,
+                        payment_received_date: event.target.value,
+                      },
+                    })}
+                  />
+                </FormField>
+                <FormField label="Payment reference (optional)">
+                  <input
+                    maxLength={100}
+                    value={String(invoice.bookingDetails.payment_reference ?? '')}
+                    onChange={(event) => updateInvoice({
+                      bookingDetails: {
+                        ...invoice.bookingDetails,
+                        payment_reference: event.target.value,
+                      },
+                    })}
+                    placeholder="Mobile money or bank reference"
+                  />
+                </FormField>
+              </>
+            )}
             <FormField label="Note" className="invoice-note-field">
               <textarea
                 rows={2}
@@ -1496,7 +1870,7 @@ export function InvoicesPage({
             </button>
           </div>
           <p className="invoice-save-note">
-            Save records this document in the {category} ledger. Download saves a PDF copy, and Share attaches the PDF when supported. Saving an invoice or receipt does not post or verify a payment in the Payment Receipts ledger.
+            Save records this document in the {category} ledger. Any amount entered as paid is posted to cash finance, but is not verified or added to the Payment Receipts ledger. Download saves a PDF copy, and Share attaches the PDF when supported.
           </p>
         </section>
       </div>
