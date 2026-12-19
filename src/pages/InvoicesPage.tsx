@@ -48,6 +48,7 @@ type Invoice = {
   startDate: string
   endDate: string
   note: string
+  bookingDetails: Record<string, unknown>
   kind: 'invoice' | 'receipt'
   paymentMethod: PaymentMethod
   amountPaid: string
@@ -157,6 +158,7 @@ function createBlankInvoice(category: SalesDocumentCategory = 'menu'): Invoice {
     startDate: '',
     endDate: '',
     note: '',
+    bookingDetails: {},
     kind: 'invoice',
     paymentMethod: 'cash',
     amountPaid: '0',
@@ -551,6 +553,9 @@ export function InvoicesPage({
     if (invoice.kind === 'receipt' && paid < 1) {
       return 'Record an amount paid before creating a receipt.'
     }
+    if (category === 'others' && invoice.kind === 'invoice' && !invoice.customerEmail.trim()) {
+      return 'Enter the customer email address so the booking confirmation can be sent.'
+    }
     if (category === 'cottage') {
       if (cottageSource === 'reservation' && !invoice.reservationId) {
         return 'Select an existing cottage reservation.'
@@ -591,6 +596,7 @@ export function InvoicesPage({
       document_date: invoice.date,
       due_date: invoice.dueDate || null,
       note: invoice.note.trim(),
+      booking_details: invoice.bookingDetails,
       payment_method: invoice.paymentMethod,
       amount_paid_ugx: paid,
       items: enteredItems.map((item) => ({
@@ -918,6 +924,7 @@ export function InvoicesPage({
       startDate: saved.start_date ?? '',
       endDate: saved.end_date ?? '',
       note: saved.note,
+      bookingDetails: saved.booking_details ?? {},
       kind: saved.document_type,
       paymentMethod: saved.payment_method,
       amountPaid: String(saved.amount_paid_ugx),
@@ -963,13 +970,30 @@ export function InvoicesPage({
         >
           Cottage invoices
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={category === 'others'}
+          className={category === 'others' ? 'active' : ''}
+          onClick={() => changeCategory('others')}
+        >
+          Others
+        </button>
       </div>
       <div className="invoice-workspace">
         <section className="panel invoice-editor" aria-label="Invoice details">
           <div className="panel-heading">
             <div>
-              <div className="eyebrow">{category === 'menu' ? 'MENU COUNTER SALE' : 'COTTAGE COUNTER SALE'}</div>
-              <h2>{category === 'menu' ? 'Fill in menu sale details' : 'Fill in cottage stay details'}</h2>
+              <div className="eyebrow">
+                {category === 'menu' ? 'MENU COUNTER SALE' : category === 'cottage' ? 'COTTAGE COUNTER SALE' : 'CAMPING & OTHER ACTIVITIES'}
+              </div>
+              <h2>
+                {category === 'menu'
+                  ? 'Fill in menu sale details'
+                  : category === 'cottage'
+                    ? 'Fill in cottage stay details'
+                    : 'Fill in camping or activity details'}
+              </h2>
             </div>
             <span className="invoice-number-badge">{invoice.number}</span>
           </div>
@@ -1113,6 +1137,67 @@ export function InvoicesPage({
                   <p className="invoice-inline-notice">Enter the nightly rate as the unit cost; quantity is calculated from the stay dates.</p>
                 </>
               )}
+            </section>
+          )}
+          {category === 'others' && (
+            <section className="invoice-cottage-section" aria-label="Camping and activity details">
+              <div className="invoice-section-heading">
+                <h3>Camping or activity booking</h3>
+                <span>Category: Others</span>
+              </div>
+              <div className="invoice-cottage-fields">
+                <FormField label="Service category">
+                  <select
+                    value={String(invoice.bookingDetails.service_category ?? 'Camping')}
+                    onChange={(event) => updateInvoice({
+                      bookingDetails: { ...invoice.bookingDetails, service_category: event.target.value },
+                    })}
+                  >
+                    <option value="Camping">Camping</option>
+                    <option value="Other Activities">Other Activities</option>
+                  </select>
+                </FormField>
+                <FormField label="Number of people">
+                  <input
+                    type="number"
+                    min="0"
+                    value={String(invoice.bookingDetails.number_of_people ?? '')}
+                    onChange={(event) => updateInvoice({
+                      bookingDetails: { ...invoice.bookingDetails, number_of_people: event.target.value },
+                    })}
+                  />
+                </FormField>
+                {String(invoice.bookingDetails.service_category ?? 'Camping') === 'Camping' && (
+                  <>
+                    <FormField label="4x4 vehicles">
+                      <input type="number" min="0" value={String(invoice.bookingDetails.vehicles ?? '')}
+                        onChange={(event) => updateInvoice({ bookingDetails: { ...invoice.bookingDetails, vehicles: event.target.value } })}/>
+                    </FormField>
+                    <FormField label="Rooftop tents">
+                      <input type="number" min="0" value={String(invoice.bookingDetails.rooftop_tents ?? '')}
+                        onChange={(event) => updateInvoice({ bookingDetails: { ...invoice.bookingDetails, rooftop_tents: event.target.value } })}/>
+                    </FormField>
+                  </>
+                )}
+                <FormField label="Start / arrival date">
+                  <input type="date" value={invoice.startDate}
+                    onChange={(event) => updateInvoice({ startDate: event.target.value, date: event.target.value || invoice.date })}/>
+                </FormField>
+                <FormField label="End / departure date">
+                  <input type="date" value={invoice.endDate}
+                    onChange={(event) => updateInvoice({ endDate: event.target.value })}/>
+                </FormField>
+                <FormField label="Camping equipment / services">
+                  <input value={String(invoice.bookingDetails.equipment ?? '')}
+                    onChange={(event) => updateInvoice({ bookingDetails: { ...invoice.bookingDetails, equipment: event.target.value } })}
+                    placeholder="Equipment or additional services"/>
+                </FormField>
+                <FormField label="Special instructions">
+                  <input value={String(invoice.bookingDetails.special_instructions ?? '')}
+                    onChange={(event) => updateInvoice({ bookingDetails: { ...invoice.bookingDetails, special_instructions: event.target.value } })}
+                    placeholder="Customer requests"/>
+                </FormField>
+              </div>
             </section>
           )}
           <div className="invoice-form-grid">

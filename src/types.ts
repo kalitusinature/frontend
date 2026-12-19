@@ -24,7 +24,7 @@ export type PaymentMethod =
   | 'bank_transfer'
   | 'other'
 
-export type SalesDocumentCategory = 'menu' | 'cottage'
+export type SalesDocumentCategory = 'menu' | 'cottage' | 'others'
 export type SalesDocumentType = 'invoice' | 'receipt'
 
 export interface Category {
@@ -526,6 +526,7 @@ export interface SalesDocument {
   start_date: string | null
   end_date: string | null
   note: string
+  booking_details: Record<string, unknown>
   payment_method: PaymentMethod
   amount_paid_ugx: number
   total_ugx: number
@@ -556,6 +557,7 @@ export interface SalesDocumentInput {
   start_date?: string | null
   end_date?: string | null
   note: string
+  booking_details?: Record<string, unknown>
   payment_method: PaymentMethod
   amount_paid_ugx: number
   lodge_id?: number

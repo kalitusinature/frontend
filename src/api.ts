@@ -141,7 +141,12 @@ const CATALOG_CACHE_MAX_AGE_MS = 2 * 60 * 1000
 const inFlightRequests = new Map<string, Promise<unknown>>()
 
 function salesDocumentPath(category: SalesDocumentCategory): string {
-  const routeCategory = category === 'cottage' ? 'cottages' : category
+  const routeCategory =
+    category === 'cottage'
+      ? 'cottages'
+      : category === 'others'
+        ? 'others'
+        : category
   return `/staff/invoices/${routeCategory}/`
 }
 
