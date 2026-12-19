@@ -252,10 +252,27 @@ function InvoiceDocument({ invoice, logoUrl }: { invoice: Invoice; logoUrl: stri
             <span className="invoice-document-meta-label">Service:</span>
             <strong className="invoice-document-meta-value">{invoice.service.trim() || '—'}</strong>
           </div>
-          <div className="invoice-document-meta-line">
-            <span className="invoice-document-meta-label">Date:</span>
-            <strong className="invoice-document-meta-value invoice-document-date-value">{dateLabel}</strong>
-          </div>
+          {invoice.category === 'others' ? (
+            <>
+              <div className="invoice-document-meta-line">
+                <span className="invoice-document-meta-label">Arrival:</span>
+                <strong className="invoice-document-meta-value invoice-document-date-value">
+                  {invoice.startDate ? formatInvoiceDate(invoice.startDate) : 'Not specified'}
+                </strong>
+              </div>
+              <div className="invoice-document-meta-line">
+                <span className="invoice-document-meta-label">Departure:</span>
+                <strong className="invoice-document-meta-value invoice-document-date-value">
+                  {invoice.endDate ? formatInvoiceDate(invoice.endDate) : 'Not specified'}
+                </strong>
+              </div>
+            </>
+          ) : (
+            <div className="invoice-document-meta-line">
+              <span className="invoice-document-meta-label">Date:</span>
+              <strong className="invoice-document-meta-value invoice-document-date-value">{dateLabel}</strong>
+            </div>
+          )}
           {invoice.dueDate && (
             <div className="invoice-document-meta-line">
               <span className="invoice-document-meta-label">Due date:</span>
@@ -556,6 +573,14 @@ export function InvoicesPage({
     if (category === 'others' && invoice.kind === 'invoice' && !invoice.customerEmail.trim()) {
       return 'Enter the customer email address so the booking confirmation can be sent.'
     }
+    if (category === 'others' && (invoice.startDate || invoice.endDate)) {
+      if (!invoice.startDate || !invoice.endDate) {
+        return 'Enter both the arrival and departure dates.'
+      }
+      if (invoice.endDate <= invoice.startDate) {
+        return 'Departure must be after arrival.'
+      }
+    }
     if (category === 'cottage') {
       if (cottageSource === 'reservation' && !invoice.reservationId) {
         return 'Select an existing cottage reservation.'
@@ -612,7 +637,12 @@ export function InvoicesPage({
             start_date: invoice.startDate || null,
             end_date: invoice.endDate || null,
           }
-        : {}),
+        : category === 'others'
+          ? {
+              start_date: invoice.startDate || null,
+              end_date: invoice.endDate || null,
+            }
+          : {}),
     }
     try {
       const saved = await api.createSalesDocument(token, category, input)
