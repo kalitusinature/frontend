@@ -62,6 +62,7 @@ import { WebsiteTrafficPage } from './pages/WebsiteTrafficPage'
 import { CustomersPage } from './pages/CustomersPage'
 import { ReviewsPage } from './pages/ReviewsPage'
 import { LoginPage } from './pages/LoginPage'
+import { DeveloperDiagnosticsApp } from './pages/DeveloperDiagnosticsApp'
 import type { LoginResponse, StaffPageAccess, SystemConfiguration } from './types'
 import { configureSystemPreferences, formatTodayLabel } from './utils'
 import { InstallAppButton } from './components/InstallAppButton'
@@ -228,7 +229,7 @@ function staffRequestTargetFromUrl(search: string): StaffRequestNavigationTarget
     : null
 }
 
-function App() {
+function StaffApp() {
   const passwordResetRequested =
     new URLSearchParams(window.location.search).get('reset') === '1'
   const staffHandoffCode =
@@ -298,6 +299,39 @@ function App() {
     () => formatTodayLabel(systemConfiguration ?? undefined),
     [systemConfiguration],
   )
+
+  useEffect(() => {
+    if (!token) return
+    let lastReportedAt = 0
+    const report = (message: string, stack: string) => {
+      const now = Date.now()
+      if (now - lastReportedAt < 60_000) return
+      lastReportedAt = now
+      void api.reportFrontendDiagnostic(token, {
+        message: message.slice(0, 2000),
+        stack_trace: stack.slice(0, 20_000),
+        source: 'admin-portal',
+      }).catch(() => {
+        console.warn('Kalitusi frontend diagnostics could not be reported.')
+      })
+    }
+    const onError = (event: ErrorEvent) => {
+      report(event.message || 'Unhandled browser error', event.error?.stack ?? '')
+    }
+    const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason
+      report(
+        reason instanceof Error ? reason.message : 'Unhandled promise rejection',
+        reason instanceof Error ? reason.stack ?? '' : '',
+      )
+    }
+    window.addEventListener('error', onError)
+    window.addEventListener('unhandledrejection', onUnhandledRejection)
+    return () => {
+      window.removeEventListener('error', onError)
+      window.removeEventListener('unhandledrejection', onUnhandledRejection)
+    }
+  }, [token])
   const markReservationsRead = useCallback(async (authToken: string) => {
     try {
       await api.markReservationsRead(authToken)
@@ -1104,6 +1138,20 @@ function App() {
       <AndroidUpdatePrompt />
     </div>
   )
+}
+
+function App() {
+  const path = window.location.pathname
+  const hashPath = window.location.hash.slice(1).split('?')[0]
+  if (
+    path === '/developer'
+    || path.startsWith('/developer/')
+    || hashPath === '/developer'
+    || hashPath.startsWith('/developer/')
+  ) {
+    return <DeveloperDiagnosticsApp />
+  }
+  return <StaffApp />
 }
 
 export default App

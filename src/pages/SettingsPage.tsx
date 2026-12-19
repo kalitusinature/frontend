@@ -34,6 +34,7 @@ import type {
 import { formatDateTime } from '../utils'
 import { ErrorState, LoadingState, Modal, PageHeading } from '../components/ui'
 import { NotificationSettingsPanel } from '../components/NotificationCenter'
+import { DeveloperSecurityPanel } from './DeveloperSecurityPanel'
 import {
   fetchAndroidRelease,
   getAndroidAppVersion,
@@ -46,7 +47,7 @@ import {
 } from '../androidUpdates'
 import './SettingsPage.css'
 
-type SettingsTab = 'business' | 'general' | 'users' | 'accounting' | 'communications' | 'notifications' | 'about'
+type SettingsTab = 'business' | 'general' | 'users' | 'accounting' | 'communications' | 'notifications' | 'security' | 'about'
 
 const settingsTabs: Array<{
   id: SettingsTab
@@ -59,6 +60,7 @@ const settingsTabs: Array<{
   { id: 'accounting', label: 'Accounting settings', icon: Shield },
   { id: 'communications', label: 'Messages', icon: MessageSquare },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'security', label: 'Privileged access', icon: KeyRound },
   { id: 'about', label: 'About', icon: Smartphone },
 ]
 
@@ -169,8 +171,11 @@ function SettingsPage({
     [logoFile],
   )
   const availableSettingsTabs = useMemo(
-    () => settingsTabs.filter(({ id }) => id !== 'about' || androidApp !== null),
-    [androidApp],
+    () => settingsTabs.filter(({ id }) => (
+      (id !== 'about' || androidApp !== null)
+      && (id !== 'security' || capabilities?.can_manage_users === true)
+    )),
+    [androidApp, capabilities?.can_manage_users],
   )
 
   const refreshAndroidRelease = useCallback(async () => {
@@ -956,6 +961,10 @@ function SettingsPage({
 
         {activeTab === 'notifications' && (
           <NotificationSettingsPanel token={token} />
+        )}
+
+        {activeTab === 'security' && capabilities.can_manage_users && (
+          <DeveloperSecurityPanel token={token} />
         )}
 
         {activeTab === 'about' && androidApp && (

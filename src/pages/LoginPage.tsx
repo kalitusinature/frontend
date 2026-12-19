@@ -296,6 +296,11 @@ export function LoginPage({
           </form>
         )}
         {mode === 'login' && <InstallAppButton variant="signin" />}
+        {mode === 'login' && (
+          <a className="developer-access-link" href={`${import.meta.env.BASE_URL}#/developer`}>
+            Developer diagnostics access
+          </a>
+        )}
         <div className="login-footnote">
           <LockKeyhole size={14} />
           <span>Secure staff access · stay signed in on this device for up to 3 months</span>

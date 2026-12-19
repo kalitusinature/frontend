@@ -132,6 +132,17 @@ import {
   setNetworkAvailable,
   storeOfflineResponse,
 } from './offlineCache'
+import type {
+  DeveloperApiEndpoint,
+  DeveloperConfiguration,
+  DeveloperDatabaseDiagnostics,
+  DeveloperDiagnosticEvent,
+  DeveloperDiagnosticEventDetail,
+  DeveloperHealth,
+  DeveloperLoginResponse,
+  DeveloperSecurityOverview,
+  DeveloperSessionInfo,
+} from './developerTypes'
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ??
@@ -311,6 +322,37 @@ async function request<T>(
   }
 }
 
+async function developerRequest<T>(
+  path: string,
+  token?: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const headers = new Headers(init.headers)
+  headers.set('Accept', 'application/json')
+  if (init.body) headers.set('Content-Type', 'application/json')
+  if (token) headers.set('Authorization', `Developer ${token}`)
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers,
+    cache: 'no-store',
+  })
+  if (response.status === 204) return undefined as T
+  const text = await response.text()
+  let data: unknown = text
+  if (text) {
+    try {
+      data = JSON.parse(text) as unknown
+    } catch {
+      data = text
+    }
+  }
+  if (!response.ok || isHtmlResponse(data, response)) {
+    throw new ApiError(formatError(data, response, path), response.status)
+  }
+  return data as T
+}
+
 async function invalidateCatalogCache(token: string, pathPrefix: string) {
   try {
     await clearOfflineResponses(token, pathPrefix)
@@ -367,6 +409,115 @@ export function staffCommunicationSocketUrl(ticket: string): string {
 }
 
 export const api = {
+  developerLogin(username: string, password: string) {
+    return developerRequest<DeveloperLoginResponse>(
+      '/developer/auth/login/',
+      undefined,
+      { method: 'POST', body: jsonBody({ username, password }) },
+    )
+  },
+  developerSession(token: string) {
+    return developerRequest<DeveloperSessionInfo>(
+      '/developer/auth/session/',
+      token,
+    )
+  },
+  developerLogout(token: string) {
+    return developerRequest<void>(
+      '/developer/auth/logout/',
+      token,
+      { method: 'POST' },
+    )
+  },
+  developerHealth(token: string) {
+    return developerRequest<DeveloperHealth>(
+      '/developer/diagnostics/health/',
+      token,
+    )
+  },
+  developerErrors(
+    token: string,
+    filters: Record<string, string | undefined>,
+  ) {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value)
+    })
+    return developerRequest<{
+      events: DeveloperDiagnosticEvent[]
+      count: number
+    }>(`/developer/diagnostics/errors/?${params.toString()}`, token)
+  },
+  developerErrorDetail(token: string, eventId: number) {
+    return developerRequest<DeveloperDiagnosticEventDetail>(
+      `/developer/diagnostics/errors/${eventId}/`,
+      token,
+    )
+  },
+  resolveDeveloperError(token: string, eventId: number) {
+    return developerRequest<DeveloperDiagnosticEvent>(
+      `/developer/diagnostics/errors/${eventId}/`,
+      token,
+      { method: 'PATCH', body: jsonBody({ status: 'resolved' }) },
+    )
+  },
+  developerApiMonitor(token: string) {
+    return developerRequest<{
+      requests: DeveloperDiagnosticEvent[]
+      total: number
+    }>('/developer/diagnostics/api/', token)
+  },
+  developerEndpoints(token: string) {
+    return developerRequest<{ endpoints: DeveloperApiEndpoint[] }>(
+      '/developer/diagnostics/endpoints/',
+      token,
+    )
+  },
+  developerDatabaseDiagnostics(token: string) {
+    return developerRequest<DeveloperDatabaseDiagnostics>(
+      '/developer/diagnostics/database/',
+      token,
+    )
+  },
+  developerConfiguration(token: string) {
+    return developerRequest<DeveloperConfiguration>(
+      '/developer/diagnostics/configuration/',
+      token,
+    )
+  },
+  developerSecurityOverview(token: string) {
+    return request<DeveloperSecurityOverview>(
+      '/staff/security/developer/',
+      token,
+    )
+  },
+  setDeveloperAccess(token: string, enabled: boolean) {
+    return request<{
+      access_enabled: boolean
+      environment_enabled: boolean
+    }>(
+      '/staff/security/developer/access/',
+      token,
+      { method: 'POST', body: jsonBody({ enabled }) },
+    )
+  },
+  revokeDeveloperSession(token: string, sessionReference: string) {
+    return request<{ revoked: boolean }>(
+      `/staff/security/developer/sessions/${encodeURIComponent(sessionReference)}/revoke/`,
+      token,
+      { method: 'POST' },
+    )
+  },
+  reportFrontendDiagnostic(
+    token: string,
+    input: { message: string; stack_trace: string; source: string },
+  ) {
+    return request<{ recorded: boolean }>(
+      '/staff/diagnostics/frontend-errors/',
+      token,
+      { method: 'POST', body: jsonBody(input) },
+    )
+  },
   staffReviews(
     token: string,
     filters: Record<string, string | number | undefined>,
