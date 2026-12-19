@@ -621,7 +621,13 @@ export function InvoicesPage({
       document_date: invoice.date,
       due_date: invoice.dueDate || null,
       note: invoice.note.trim(),
-      booking_details: invoice.bookingDetails,
+      booking_details: category === 'others'
+        ? {
+            ...invoice.bookingDetails,
+            arrival_date: invoice.startDate || null,
+            departure_date: invoice.endDate || null,
+          }
+        : invoice.bookingDetails,
       payment_method: invoice.paymentMethod,
       amount_paid_ugx: paid,
       items: enteredItems.map((item) => ({
