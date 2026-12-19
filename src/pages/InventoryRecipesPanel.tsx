@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import {
+  AlertTriangle,
   BookOpen,
   Copy,
   Download,
@@ -167,6 +168,7 @@ function recipeDraft(recipe: InventoryRecipe): RecipeDraft {
 
 export function InventoryRecipesPanel({
   token,
+  isSuperuser,
   products,
   refreshKey,
   onRefresh,
@@ -174,6 +176,7 @@ export function InventoryRecipesPanel({
   notify,
 }: {
   token: string
+  isSuperuser: boolean
   products: Product[]
   refreshKey: number
   onRefresh: () => void
@@ -200,6 +203,9 @@ export function InventoryRecipesPanel({
   const [ingredientImageFile, setIngredientImageFile] = useState<File | null>(null)
   const [removeIngredientImage, setRemoveIngredientImage] = useState(false)
   const [ingredientSaving, setIngredientSaving] = useState(false)
+  const [deletingIngredientId, setDeletingIngredientId] = useState<number | null>(null)
+  const [confirmIngredientRemoval, setConfirmIngredientRemoval] = useState(false)
+  const [ingredientDeleteError, setIngredientDeleteError] = useState('')
   const [standaloneError, setStandaloneError] = useState('')
   const [selectedRecipe, setSelectedRecipe] = useState<InventoryRecipe | null>(null)
   const [selectedIngredient, setSelectedIngredient] = useState<InventoryRecipeIngredientRow | null>(null)
@@ -569,14 +575,40 @@ export function InventoryRecipesPanel({
   }
 
   const deactivateRecipe = async (recipe: InventoryRecipe) => {
-    if (!window.confirm(`Deactivate the ${recipe.name} recipe? It will no longer be used for new orders.`)) return
+    if (!window.confirm(
+      `Remove the ${recipe.name} recipe from active use? Its version and order history will be retained.`,
+    )) return
     try {
       await api.deleteInventoryRecipe(token, recipe.id)
       await loadData()
       onRefresh()
-      notify('Recipe deactivated.')
+      notify('Recipe removed from active use. Its history was retained.')
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not deactivate the recipe.')
+    }
+  }
+
+  const deleteIngredient = async () => {
+    if (!selectedIngredient || !isSuperuser) return
+    const ingredient = selectedIngredient
+    setDeletingIngredientId(ingredient.id)
+    setIngredientDeleteError('')
+    try {
+      await api.deletePurchasingItem(token, ingredient.id)
+      setConfirmIngredientRemoval(false)
+      setSelectedIngredient(null)
+      setIngredientUsage(null)
+      await loadData()
+      onRefresh()
+      notify(`"${ingredient.name}" was removed from active inventory. Its history was retained.`)
+    } catch (requestError) {
+      setIngredientDeleteError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Could not remove this ingredient from active inventory.',
+      )
+    } finally {
+      setDeletingIngredientId(null)
     }
   }
 
@@ -584,6 +616,7 @@ export function InventoryRecipesPanel({
     setSelectedIngredient(ingredient)
     setIngredientUsage(null)
     setUsageLoading(true)
+    setIngredientDeleteError('')
     try {
       const usage = await api.inventoryRecipeIngredientUsage(token, ingredient.id)
       setIngredientUsage(usage)
@@ -804,7 +837,7 @@ export function InventoryRecipesPanel({
                             <button type="button" aria-label="View recipe" onClick={() => void openRecipeDetail(recipe)}><BookOpen size={16} /></button>
                             <button type="button" aria-label="Edit recipe" onClick={() => openEditRecipe(recipe)}><span className="recipe-action-text">Edit</span></button>
                             <button type="button" aria-label="Duplicate recipe" onClick={() => openDuplicateRecipe(recipe)}><Copy size={15} /></button>
-                            <button type="button" aria-label="Deactivate recipe" onClick={() => void deactivateRecipe(recipe)}><Trash2 size={15} /></button>
+                            <button type="button" aria-label="Delete recipe" onClick={() => void deactivateRecipe(recipe)}><Trash2 size={15} /></button>
                           </div>
                         </div>
                         <div className="recipe-card-heading">
@@ -1357,9 +1390,12 @@ export function InventoryRecipesPanel({
       )}
 
       {selectedIngredient && (
-        <Modal title={selectedIngredient.name} subtitle={`${selectedIngredient.sku || 'Inventory ingredient'} · ${selectedIngredient.quantity} ${selectedIngredient.unit} on hand`} onClose={() => { setSelectedIngredient(null); setIngredientUsage(null) }} className="recipe-detail-modal">
+        <Modal title={selectedIngredient.name} subtitle={`${selectedIngredient.sku || 'Inventory ingredient'} · ${selectedIngredient.quantity} ${selectedIngredient.unit} on hand`} onClose={() => { setSelectedIngredient(null); setIngredientUsage(null); setConfirmIngredientRemoval(false) }} className="recipe-detail-modal">
           {usageLoading ? <LoadingState label="Loading ingredient usage and purchase history…" /> : ingredientUsage ? (
             <div className="recipe-detail-body ingredient-detail-body">
+              {ingredientDeleteError && (
+                <div className="form-error" role="alert">{ingredientDeleteError}</div>
+              )}
               <div className="recipe-detail-actions ingredient-detail-actions">
                 <button
                   type="button"
@@ -1395,6 +1431,19 @@ export function InventoryRecipesPanel({
                   setIngredientUsage(null)
                   setShowStandaloneIngredient(true)
                 }}>Edit Ingredient Details</button>
+                {isSuperuser && (
+                  <button
+                    type="button"
+                    className="button button-outline button-danger"
+                    disabled={deletingIngredientId === selectedIngredient.id}
+                    onClick={() => setConfirmIngredientRemoval(true)}
+                  >
+                    <Trash2 size={15} />
+                    {deletingIngredientId === selectedIngredient.id
+                      ? 'Removing…'
+                      : 'Remove ingredient'}
+                  </button>
+                )}
               </div>
               <div className="ingredient-detail-context">
                 <div className="ingredient-detail-image">
@@ -1516,6 +1565,68 @@ export function InventoryRecipesPanel({
               </IngredientHistorySection>
             </div>
           ) : <EmptyState title="No usage history" description="Recipe consumption and purchase records appear as they are posted." />}
+        </Modal>
+      )}
+
+      {selectedIngredient && confirmIngredientRemoval && (
+        <Modal
+          className="danger-modal"
+          title={`Remove "${selectedIngredient.name}" from active inventory?`}
+          subtitle="This cannot be undone from this screen. Review the effects before confirming."
+          onClose={() => {
+            if (deletingIngredientId !== selectedIngredient.id) {
+              setConfirmIngredientRemoval(false)
+              setIngredientDeleteError('')
+            }
+          }}
+        >
+          <div className="danger-confirmation-content">
+            <div className="danger-confirmation-notice" role="alert">
+              <AlertTriangle size={20} aria-hidden="true" />
+              <div>
+                <strong>Danger: ingredient will be deactivated</strong>
+                <p>It will be removed from active inventory, not erased from the ledger.</p>
+              </div>
+            </div>
+            <ul className="danger-confirmation-list">
+              <li>
+                Its current stock of {selectedIngredient.quantity} {selectedIngredient.unit} remains recorded but is no longer active inventory.
+              </li>
+              <li>Purchase, order-consumption, and stock-movement history is retained.</li>
+              <li>
+                {ingredientUsage?.recipes?.length
+                  ? `These active recipes remain unchanged and continue to reference the now-inactive ingredient: ${ingredientUsage.recipes.map((recipe: { name: string }) => recipe.name).join(', ')}.`
+                  : 'There are no active recipe links to preserve.'}
+              </li>
+            </ul>
+            {ingredientDeleteError && (
+              <div className="form-error" role="alert">{ingredientDeleteError}</div>
+            )}
+            <div className="product-delete-actions">
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={deletingIngredientId === selectedIngredient.id}
+                onClick={() => {
+                  setConfirmIngredientRemoval(false)
+                  setIngredientDeleteError('')
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="button button-danger"
+                disabled={deletingIngredientId === selectedIngredient.id}
+                onClick={() => void deleteIngredient()}
+              >
+                <Trash2 size={15} />
+                {deletingIngredientId === selectedIngredient.id
+                  ? 'Removing…'
+                  : 'Remove from active inventory'}
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
 

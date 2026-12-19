@@ -6632,6 +6632,43 @@
   font-size: 12px;
 }
 
+.danger-confirmation-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  color: #991b1b;
+  background: #fef2f2;
+}
+
+.danger-confirmation-notice > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.danger-confirmation-notice strong {
+  display: block;
+  font-size: 12px;
+}
+
+.danger-confirmation-notice p {
+  margin: 3px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.danger-confirmation-list {
+  display: grid;
+  gap: 8px;
+  margin: 13px 0 0;
+  padding-left: 20px;
+  color: #526158;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
 .product-delete-actions {
   display: flex;
   justify-content: flex-end;

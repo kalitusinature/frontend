@@ -7,6 +7,7 @@ import {
   type ReactElement,
 } from 'react'
 import {
+  AlertTriangle,
   CookingPot,
   ChevronDown,
   ChevronRight,
@@ -112,12 +113,14 @@ function isProductOnMenu(product: Product, categories: Category[]) {
 export function ProductsPage({
   token,
   notify,
+  isSuperuser,
   categoryFilterId,
   onClearCategoryFilter,
   onAddCategory,
 }: {
   token: string
   notify: (message: string) => void
+isSuperuser: boolean
 categoryFilterId: number
   onClearCategoryFilter: () => void
   onAddCategory: (parentId: number | null) => void
@@ -1107,9 +1110,9 @@ categoryFilterId: number
       )}
       {deleteConfirmation && (
         <Modal
-          className="product-delete-modal"
+          className="product-delete-modal danger-modal"
           title={`Permanently delete "${deleteConfirmation.name}"?`}
-          subtitle="Historical orders and invoices keep their saved item details. Deletion is blocked for active carts, active orders, and customer reviews."
+          subtitle="This cannot be undone. Review the linked-record effects before confirming."
           onClose={() => {
             if (deletingId !== deleteConfirmation.id) {
               setDeleteConfirmation(null)
@@ -1118,7 +1121,25 @@ categoryFilterId: number
           }}
         >
           <div className="product-delete-confirmation">
-            <p>This action cannot be undone.</p>
+            <div className="danger-confirmation-notice" role="alert">
+              <AlertTriangle size={20} aria-hidden="true" />
+              <div>
+                <strong>Danger: permanent deletion</strong>
+                <p>Linked records will be affected as follows:</p>
+              </div>
+            </div>
+            <ul className="danger-confirmation-list">
+              <li>Order and invoice lines keep saved names, quantities, and prices, but lose their product link.</li>
+              {isSuperuser ? (
+                <>
+                  <li>Guest cart entries, customer reviews, review requests, and barcode/QR label records are deleted.</li>
+                  <li>If this product has a recipe, the recipe, ingredient links, version history, and cost history are deleted.</li>
+                </>
+              ) : (
+                <li>Active carts, active orders, and customer reviews prevent deletion until those links are cleared.</li>
+              )}
+              <li>If a managed product image exists, it is removed from image storage.</li>
+            </ul>
             {deleteError && <div className="form-error" role="alert">{deleteError}</div>}
             <div className="product-delete-actions">
               <button
@@ -1139,7 +1160,7 @@ categoryFilterId: number
                 onClick={() => void deleteProduct()}
               >
                 <Trash2 size={15} />
-                {deletingId === deleteConfirmation.id ? 'Deleting…' : 'Delete product'}
+                {deletingId === deleteConfirmation.id ? 'Deleting…' : 'Permanently delete'}
               </button>
             </div>
           </div>

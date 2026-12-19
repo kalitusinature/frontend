@@ -1918,6 +1918,11 @@ export const api = {
       },
     )
   },
+  deletePurchasingItem(token: string, id: number) {
+    return request<void>(`/staff/purchasing/items/${id}/`, token, {
+      method: 'DELETE',
+    })
+  },
   purchaseOrders(
     token: string,
     filters: { q?: string; status?: string; supplier?: number } = {},

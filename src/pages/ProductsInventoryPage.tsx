@@ -127,10 +127,12 @@ function displayReportValue(key: string, value: string | number | null) {
 export function ProductsInventoryPage({
   token,
   notify,
+  isSuperuser,
   onNavigateToTransaction,
 }: {
   token: string
   notify: (message: string) => void
+  isSuperuser: boolean
   onNavigateToTransaction?: (
     page: 'orders' | 'purchases',
     reference: string,
@@ -1146,6 +1148,7 @@ export function ProductsInventoryPage({
         <CategoriesPage
           token={token}
           notify={notify}
+          isSuperuser={isSuperuser}
           selectedProductCategoryId={categoryProductFilter}
           onViewItems={setCategoryProductFilter}
           onClearCategoryFilter={() => setCategoryProductFilter(null)}
@@ -1420,6 +1423,7 @@ export function ProductsInventoryPage({
       {activeTab === 'recipes' && (
         <InventoryRecipesPanel
           token={token}
+          isSuperuser={isSuperuser}
           products={menuProducts}
           refreshKey={refreshKey}
           onRefresh={() => setRefreshKey((value) => value + 1)}

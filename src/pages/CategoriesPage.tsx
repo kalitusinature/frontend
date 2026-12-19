@@ -34,12 +34,14 @@ const slugify = (value: string) =>
 export function CategoriesPage({
   token,
   notify,
+  isSuperuser,
   onViewItems,
   selectedProductCategoryId,
   onClearCategoryFilter,
 }: {
   token: string
   notify: (message: string) => void
+  isSuperuser: boolean
   onViewItems: (categoryId: number) => void
   selectedProductCategoryId: number | null
   onClearCategoryFilter: () => void
@@ -324,6 +326,7 @@ export function CategoriesPage({
         <ProductsPage
           token={token}
           notify={notify}
+          isSuperuser={isSuperuser}
           categoryFilterId={selectedProductCategory.id}
           onClearCategoryFilter={onClearCategoryFilter}
           onAddCategory={openNew}

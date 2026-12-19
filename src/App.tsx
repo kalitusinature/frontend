@@ -1003,6 +1003,7 @@ function App() {
           {activePage === 'products' && (
             <ProductsInventoryPage
               {...pageProps}
+              isSuperuser={Boolean(pageAccess?.is_superuser)}
               onNavigateToTransaction={(page, reference, sourceType) =>
                 navigateToPage(page, { reference, sourceType })
               }
