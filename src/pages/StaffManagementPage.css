@@ -655,8 +655,7 @@
 }
 
 .staff-table td:first-child strong,
-.staff-table td:first-child small,
-.staff-table td:first-child {
+.staff-table td:first-child small {
   display: block;
 }
 
