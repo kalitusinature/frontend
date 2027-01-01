@@ -166,15 +166,21 @@
 
 .staff-requests-workspace {
   display: grid;
+  width: 100%;
   min-width: 0;
-  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   align-items: start;
   gap: 14px;
 }
 
+.staff-requests-workspace > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .staff-requests-filters {
   display: grid;
-  grid-template-columns: minmax(180px, 1.4fr) repeat(3, minmax(120px, 0.8fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: end;
   gap: 8px;
   margin-bottom: 13px;
@@ -182,6 +188,7 @@
 
 .staff-requests-filters > select,
 .staff-requests-filters > label:not(.staff-requests-search) input {
+  width: 100%;
   min-width: 0;
   min-height: 36px;
   border: 1px solid #e2e9e3;
@@ -227,6 +234,13 @@
 
 .staff-requests-table {
   min-width: 760px;
+}
+
+.staff-requests-workspace .table-wrap {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overscroll-behavior-x: contain;
 }
 
 .staff-requests-table tr.is-selected {
@@ -298,18 +312,29 @@
   gap: 13px;
 }
 
+.staff-request-detail.no-selection {
+  display: none;
+}
+
 .staff-request-detail .staff-panel-heading {
   margin-bottom: 0;
+  min-width: 0;
+}
+
+.staff-request-detail .staff-panel-heading > div:first-child {
+  min-width: 0;
 }
 
 .staff-request-detail .staff-panel-heading h2 {
   margin: 4px 0 0;
+  overflow-wrap: anywhere;
 }
 
 .staff-request-detail .staff-panel-heading p {
   margin: 5px 0 0;
   color: #7e8b82;
   font-size: 10px;
+  overflow-wrap: anywhere;
 }
 
 .staff-request-facts {
@@ -473,6 +498,33 @@
 @media (max-width: 760px) {
   .staff-requests-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .staff-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  .staff-tabs button {
+    min-width: 0;
+    min-height: 42px;
+    padding: 6px 8px;
+    white-space: normal;
+    line-height: 1.25;
+  }
+}
+
+@media (max-width: 420px) {
+  .staff-requests-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .staff-requests-pagination {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
 

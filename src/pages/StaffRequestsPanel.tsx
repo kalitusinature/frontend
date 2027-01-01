@@ -265,7 +265,7 @@ export function StaffRequestsPanel({
         ) : <EmptyState title="No employee requests" description="Salary payment and advance requests will appear here when employees submit them." />}
       </section>
 
-      <section className="staff-panel staff-request-detail">
+      <section className={`staff-panel staff-request-detail ${selectedId ? 'has-selection' : 'no-selection'}`}>
         {detailError && <ErrorState message={detailError} />}
         {detailLoading ? <LoadingState label="Loading request details…" /> : selected ? (
           <>
