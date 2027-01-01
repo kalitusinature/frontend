@@ -1086,6 +1086,7 @@ function StaffApp() {
             <FinanceAccountingPage
               {...pageProps}
               accessiblePages={pageAccess?.pages ?? []}
+              isSuperuser={Boolean(pageAccess?.is_superuser)}
             />
           )}
           {activePage === 'expenses' && (

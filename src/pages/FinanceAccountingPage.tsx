@@ -14,6 +14,7 @@ import {
   Receipt,
   RefreshCcw,
   Search,
+  Trash2,
   TrendingUp,
   Users,
   Wallet,
@@ -23,6 +24,7 @@ import type {
   FinanceAccountRow,
   FinanceAsset,
   FinanceCashAccount,
+  FinanceDeleteRecordType,
   FinanceEmployee,
   FinanceJournalEntry,
   FinanceLiability,
@@ -103,10 +105,12 @@ export function FinanceAccountingPage({
   token,
   notify,
   accessiblePages,
+  isSuperuser,
 }: {
   token: string
   notify: (message: string) => void
   accessiblePages: string[]
+  isSuperuser: boolean
 }) {
   const availableTabs = useMemo(
     () => tabs.filter(({ value }) => (
@@ -141,6 +145,14 @@ export function FinanceAccountingPage({
   const [periods, setPeriods] = useState<Array<Record<string, string | number>>>([])
   const [report, setReport] = useState<FinanceReport | null>(null)
   const [reportType, setReportType] = useState('trial_balance')
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: number
+    type: FinanceDeleteRecordType
+    label: string
+  } | null>(null)
+  const [deleteConfirmation, setDeleteConfirmation] = useState('')
+  const [deleteError, setDeleteError] = useState('')
+  const [deleting, setDeleting] = useState(false)
 
   const [accountModal, setAccountModal] = useState(false)
   const [transactionModal, setTransactionModal] = useState(false)
@@ -242,6 +254,43 @@ export function FinanceAccountingPage({
       overviewChartSeries.map((series) => Math.abs(Number(row[series.key]) || 0)),
     ),
   )
+  const requestRecordDelete = (
+    type: FinanceDeleteRecordType,
+    id: number,
+    label: string,
+  ) => {
+    setDeleteTarget({ type, id, label })
+    setDeleteConfirmation('')
+    setDeleteError('')
+  }
+  const confirmRecordDelete = async () => {
+    if (!deleteTarget || deleteConfirmation !== 'DELETE' || deleting) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      const result = await api.deleteFinanceRecord(
+        token,
+        deleteTarget.type,
+        deleteTarget.id,
+        deleteConfirmation,
+      )
+      setDeleteTarget(null)
+      setRefreshKey((value) => value + 1)
+      notify(
+        `Deleted ${deleteTarget.label} and ${result.linked_records_deleted} linked ${
+          result.linked_records_deleted === 1 ? 'record' : 'records'
+        }.`,
+      )
+    } catch (requestError) {
+      setDeleteError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Could not delete this finance record.',
+      )
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   return (
     <div className="finance-page">
@@ -407,6 +456,13 @@ export function FinanceAccountingPage({
                   row.status,
                   row.journal_reference,
                 ])}
+                recordIds={isSuperuser ? transactions.map((row) => Number(row.id)) : undefined}
+                onDeleteRecord={isSuperuser
+                  ? (id) => {
+                    const row = transactions.find((item) => Number(item.id) === id)
+                    requestRecordDelete('transaction', id, String(row?.reference || 'transaction'))
+                  }
+                  : undefined}
               />
             </section>
           )}
@@ -430,6 +486,13 @@ export function FinanceAccountingPage({
                   formatUGX(Number(row.amount_ugx)),
                   row.status,
                 ])}
+                recordIds={isSuperuser ? transactions.map((row) => Number(row.id)) : undefined}
+                onDeleteRecord={isSuperuser
+                  ? (id) => {
+                    const row = transactions.find((item) => Number(item.id) === id)
+                    requestRecordDelete('transaction', id, String(row?.reference || 'transaction'))
+                  }
+                  : undefined}
               />
             </section>
           )}
@@ -510,12 +573,26 @@ export function FinanceAccountingPage({
                   row.scheduled_weekdays.map((day) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day]).join(', ') || 'Schedule not set',
                   row.is_active ? 'Active' : 'Inactive',
                 ])}
+                recordIds={isSuperuser ? employees.map((row) => row.id) : undefined}
+                onDeleteRecord={isSuperuser
+                  ? (id) => {
+                    const row = employees.find((item) => item.id === id)
+                    requestRecordDelete('employee', id, row?.name || 'employee')
+                  }
+                  : undefined}
               />
               <DataTable
                 title="Payroll periods"
                 description="Approved payroll batches and their journal references."
                 headers={['Period', 'Dates', 'Employees', 'Gross', 'Net', 'Status', 'Journal']}
                 rows={payroll.map((row) => [row.name, `${row.start_date} – ${row.end_date}`, row.employees, formatUGX(Number(row.gross_ugx)), formatUGX(Number(row.net_ugx)), row.status, row.journal_reference])}
+                recordIds={isSuperuser ? payroll.map((row) => row.id) : undefined}
+                onDeleteRecord={isSuperuser
+                  ? (id) => {
+                    const row = payroll.find((item) => item.id === id)
+                    requestRecordDelete('payroll', id, row?.name || 'payroll period')
+                  }
+                  : undefined}
               />
             </section>
           )}
@@ -534,12 +611,26 @@ export function FinanceAccountingPage({
                 description="Animals and groups held as farm assets."
                 headers={Object.keys(farm.livestock[0] ?? { animal_or_group_name: '', tag_number: '', animal_type: '', purchase_price_ugx: '', carrying_value_ugx: '', status: '' })}
                 rows={farm.livestock.map((row) => Object.keys(row).map((key) => key.endsWith('_ugx') ? formatUGX(Number(row[key])) : row[key]))}
+                recordIds={isSuperuser ? farm.livestock.map((row) => Number(row.id)) : undefined}
+                onDeleteRecord={isSuperuser
+                  ? (id) => {
+                    const row = farm.livestock.find((item) => Number(item.id) === id)
+                    requestRecordDelete('livestock', id, String(row?.animal_or_group_name || 'livestock asset'))
+                  }
+                  : undefined}
               />
               <DataTable
                 title="Production records"
                 description="Recorded output quantities and associated production costs."
                 headers={Object.keys(farm.production[0] ?? { production_date: '', product_name: '', quantity: '', unit: '', production_cost_ugx: '' })}
                 rows={farm.production.map((row) => Object.keys(row).map((key) => key.endsWith('_ugx') ? formatUGX(Number(row[key])) : row[key]))}
+                recordIds={isSuperuser ? farm.production.map((row) => Number(row.id)) : undefined}
+                onDeleteRecord={isSuperuser
+                  ? (id) => {
+                    const row = farm.production.find((item) => Number(item.id) === id)
+                    requestRecordDelete('production', id, String(row?.product_name || 'production record'))
+                  }
+                  : undefined}
               />
             </section>
           )}
@@ -580,6 +671,16 @@ export function FinanceAccountingPage({
                         <strong>{account.name}</strong>
                         <span className="finance-cash-account-label">Current balance</span>
                         <b>{formatUGX(Number(account.current_balance_ugx))}</b>
+                        {isSuperuser && (
+                          <button
+                            type="button"
+                            className="finance-delete-row-button"
+                            aria-label={`Delete ${account.name}`}
+                            onClick={() => requestRecordDelete('cash-account', account.id, account.name)}
+                          >
+                            <Trash2 size={15} /> Delete
+                          </button>
+                        )}
                       </article>
                     )) : (
                       <div className="finance-cash-account-empty">
@@ -601,6 +702,13 @@ export function FinanceAccountingPage({
                 )}
                 headers={['Reference', 'Date', 'Account', 'Type', 'Description', 'Amount', 'Journal']}
                 rows={cashTransactions.map((row) => [row.reference, row.transaction_date, row.account, row.transaction_type, row.description, formatUGX(Number(row.net_ugx)), row.journal_reference])}
+                recordIds={isSuperuser ? cashTransactions.map((row) => Number(row.id)) : undefined}
+                onDeleteRecord={isSuperuser
+                  ? (id) => {
+                    const row = cashTransactions.find((item) => Number(item.id) === id)
+                    requestRecordDelete('cash-transaction', id, String(row?.reference || 'cash transaction'))
+                  }
+                  : undefined}
               />
             </section>
           )}
@@ -649,12 +757,26 @@ export function FinanceAccountingPage({
                 description="Acquisition cost, accumulated depreciation and current book value."
                 headers={['Asset', 'Number', 'Cost', 'Accumulated depreciation', 'Book value']}
                 rows={assets.map((row) => [row.name, row.asset_number, formatUGX(Number(row.acquisition_value_ugx)), formatUGX(Number(row.accumulated_depreciation_ugx)), formatUGX(Number(row.book_value_ugx))])}
+                recordIds={isSuperuser ? assets.map((row) => row.id) : undefined}
+                onDeleteRecord={isSuperuser
+                  ? (id) => {
+                    const row = assets.find((item) => item.id === id)
+                    requestRecordDelete('asset', id, row?.name || 'fixed asset')
+                  }
+                  : undefined}
               />
               <DataTable
                 title="Liabilities"
                 description="Principal, outstanding balances and due dates."
                 headers={['Reference', 'Type', 'Name', 'Principal', 'Outstanding', 'Due']}
                 rows={liabilities.map((row) => [row.reference, row.kind, row.name, formatUGX(Number(row.principal_ugx)), formatUGX(Number(row.outstanding_ugx)), row.due_date || '—'])}
+                recordIds={isSuperuser ? liabilities.map((row) => row.id) : undefined}
+                onDeleteRecord={isSuperuser
+                  ? (id) => {
+                    const row = liabilities.find((item) => item.id === id)
+                    requestRecordDelete('liability', id, row?.name || row?.reference || 'liability')
+                  }
+                  : undefined}
               />
             </section>
           )}
@@ -677,18 +799,39 @@ export function FinanceAccountingPage({
                 description="Accounts available for posting financial transactions."
                 headers={['Code', 'Account', 'Type', 'Status']}
                 rows={accounts.map((row) => [row.code, row.name, row.account_type, row.is_active ? 'Active' : 'Inactive'])}
+                recordIds={isSuperuser ? accounts.map((row) => row.id) : undefined}
+                onDeleteRecord={isSuperuser
+                  ? (id) => {
+                    const row = accounts.find((item) => item.id === id)
+                    requestRecordDelete('account', id, row?.name || 'chart account')
+                  }
+                  : undefined}
               />
               <DataTable
                 title="General journal"
                 description="Journal entries matching the selected period and search."
                 headers={['Reference', 'Date', 'Memo', 'Source', 'Debit', 'Credit', 'Balance']}
                 rows={journal.map((row) => [row.reference, row.entry_date, row.memo, row.source_type, formatUGX(Number(row.debit_ugx)), formatUGX(Number(row.credit_ugx)), row.balanced ? 'Balanced' : 'Unbalanced'])}
+                recordIds={isSuperuser ? journal.map((row) => row.id) : undefined}
+                onDeleteRecord={isSuperuser
+                  ? (id) => {
+                    const row = journal.find((item) => item.id === id)
+                    requestRecordDelete('journal', id, row?.reference || 'journal entry')
+                  }
+                  : undefined}
               />
               <DataTable
                 title="Accounting periods"
                 description="Financial periods configured for the accounting records."
                 headers={['Period', 'Start', 'End', 'Status']}
                 rows={periods.map((row) => [row.name, row.start_date, row.end_date, row.status])}
+                recordIds={isSuperuser ? periods.map((row) => Number(row.id)) : undefined}
+                onDeleteRecord={isSuperuser
+                  ? (id) => {
+                    const row = periods.find((item) => Number(item.id) === id)
+                    requestRecordDelete('period', id, String(row?.name || 'accounting period'))
+                  }
+                  : undefined}
               />
             </section>
           )}
@@ -742,6 +885,53 @@ export function FinanceAccountingPage({
       {liabilityModal && <CreateLiabilityModal token={token} accounts={accounts} onClose={() => setLiabilityModal(false)} onSaved={() => { setLiabilityModal(false); setRefreshKey((value) => value + 1); notify('Liability recorded.') }} />}
       {payrollModal && <CreatePayrollModal token={token} employees={employees.filter((employee) => employee.is_active)} accounts={accounts} onClose={() => setPayrollModal(false)} onSaved={() => { setPayrollModal(false); setRefreshKey((value) => value + 1); notify('Payroll approved and posted.') }} />}
       {farmModal && <CreateFarmModal token={token} accounts={accounts} onClose={() => setFarmModal(false)} onSaved={() => { setFarmModal(false); setRefreshKey((value) => value + 1); notify('Farm record saved.') }} />}
+      {deleteTarget && (
+        <Modal
+          className="finance-delete-modal"
+          title={`Delete ${deleteTarget.label}?`}
+          subtitle="This permanent action cannot be undone."
+          onClose={() => setDeleteTarget(null)}
+        >
+          <form
+            className="editor-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void confirmRecordDelete()
+            }}
+          >
+            <p className="finance-delete-warning">
+              Linked accounting, payroll, cash, purchasing and stock records may also be removed.
+              Login accounts and customer orders are not deleted.
+            </p>
+            <FormField label="Type DELETE to confirm">
+              <input
+                autoComplete="off"
+                autoFocus
+                value={deleteConfirmation}
+                onChange={(event) => setDeleteConfirmation(event.target.value)}
+              />
+            </FormField>
+            {deleteError && <ErrorState message={deleteError} />}
+            <div className="finance-modal-actions">
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="button button-danger"
+                disabled={deleteConfirmation !== 'DELETE' || deleting}
+              >
+                <Trash2 size={15} /> {deleting ? 'Deleting…' : 'Delete permanently'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   )
 }
@@ -787,6 +977,8 @@ function DataTable({
   emptyAction,
   headers,
   rows,
+  recordIds,
+  onDeleteRecord,
 }: {
   title: string
   description: string
@@ -795,7 +987,10 @@ function DataTable({
   emptyAction?: ReactNode
   headers: string[]
   rows: Array<Array<unknown>>
+  recordIds?: number[]
+  onDeleteRecord?: (id: number) => void
 }) {
+  const canDelete = Boolean(recordIds && onDeleteRecord)
   return (
     <div className="finance-data-panel">
       <div className="finance-data-panel-heading">
@@ -808,10 +1003,27 @@ function DataTable({
       <div className="table-wrap finance-table-wrap">
         {rows.length ? (
           <table className="data-table finance-table">
-            <thead><tr>{headers.map((header) => <th key={header}>{financeColumnLabel(header)}</th>)}</tr></thead>
+            <thead><tr>
+              {headers.map((header) => <th key={header}>{financeColumnLabel(header)}</th>)}
+              {canDelete && <th>Actions</th>}
+            </tr></thead>
             <tbody>
               {rows.map((row, index) => (
-                <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{String(cell ?? '—')}</td>)}</tr>
+                <tr key={recordIds?.[index] ?? index}>
+                  {row.map((cell, cellIndex) => <td key={cellIndex}>{String(cell ?? '—')}</td>)}
+                  {canDelete && recordIds?.[index] != null && onDeleteRecord && (
+                    <td>
+                      <button
+                        type="button"
+                        className="finance-delete-row-button"
+                        aria-label={`Delete record ${recordIds[index]}`}
+                        onClick={() => onDeleteRecord(recordIds[index])}
+                      >
+                        <Trash2 size={15} /> Delete
+                      </button>
+                    </td>
+                  )}
+                </tr>
               ))}
             </tbody>
           </table>
@@ -919,8 +1131,8 @@ function CreateTransactionModal({
           <FormField label="Category"><input required value={category} onChange={(event) => setCategory(event.target.value)} /></FormField>
           <FormField label="Amount (UGX)"><input required type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></FormField>
           <FormField label="Date"><input required type="date" value={date} onChange={(event) => setDate(event.target.value)} /></FormField>
-          <FormField label="Debit account"><select required value={debit} onChange={(event) => setDebit(Number(event.target.value))}><option value="">Select account</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></FormField>
-          <FormField label="Credit account"><select required value={credit} onChange={(event) => setCredit(Number(event.target.value))}><option value="">Select account</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></FormField>
+          <FormField label="Debit account"><select required value={debit} onChange={(event) => setDebit(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((account) => account.is_active).map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></FormField>
+          <FormField label="Credit account"><select required value={credit} onChange={(event) => setCredit(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((account) => account.is_active).map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></FormField>
           <FormField label="Department"><select value={department} onChange={(event) => setDepartment(event.target.value ? Number(event.target.value) : '')}><option value="">No department</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></FormField>
           <FormField label="Cash, bank or mobile money"><select value={cashAccount} onChange={(event) => setCashAccount(event.target.value ? Number(event.target.value) : '')}><option value="">Not applicable</option>{cashAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></FormField>
           <FormField label="Customer, supplier or payee"><input value={party} onChange={(event) => setParty(event.target.value)} /></FormField>
@@ -963,7 +1175,7 @@ function CreateCashAccountModal({
         <div className="form-grid">
           <FormField label="Account name"><input required value={name} onChange={(event) => setName(event.target.value)} /></FormField>
           <FormField label="Account type"><select value={kind} onChange={(event) => setKind(event.target.value)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="mobile_money">Mobile money</option><option value="other">Other</option></select></FormField>
-          <FormField label="Chart of accounts account"><select required value={financeAccount} onChange={(event) => setFinanceAccount(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.account_type === 'asset').map((row) => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></FormField>
+          <FormField label="Chart of accounts account"><select required value={financeAccount} onChange={(event) => setFinanceAccount(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.is_active && row.account_type === 'asset').map((row) => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></FormField>
           <FormField label="Opening balance (UGX)"><input type="number" step="0.01" value={opening} onChange={(event) => setOpening(event.target.value)} /></FormField>
         </div>
         {error && <ErrorState message={error} />}
@@ -1011,9 +1223,9 @@ function CreateAssetModal({
           <FormField label="Purchase date"><input required type="date" value={purchaseDate} onChange={(event) => setPurchaseDate(event.target.value)} /></FormField>
           <FormField label="Purchase cost (UGX)"><input required type="number" min="0" step="0.01" value={cost} onChange={(event) => setCost(event.target.value)} /></FormField>
           <FormField label="Useful life (months)"><input required type="number" min="1" value={life} onChange={(event) => setLife(event.target.value)} /></FormField>
-          <FormField label="Asset account"><select required value={assetAccount} onChange={(event) => setAssetAccount(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.account_type === 'asset').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
-          <FormField label="Accumulated depreciation account"><select required value={accumulated} onChange={(event) => setAccumulated(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.account_type === 'asset').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
-          <FormField label="Depreciation expense account"><select required value={expense} onChange={(event) => setExpense(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.account_type === 'expense').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
+          <FormField label="Asset account"><select required value={assetAccount} onChange={(event) => setAssetAccount(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.is_active && row.account_type === 'asset').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
+          <FormField label="Accumulated depreciation account"><select required value={accumulated} onChange={(event) => setAccumulated(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.is_active && row.account_type === 'asset').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
+          <FormField label="Depreciation expense account"><select required value={expense} onChange={(event) => setExpense(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.is_active && row.account_type === 'expense').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
         </div>
         {error && <ErrorState message={error} />}
         <div className="finance-modal-actions"><button type="button" className="button button-outline" onClick={onClose}>Cancel</button><button type="submit" className="button button-primary">Register asset</button></div>
@@ -1055,7 +1267,7 @@ function CreateLiabilityModal({
           <FormField label="Liability name"><input required value={name} onChange={(event) => setName(event.target.value)} /></FormField>
           <FormField label="Type"><select value={kind} onChange={(event) => setKind(event.target.value)}><option value="bank_loan">Bank loan</option><option value="owner_loan">Owner loan</option><option value="supplier_debt">Supplier debt</option><option value="salary_payable">Salary payable</option><option value="tax_payable">Tax payable</option><option value="other">Other liability</option></select></FormField>
           <FormField label="Principal (UGX)"><input required type="number" min="0" step="0.01" value={principal} onChange={(event) => setPrincipal(event.target.value)} /></FormField>
-          <FormField label="Liability account"><select required value={account} onChange={(event) => setAccount(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.account_type === 'liability').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
+          <FormField label="Liability account"><select required value={account} onChange={(event) => setAccount(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.is_active && row.account_type === 'liability').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
           <FormField label="Due date"><input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></FormField>
         </div>
         {error && <ErrorState message={error} />}
@@ -1152,8 +1364,8 @@ function CreatePayrollModal({
         <div className="form-grid finance-payroll-fields">
           <FormField label="Month start"><input required type="date" value={start} onChange={(event) => { setStart(event.target.value); setPreview(null) }} /></FormField>
           <FormField label="Month end"><input required type="date" value={end} onChange={(event) => { setEnd(event.target.value); setPreview(null) }} /></FormField>
-          <FormField label="Salary expense account"><select required value={salaryExpense} onChange={(event) => setSalaryExpense(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.account_type === 'expense').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
-          <FormField label="Salary liability account"><select required value={salaryLiability} onChange={(event) => setSalaryLiability(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.account_type === 'liability').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
+          <FormField label="Salary expense account"><select required value={salaryExpense} onChange={(event) => setSalaryExpense(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.is_active && row.account_type === 'expense').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
+          <FormField label="Salary liability account"><select required value={salaryLiability} onChange={(event) => setSalaryLiability(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.is_active && row.account_type === 'liability').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
         </div>
         <fieldset className="finance-payroll-employees">
           <legend>Employees</legend>
@@ -1271,7 +1483,7 @@ function CreateFarmModal({
             <FormField label="Tag number"><input required value={tag} onChange={(event) => setTag(event.target.value)} /></FormField>
             <FormField label="Animal type"><input required value={animalType} onChange={(event) => setAnimalType(event.target.value)} /></FormField>
             <FormField label="Purchase price (UGX)"><input required type="number" min="0" step="0.01" value={purchasePrice} onChange={(event) => setPurchasePrice(event.target.value)} /></FormField>
-            <FormField label="Livestock asset account"><select required value={assetAccount} onChange={(event) => setAssetAccount(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.account_type === 'asset').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
+            <FormField label="Livestock asset account"><select required value={assetAccount} onChange={(event) => setAssetAccount(Number(event.target.value))}><option value="">Select account</option>{accounts.filter((row) => row.is_active && row.account_type === 'asset').map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></FormField>
           </div>
         ) : (
           <div className="form-grid">

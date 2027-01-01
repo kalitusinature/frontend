@@ -81,6 +81,7 @@ import type {
   FinanceAccountRow,
   FinanceAsset,
   FinanceCashAccount,
+  FinanceDeleteRecordType,
   FinanceEmployee,
   FinanceJournalEntry,
   FinanceLiability,
@@ -2305,6 +2306,21 @@ export const api = {
       method: 'PATCH',
       body: jsonBody(input),
     })
+  },
+  deleteFinanceRecord(
+    token: string,
+    recordType: FinanceDeleteRecordType,
+    id: number,
+    confirmation: string,
+  ) {
+    return request<{ deleted: number; linked_records_deleted: number }>(
+      `/staff/purchasing/finance/records/${recordType}/${id}/`,
+      token,
+      {
+        method: 'DELETE',
+        body: jsonBody({ confirmation }),
+      },
+    )
   },
   financeDepartmentsCategories(token: string) {
     return request<{

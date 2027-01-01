@@ -494,6 +494,20 @@ export interface FinanceJournalEntry {
   }>
 }
 
+export type FinanceDeleteRecordType =
+  | 'account'
+  | 'cash-account'
+  | 'transaction'
+  | 'cash-transaction'
+  | 'asset'
+  | 'liability'
+  | 'employee'
+  | 'payroll'
+  | 'livestock'
+  | 'production'
+  | 'journal'
+  | 'period'
+
 export interface FinanceOverviewData {
   period: { start: string; end: string }
   cards: Record<string, string>
