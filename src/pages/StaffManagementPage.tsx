@@ -143,6 +143,7 @@ export function StaffManagementPage({
   const [refreshKey, setRefreshKey] = useState(0)
   const [employeeModalOpen, setEmployeeModalOpen] = useState(false)
   const [employeeToEdit, setEmployeeToEdit] = useState<StaffEmployee | null>(null)
+  const [employeeToPreview, setEmployeeToPreview] = useState<StaffEmployee | null>(null)
   const [employeeDeleteConfirmation, setEmployeeDeleteConfirmation] = useState<StaffEmployee | null>(null)
   const [employeeDeleteError, setEmployeeDeleteError] = useState('')
   const [deletingEmployeeId, setDeletingEmployeeId] = useState<number | null>(null)
@@ -474,7 +475,17 @@ export function StaffManagementPage({
                               {employee.profile_photo_url
                                 ? <img src={employee.profile_photo_url} alt="" loading="lazy" />
                                 : <span aria-hidden="true">{employee.name.split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase()}</span>}
-                              <div><strong>{employee.name}</strong><small>{employee.employee_number}</small></div>
+                              <div>
+                                <button
+                                  type="button"
+                                  className="staff-employee-name"
+                                  aria-label={`View details for ${employee.name}`}
+                                  onClick={() => setEmployeeToPreview(employee)}
+                                >
+                                  {employee.name}
+                                </button>
+                                <small>{employee.employee_number}</small>
+                              </div>
                             </div>
                           </td>
                           <td>{employee.department || 'Unassigned'}</td>
@@ -638,6 +649,19 @@ export function StaffManagementPage({
           onSaved={() => refresh(employeeToEdit ? 'Employee record updated.' : 'Employee added to staff records.')}
         />
       )}
+      {employeeToPreview && (
+        <EmployeePreviewModal
+          key={employeeToPreview.id}
+          token={token}
+          employee={employeeToPreview}
+          onClose={() => setEmployeeToPreview(null)}
+          onEdit={() => {
+            setEmployeeToEdit(employeeToPreview)
+            setEmployeeToPreview(null)
+            setEmployeeModalOpen(true)
+          }}
+        />
+      )}
       {departmentModalOpen && (
         <DepartmentModal
           token={token}
@@ -706,6 +730,164 @@ export function StaffManagementPage({
           </div>
         </Modal>
       )}
+    </div>
+  )
+}
+
+function EmployeePreviewModal({
+  token,
+  employee,
+  onClose,
+  onEdit,
+}: {
+  token: string
+  employee: StaffEmployee
+  onClose: () => void
+  onEdit: () => void
+}) {
+  const [details, setDetails] = useState<StaffEmployee | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError('')
+    api.staffEmployee(token, employee.id)
+      .then((record) => {
+        if (active) setDetails(record)
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(requestError instanceof Error ? requestError.message : 'Could not load employee details.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [employee.id, refreshKey, token])
+
+  const display = (value?: string | null) => value?.trim() || '—'
+  const date = (value?: string) => {
+    if (!value) return '—'
+    const parsed = new Date(`${value.slice(0, 10)}T12:00:00`)
+    return Number.isNaN(parsed.getTime())
+      ? value
+      : parsed.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  }
+  const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+  return (
+    <Modal
+      className="staff-employee-preview-modal"
+      title="Employee details"
+      subtitle={`${employee.name} · ${employee.employee_number}`}
+      onClose={onClose}
+    >
+      {loading && !details ? <LoadingState label="Loading employee details…" /> : error && !details ? (
+        <ErrorState message={error} retry={() => setRefreshKey((value) => value + 1)} />
+      ) : details ? (
+        <div className="staff-employee-preview">
+          <div className="staff-employee-preview-heading">
+            {details.profile_photo_url
+              ? <img src={details.profile_photo_url} alt="" />
+              : <span aria-hidden="true">{details.name.split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase()}</span>}
+            <div>
+              <h3>{details.name}</h3>
+              <p>{details.employee_number}</p>
+            </div>
+            <StatusPill status={details.is_active ? 'active' : 'inactive'} />
+          </div>
+
+          <section className="staff-preview-section">
+            <h3>Personal information</h3>
+            <div className="staff-preview-grid">
+              <EmployeePreviewField label="First name" value={display(details.first_name)} />
+              <EmployeePreviewField label="Middle name" value={display(details.middle_name)} />
+              <EmployeePreviewField label="Last name" value={display(details.last_name)} />
+              <EmployeePreviewField label="Date of birth" value={date(details.date_of_birth)} />
+              <EmployeePreviewField label="Gender" value={display(details.gender)} />
+              <EmployeePreviewField label="Nationality" value={display(details.nationality)} />
+              <EmployeePreviewField label="National ID" value={display(details.national_id)} />
+              <EmployeePreviewField label="Phone" value={display(details.phone)} />
+              <EmployeePreviewField label="Email" value={display(details.email)} />
+              <EmployeePreviewField label="Residential address" value={display(details.address)} />
+            </div>
+          </section>
+
+          <section className="staff-preview-section">
+            <h3>Emergency contact</h3>
+            <div className="staff-preview-grid">
+              <EmployeePreviewField label="Name" value={display(details.emergency_contact_name)} />
+              <EmployeePreviewField label="Relationship" value={display(details.emergency_contact_relationship)} />
+              <EmployeePreviewField label="Phone" value={display(details.emergency_contact_phone)} />
+            </div>
+          </section>
+
+          <section className="staff-preview-section">
+            <h3>Employment</h3>
+            <div className="staff-preview-grid">
+              <EmployeePreviewField label="Department" value={display(details.department)} />
+              <EmployeePreviewField label="Position" value={display(details.position)} />
+              <EmployeePreviewField label="Employment type" value={display(details.employment_type.replaceAll('_', ' '))} />
+              <EmployeePreviewField label="Reporting manager" value={display(details.reporting_manager)} />
+              <EmployeePreviewField label="Date hired" value={date(details.date_hired)} />
+              <EmployeePreviewField label="Contract start" value={date(details.contract_start_date)} />
+              <EmployeePreviewField label="Contract end" value={date(details.contract_end_date)} />
+              <EmployeePreviewField label="Probation" value={details.probation_months === null ? '—' : `${details.probation_months} months`} />
+              <EmployeePreviewField label="Work location" value={display(details.work_location)} />
+              <EmployeePreviewField label="Employee category" value={display(details.employee_category)} />
+              <EmployeePreviewField label="Scheduled workdays" value={details.scheduled_weekdays.map((day) => weekdayNames[day]).filter(Boolean).join(', ') || '—'} />
+            </div>
+          </section>
+
+          <section className="staff-preview-section">
+            <h3>Pay and payment details</h3>
+            <div className="staff-preview-grid">
+              <EmployeePreviewField label="Pay basis" value={details.pay_basis === 'daily' ? 'Daily' : 'Monthly'} />
+              <EmployeePreviewField
+                label={details.pay_basis === 'daily' ? 'Daily rate' : 'Monthly salary'}
+                value={formatUGX(Number(details.pay_basis === 'daily' ? details.daily_rate_ugx : details.basic_salary_ugx))}
+              />
+              <EmployeePreviewField label="Payment method" value={display(details.payment_method?.replaceAll('_', ' '))} />
+              <EmployeePreviewField label="Bank" value={display(details.bank_name)} />
+              <EmployeePreviewField label="Account holder" value={display(details.bank_account_name)} />
+              <EmployeePreviewField label="Bank account number" value={display(details.bank_account_number)} />
+              <EmployeePreviewField label="Mobile money provider" value={display(details.mobile_money_provider)} />
+              <EmployeePreviewField label="Mobile money number" value={display(details.mobile_money_number)} />
+              <EmployeePreviewField label="Login account" value={display(details.linked_account)} />
+            </div>
+          </section>
+
+          {details.assignment_history?.length ? (
+            <section className="staff-preview-section">
+              <h3>Department and position history</h3>
+              <div className="staff-history-list">
+                {details.assignment_history.map((assignment) => (
+                  <article key={assignment.id}>
+                    <strong>{assignment.previous_department || 'Unassigned'} · {assignment.previous_position || 'No position'} → {assignment.new_department || 'Unassigned'} · {assignment.new_position || 'No position'}</strong>
+                    <small>{new Date(assignment.changed_at).toLocaleString()} · {assignment.actor}{assignment.reason ? ` · ${assignment.reason}` : ''}</small>
+                  </article>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          <div className="staff-preview-actions">
+            <button type="button" className="button button-outline" onClick={onClose}>Close</button>
+            <button type="button" className="button button-primary" onClick={onEdit}><Pencil size={14} /> Edit employee</button>
+          </div>
+        </div>
+      ) : null}
+    </Modal>
+  )
+}
+
+function EmployeePreviewField({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <small>{label}</small>
+      <strong>{value}</strong>
     </div>
   )
 }
