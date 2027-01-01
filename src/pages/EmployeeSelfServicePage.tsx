@@ -115,7 +115,6 @@ export function EmployeeSelfServicePage({
   useEffect(() => {
     let active = true
     setLoading(true)
-    setError('')
     Promise.all([
       api.employeeSelfServiceOverview(token),
       api.employeeSelfServiceSalary(token),
@@ -128,6 +127,7 @@ export function EmployeeSelfServicePage({
         setSalary(salaryData)
         setRequestsPage(requestData)
         setLeaveRequestsPage(leaveData)
+        setError('')
       })
       .catch((requestError: unknown) => {
         if (active) {
@@ -267,8 +267,13 @@ export function EmployeeSelfServicePage({
               Your attendance and pay records will load after the account is linked.
             </p>
           </div>
-          <button type="button" className="button button-outline" onClick={refresh}>
-            I’ve been linked — try again
+          <button
+            type="button"
+            className="button button-outline"
+            disabled={loading}
+            onClick={refresh}
+          >
+            {loading ? 'Checking employee profile…' : 'I’ve been linked — try again'}
           </button>
         </section>
       </div>
