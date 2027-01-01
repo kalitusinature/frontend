@@ -404,6 +404,18 @@ function jsonBody(value: unknown): string {
   return JSON.stringify(value)
 }
 
+function staffEmployeeBody(input: Record<string, unknown>, imageFile?: File) {
+  if (!imageFile) return jsonBody(input)
+
+  const body = new FormData()
+  Object.entries(input).forEach(([key, value]) => {
+    if (value === undefined || value === null) return
+    body.append(key, Array.isArray(value) ? JSON.stringify(value) : String(value))
+  })
+  body.append('image_file', imageFile)
+  return body
+}
+
 export function staffCommunicationSocketUrl(ticket: string): string {
   const apiUrl = new URL(API_BASE_URL, window.location.origin)
   const protocol = apiUrl.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -2620,10 +2632,10 @@ export const api = {
       token,
     )
   },
-  createStaffEmployee(token: string, input: Record<string, unknown>) {
+  createStaffEmployee(token: string, input: Record<string, unknown>, imageFile?: File) {
     return request<StaffEmployee>('/staff/purchasing/staff-management/employees/', token, {
       method: 'POST',
-      body: jsonBody(input),
+      body: staffEmployeeBody(input, imageFile),
     })
   },
   staffEmployee(token: string, employeeId: number) {
@@ -2638,11 +2650,16 @@ export const api = {
       token,
     )
   },
-  updateStaffEmployee(token: string, employeeId: number, input: Record<string, unknown>) {
+  updateStaffEmployee(
+    token: string,
+    employeeId: number,
+    input: Record<string, unknown>,
+    imageFile?: File,
+  ) {
     return request<StaffEmployee>(
       `/staff/purchasing/staff-management/employees/${employeeId}/`,
       token,
-      { method: 'PATCH', body: jsonBody(input) },
+      { method: 'PATCH', body: staffEmployeeBody(input, imageFile) },
     )
   },
   deleteStaffEmployee(token: string, employeeId: number) {

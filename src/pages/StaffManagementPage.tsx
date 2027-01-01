@@ -469,7 +469,14 @@ export function StaffManagementPage({
                     <tbody>
                       {filteredEmployees.map((employee) => (
                         <tr key={employee.id}>
-                          <td><strong>{employee.name}</strong><small>{employee.employee_number}</small></td>
+                          <td>
+                            <div className="staff-employee-summary">
+                              {employee.profile_photo_url
+                                ? <img src={employee.profile_photo_url} alt="" loading="lazy" />
+                                : <span aria-hidden="true">{employee.name.split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase()}</span>}
+                              <div><strong>{employee.name}</strong><small>{employee.employee_number}</small></div>
+                            </div>
+                          </td>
                           <td>{employee.department || 'Unassigned'}</td>
                           <td>{employee.position || '—'}</td>
                           <td>{employee.employment_type.replaceAll('_', ' ')}</td>
@@ -721,6 +728,8 @@ function EmployeeModal({
   onSaved: () => void
 }) {
   const [form, setForm] = useState<EmployeeFormData>(blankEmployeeForm)
+  const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null)
+  const [profilePhotoPreview, setProfilePhotoPreview] = useState('')
   const [loading, setLoading] = useState(Boolean(employee))
   const [detailsError, setDetailsError] = useState('')
   const [error, setError] = useState('')
@@ -731,6 +740,16 @@ function EmployeeModal({
   const [canLinkAccounts, setCanLinkAccounts] = useState(false)
   const [accountOptionsLoading, setAccountOptionsLoading] = useState(true)
   const [accountOptionsError, setAccountOptionsError] = useState('')
+
+  useEffect(() => {
+    if (!profilePhotoFile) {
+      setProfilePhotoPreview('')
+      return
+    }
+    const previewUrl = URL.createObjectURL(profilePhotoFile)
+    setProfilePhotoPreview(previewUrl)
+    return () => URL.revokeObjectURL(previewUrl)
+  }, [profilePhotoFile])
 
   useEffect(() => {
     let active = true
@@ -805,8 +824,16 @@ function EmployeeModal({
     setSaving(true)
     setError('')
     try {
-      if (employee) await api.updateStaffEmployee(token, employee.id, { ...form, assignment_reason: assignmentReason })
-      else await api.createStaffEmployee(token, form)
+      if (employee) {
+        await api.updateStaffEmployee(
+          token,
+          employee.id,
+          { ...form, assignment_reason: assignmentReason },
+          profilePhotoFile ?? undefined,
+        )
+      } else {
+        await api.createStaffEmployee(token, form, profilePhotoFile ?? undefined)
+      }
       onSaved()
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not save employee record.')
@@ -822,6 +849,37 @@ function EmployeeModal({
     <Modal className="staff-employee-modal" title={employee ? 'Edit employee record' : 'Add employee'} subtitle="Employee details are shared with the existing payroll workspace." onClose={onClose}>
       {loading ? <LoadingState label="Loading employee details…" /> : detailsError ? <ErrorState message={detailsError} /> : (
         <form className="editor-form staff-form" onSubmit={(event) => void submit(event)}>
+          <section className="staff-form-section staff-profile-photo-section">
+            <h3>Employee photo</h3>
+            <div className="staff-profile-photo-editor">
+              <div className="staff-profile-photo-preview">
+                {profilePhotoPreview || form.profile_photo_url
+                  ? <img src={profilePhotoPreview || form.profile_photo_url} alt={`${form.first_name || 'Employee'} profile`} />
+                  : <span aria-hidden="true">{`${form.first_name[0] ?? ''}${form.last_name[0] ?? ''}`.toUpperCase() || 'E'}</span>}
+              </div>
+              <div className="staff-profile-photo-controls">
+                <label className="button button-outline staff-profile-photo-upload">
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0]
+                      if (!file) return
+                      if (file.size > 10 * 1024 * 1024) {
+                        setError('Images must be 10 MB or smaller.')
+                        event.currentTarget.value = ''
+                        return
+                      }
+                      setError('')
+                      setProfilePhotoFile(file)
+                    }}
+                  />
+                  Upload image
+                </label>
+                <small>PNG, JPEG, or WebP. Maximum size: 10 MB.</small>
+              </div>
+            </div>
+          </section>
           <section className="staff-form-section">
             <h3>Personal information</h3>
             <div className="form-grid">
@@ -835,7 +893,6 @@ function EmployeeModal({
               <FormField label="National ID"><input value={form.national_id} onChange={(event) => setField('national_id', event.target.value)} /></FormField>
               <FormField label="Phone"><input type="tel" value={form.phone} onChange={(event) => setField('phone', event.target.value)} /></FormField>
               <FormField label="Email"><input type="email" value={form.email} onChange={(event) => setField('email', event.target.value)} /></FormField>
-              <FormField className="staff-form-wide" label="Profile photo URL (HTTPS)"><input type="url" value={form.profile_photo_url} onChange={(event) => setField('profile_photo_url', event.target.value)} placeholder="https://…" /></FormField>
               <FormField className="staff-form-wide" label="Residential address"><textarea rows={2} value={form.address} onChange={(event) => setField('address', event.target.value)} /></FormField>
               <FormField label="Emergency contact name"><input value={form.emergency_contact_name} onChange={(event) => setField('emergency_contact_name', event.target.value)} /></FormField>
               <FormField label="Relationship"><input value={form.emergency_contact_relationship} onChange={(event) => setField('emergency_contact_relationship', event.target.value)} /></FormField>
