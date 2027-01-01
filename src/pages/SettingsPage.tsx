@@ -163,6 +163,7 @@ function SettingsPage({
     last_name: '',
     roles: [] as string[],
   })
+  const [newRoleName, setNewRoleName] = useState('')
   const [temporaryPassword, setTemporaryPassword] = useState('')
   const [deleteConfirmation, setDeleteConfirmation] = useState<StaffUser | null>(null)
   const [deleteError, setDeleteError] = useState('')
@@ -429,6 +430,22 @@ function SettingsPage({
     } catch (cause: unknown) {
       notify(`Page access could not be saved. ${getErrorMessage(cause, 'Try again.')}`)
       setRolePageDrafts((current) => ({ ...current, [role.id]: role.pages ?? [] }))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const createRole = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      const created = await api.createStaffRole(token, { name: newRoleName })
+      setRoles((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)))
+      setRolePageDrafts((current) => ({ ...current, [created.id]: [] }))
+      setNewRoleName('')
+      notify(`Role ${created.name} created. Configure its page access below.`)
+    } catch (cause: unknown) {
+      notify(`Role could not be created. ${getErrorMessage(cause, 'Try again.')}`)
     } finally {
       setBusy(false)
     }
@@ -821,7 +838,22 @@ function SettingsPage({
                 </div>
               </div>
               <div className="settings-card">
-                <div className="settings-card-heading"><div><h3>Role page access</h3><p>Choose which workspaces each role can open. Changes take effect on the next request.</p></div><Shield size={20} /></div>
+                <div className="settings-card-heading"><div><h3>Role page access</h3><p>Create custom roles, then choose which workspaces each role can open. Assign roles to staff accounts above. Changes take effect on the next request.</p></div><Shield size={20} /></div>
+                <form className="settings-inline-actions settings-role-create-form" onSubmit={createRole}>
+                  <label className="settings-field">
+                    <span>New custom role</span>
+                    <input
+                      required
+                      maxLength={150}
+                      value={newRoleName}
+                      onChange={(event) => setNewRoleName(event.target.value)}
+                      placeholder="e.g. Receptionist"
+                    />
+                  </label>
+                  <button className="settings-button primary" type="submit" disabled={busy || !newRoleName.trim()}>
+                    <UsersRound size={16} /> Add role
+                  </button>
+                </form>
                 <div className="settings-role-grid">
                   {roles.map((role) => (
                     <div className="settings-role-card" key={role.id}>

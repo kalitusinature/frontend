@@ -46,6 +46,7 @@ import type {
   StaffCreateInput,
   StaffUser,
   StaffRole,
+  StaffRoleCreateInput,
   StaffRolePageAccess,
   StaffPageAccess,
   StaffCommunicationConversation,
@@ -799,6 +800,12 @@ export const api = {
   },
   staffRolePageAccess(token: string) {
     return request<StaffRolePageAccess>('/staff/account-roles/page-access/', token)
+  },
+  createStaffRole(token: string, input: StaffRoleCreateInput) {
+    return request<StaffRole>('/staff/account-roles/', token, {
+      method: 'POST',
+      body: jsonBody(input),
+    })
   },
   updateStaffRolePageAccess(token: string, roleId: number, pages: string[]) {
     return request<StaffRole>(`/staff/account-roles/${roleId}/page-access/`, token, {

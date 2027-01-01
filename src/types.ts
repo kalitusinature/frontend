@@ -1119,6 +1119,10 @@ export interface StaffRole {
   pages?: string[]
 }
 
+export interface StaffRoleCreateInput {
+  name: string
+}
+
 export interface PageAccessOption {
   id: string
   label: string
