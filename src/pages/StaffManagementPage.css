@@ -1087,6 +1087,11 @@
     gap: 14px;
   }
 
+  .staff-overview > .staff-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
   .staff-metrics {
     grid-template-columns: 1fr;
     gap: 8px;
@@ -1143,6 +1148,30 @@
 
   .staff-form-actions {
     flex-direction: row;
+  }
+}
+
+@media (max-width: 480px) {
+  .staff-overview > .staff-metrics .staff-metric {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 8px;
+  }
+
+  .staff-overview > .staff-metrics .staff-metric-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .staff-overview > .staff-metrics .staff-metric small {
+    font-size: 9px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .staff-overview > .staff-metrics .staff-metric strong {
+    font-size: 17px;
   }
 }
 
