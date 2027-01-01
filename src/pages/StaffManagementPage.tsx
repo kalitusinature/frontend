@@ -663,7 +663,7 @@ export function StaffManagementPage({
       {employeeDeleteConfirmation && (
         <Modal
           title={`Delete employee record for "${employeeDeleteConfirmation.name}"?`}
-          subtitle="The linked login account will remain active but will no longer be linked to this employee record. Attendance, payroll, request, and assignment history is never deleted."
+          subtitle="Employee-specific history and linked staff records will be permanently deleted. Payroll batches and journals shared with other employees will remain; the linked login account will stay active and be unlinked."
           onClose={() => {
             if (deletingEmployeeId !== employeeDeleteConfirmation.id) {
               setEmployeeDeleteConfirmation(null)
@@ -672,7 +672,7 @@ export function StaffManagementPage({
           }}
         >
           <div className="staff-delete-confirmation">
-            <p>This action cannot be undone. Records with protected history must be deactivated instead.</p>
+            <p>This action cannot be undone. This employee's attendance, payroll line, requests, tasks, assignment history, and any payroll batch used only by this employee will be deleted. Shared payroll batches and journals will be retained.</p>
             {employeeDeleteError && <div className="form-error" role="alert">{employeeDeleteError}</div>}
             <div className="staff-delete-actions">
               <button
