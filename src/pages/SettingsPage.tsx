@@ -443,7 +443,10 @@ function SettingsPage({
   }
 
   const openRolePageAccess = (role: StaffRole) => {
-    setCreatedRolePages(rolePageDrafts[role.id] ?? role.pages ?? [])
+    const savedPages = rolePageDrafts[role.id] ?? role.pages ?? []
+    setCreatedRolePages(
+      savedPages.filter((pageId) => pageAccessOptions.some((page) => page.id === pageId)),
+    )
     setRoleDialogError('')
     setNewRoleAccessSetup(false)
     setCreatedRoleDialog(role)
@@ -455,10 +458,11 @@ function SettingsPage({
     setBusy(true)
     setRoleDialogError('')
     try {
+      const supportedPages = new Set(pageAccessOptions.map((page) => page.id))
       const updated = await api.updateStaffRolePageAccess(
         token,
         createdRoleDialog.id,
-        createdRolePages,
+        createdRolePages.filter((pageId) => supportedPages.has(pageId)),
       )
       setRoles((current) => current.map((entry) => entry.id === updated.id ? updated : entry))
       setRolePageDrafts((current) => ({ ...current, [updated.id]: updated.pages ?? [] }))
