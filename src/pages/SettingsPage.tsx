@@ -153,6 +153,7 @@ function SettingsPage({
   const [rolePageDrafts, setRolePageDrafts] = useState<Record<number, string[]>>({})
   const [createdRoleDialog, setCreatedRoleDialog] = useState<StaffRole | null>(null)
   const [createdRolePages, setCreatedRolePages] = useState<string[]>([])
+  const [newRoleAccessSetup, setNewRoleAccessSetup] = useState(false)
   const [roleDialogError, setRoleDialogError] = useState('')
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [removeLogo, setRemoveLogo] = useState(false)
@@ -420,25 +421,6 @@ function SettingsPage({
     }
   }
 
-  const saveRolePageAccess = async (role: StaffRole) => {
-    setBusy(true)
-    try {
-      const updated = await api.updateStaffRolePageAccess(
-        token,
-        role.id,
-        rolePageDrafts[role.id] ?? role.pages ?? [],
-      )
-      setRoles((current) => current.map((entry) => entry.id === updated.id ? updated : entry))
-      setRolePageDrafts((current) => ({ ...current, [updated.id]: updated.pages ?? [] }))
-      notify(`Page access saved for ${updated.name}.`)
-    } catch (cause: unknown) {
-      notify(`Page access could not be saved. ${getErrorMessage(cause, 'Try again.')}`)
-      setRolePageDrafts((current) => ({ ...current, [role.id]: role.pages ?? [] }))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const createRole = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setBusy(true)
@@ -449,6 +431,7 @@ function SettingsPage({
       setNewRoleName('')
       setCreatedRolePages([])
       setRoleDialogError('')
+      setNewRoleAccessSetup(true)
       setCreatedRoleDialog(created)
       notify(`Role ${created.name} created. Choose its page access.`)
     } catch (cause: unknown) {
@@ -458,7 +441,14 @@ function SettingsPage({
     }
   }
 
-  const saveCreatedRoleAccess = async (event: FormEvent<HTMLFormElement>) => {
+  const openRolePageAccess = (role: StaffRole) => {
+    setCreatedRolePages(rolePageDrafts[role.id] ?? role.pages ?? [])
+    setRoleDialogError('')
+    setNewRoleAccessSetup(false)
+    setCreatedRoleDialog(role)
+  }
+
+  const saveRolePageAccess = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!createdRoleDialog) return
     setBusy(true)
@@ -472,6 +462,7 @@ function SettingsPage({
       setRoles((current) => current.map((entry) => entry.id === updated.id ? updated : entry))
       setRolePageDrafts((current) => ({ ...current, [updated.id]: updated.pages ?? [] }))
       setCreatedRoleDialog(null)
+      setNewRoleAccessSetup(false)
       notify(`Page access saved for ${updated.name}.`)
     } catch (cause: unknown) {
       setRoleDialogError(getErrorMessage(cause, 'Page access could not be saved.'))
@@ -482,6 +473,7 @@ function SettingsPage({
 
   const closeCreatedRoleDialog = () => {
     setCreatedRoleDialog(null)
+    setNewRoleAccessSetup(false)
     setRoleDialogError('')
   }
 
@@ -896,47 +888,22 @@ function SettingsPage({
                 </form>
               </div>
               <div className="settings-card">
-                <div className="settings-card-heading"><div><h3>Role page access</h3><p>Expand a role to manage its available workspaces. Changes take effect on the next request.</p></div><Shield size={20} /></div>
+                <div className="settings-card-heading"><div><h3>Role page access</h3><p>Select a role to manage its available workspaces. Changes take effect on the next request.</p></div><Shield size={20} /></div>
                 <div className="settings-role-grid">
                   {roles.map((role) => (
-                    <details className="settings-role-card" key={role.id}>
-                      <summary>
-                        <div className="settings-role-summary-copy">
-                          <strong>{role.name}</strong>
-                          <span>{role.user_count} account{role.user_count === 1 ? '' : 's'} · {role.pages?.length ?? 0} page{role.pages?.length === 1 ? '' : 's'}</span>
-                        </div>
-                        <span className="settings-role-expand-label">Manage pages</span>
-                      </summary>
-                      <div className="settings-page-grants">
-                        {pageAccessOptions.map((page) => (
-                          <label key={page.id}>
-                            <input
-                              type="checkbox"
-                              checked={(rolePageDrafts[role.id] ?? role.pages ?? []).includes(page.id)}
-                              disabled={busy}
-                              onChange={(event) => setRolePageDrafts((current) => {
-                                const selected = current[role.id] ?? role.pages ?? []
-                                return {
-                                  ...current,
-                                  [role.id]: event.target.checked
-                                    ? [...selected, page.id]
-                                    : selected.filter((item) => item !== page.id),
-                                }
-                              })}
-                            />
-                            <span>{page.label}</span>
-                          </label>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        className="settings-button secondary small"
-                        disabled={busy || [...(rolePageDrafts[role.id] ?? role.pages ?? [])].sort().join('|') === [...(role.pages ?? [])].sort().join('|')}
-                        onClick={() => void saveRolePageAccess(role)}
-                      >
-                        Save page access
-                      </button>
-                    </details>
+                    <button
+                      type="button"
+                      className="settings-role-card"
+                      key={role.id}
+                      disabled={busy}
+                      onClick={() => openRolePageAccess(role)}
+                    >
+                      <span className="settings-role-summary-copy">
+                        <strong>{role.name}</strong>
+                        <span>{role.user_count} account{role.user_count === 1 ? '' : 's'} · {role.pages?.length ?? 0} page{role.pages?.length === 1 ? '' : 's'}</span>
+                      </span>
+                      <span className="settings-role-expand-label">Manage pages</span>
+                    </button>
                   ))}
                   {roles.length === 0 && <p className="settings-empty">No application roles are configured.</p>}
                 </div>
@@ -1171,14 +1138,14 @@ function SettingsPage({
       )}
       {createdRoleDialog && (
         <Modal
-          title={`Set page access for ${createdRoleDialog.name}`}
+          title={`Manage page access for ${createdRoleDialog.name}`}
           subtitle="Choose the workspaces this role can open. You can change these permissions later."
           className="settings-role-access-modal"
           onClose={() => {
             if (!busy) closeCreatedRoleDialog()
           }}
         >
-          <form className="settings-role-access-dialog" onSubmit={saveCreatedRoleAccess}>
+          <form className="settings-role-access-dialog" onSubmit={saveRolePageAccess}>
             <div className="settings-page-grants settings-role-dialog-pages">
               {pageAccessOptions.map((page) => (
                 <label key={page.id}>
@@ -1204,7 +1171,7 @@ function SettingsPage({
                 disabled={busy}
                 onClick={closeCreatedRoleDialog}
               >
-                Set up later
+                {newRoleAccessSetup ? 'Set up later' : 'Cancel'}
               </button>
               <button type="submit" className="settings-button primary" disabled={busy}>
                 {busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}

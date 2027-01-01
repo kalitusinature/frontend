@@ -716,27 +716,28 @@
 
 .settings-role-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 10px;
+  width: 100%;
   padding: 13px;
   border: 1px solid #e9efeb;
   border-radius: 10px;
   background: #fbfcfb;
-}
-
-.settings-role-card summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  list-style: none;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
 }
 
-.settings-role-card summary::-webkit-details-marker {
-  display: none;
+.settings-role-card:hover:not(:disabled) {
+  border-color: #c9ddce;
+  background: #f7fbf7;
+  box-shadow: 0 5px 16px rgba(37, 58, 48, .06);
 }
 
-.settings-role-card summary:focus-visible {
+.settings-role-card:focus-visible {
   outline: 2px solid #548267;
   outline-offset: 3px;
 }
@@ -753,11 +754,6 @@
   border: 1px solid #e3ebe5;
   border-radius: 7px;
   background: #fff;
-}
-
-.settings-role-card[open] > summary {
-  padding-bottom: 10px;
-  border-bottom: 1px solid #e9efeb;
 }
 
 .settings-role-card strong {
@@ -1060,8 +1056,8 @@
     width: 100%;
   }
 
-  .settings-role-card summary {
-    align-items: flex-start;
+  .settings-role-card {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .settings-form-footer {
