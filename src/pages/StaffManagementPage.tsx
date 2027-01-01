@@ -469,7 +469,16 @@ export function StaffManagementPage({
                     <thead><tr><th>Employee</th><th>Department</th><th>Position</th><th>Employment</th><th>Basic salary</th><th>Status</th><th>Actions</th></tr></thead>
                     <tbody>
                       {filteredEmployees.map((employee) => (
-                        <tr key={employee.id}>
+                        <tr
+                          key={employee.id}
+                          className="staff-employee-row-clickable"
+                          onClick={(event) => {
+                            if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea')) {
+                              return
+                            }
+                            setEmployeeToPreview(employee)
+                          }}
+                        >
                           <td>
                             <div className="staff-employee-summary">
                               {employee.profile_photo_url

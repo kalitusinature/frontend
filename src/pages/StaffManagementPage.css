@@ -646,6 +646,14 @@
   min-width: 780px;
 }
 
+.staff-table .staff-employee-row-clickable {
+  cursor: pointer;
+}
+
+.staff-table .staff-employee-row-clickable:hover {
+  background: #f7faf7;
+}
+
 .staff-table td:first-child strong,
 .staff-table td:first-child small,
 .staff-table td:first-child {
