@@ -193,6 +193,7 @@ function pageAllowed(access: StaffPageAccess | null, page: PageId): boolean {
   if (page === 'account') return true
   if (!access) return false
   if (page === 'data') return access.is_superuser
+  if (page === 'employee-self-service' && access.is_superuser) return false
   const pages = new Set(access.pages)
   if (page === 'finance') return pages.has('finance') || pages.has('payroll')
   if (page === 'staff') return pages.has('staff') || pages.has('staff-requests')
