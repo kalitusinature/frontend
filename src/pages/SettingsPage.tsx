@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import {
   Building2,
   Bell,
   Check,
+  ChevronDown,
   Clock3,
   KeyRound,
   LoaderCircle,
@@ -1207,24 +1208,73 @@ function RolePicker({
   disabled?: boolean
   onChange: (roles: string[]) => void
 }) {
+  const [open, setOpen] = useState(false)
+  const pickerId = useId()
+  const pickerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const availableOptions = availableRoles.filter((role) => !selectedRoles.includes(role))
+
+  useEffect(() => {
+    if (!open) return
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !pickerRef.current?.contains(event.target)) {
+        setOpen(false)
+      }
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [open])
+
   return (
-    <div className="settings-role-picker">
-      <select
+    <div className="settings-role-picker" ref={pickerRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="settings-role-picker-trigger"
         aria-label={ariaLabel}
-        value=""
+        aria-expanded={open}
+        aria-controls={pickerId}
         disabled={disabled}
-        onChange={(event) => {
-          const role = event.target.value
-          if (role && !selectedRoles.includes(role)) {
-            onChange([...selectedRoles, role])
-          }
-        }}
+        onClick={() => setOpen((current) => !current)}
       >
-        <option value="">Select a role…</option>
-        {availableRoles
-          .filter((role) => !selectedRoles.includes(role))
-          .map((role) => <option value={role} key={role}>{role}</option>)}
-      </select>
+        <span>{selectedRoles.length > 0 ? 'Add another role' : 'Select roles'}</span>
+        <ChevronDown size={15} aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          className="settings-role-picker-menu"
+          id={pickerId}
+          aria-label="Available roles"
+        >
+          {availableOptions.length > 0
+            ? availableOptions.map((role) => (
+                <button
+                  type="button"
+                  className="settings-role-option"
+                  key={role}
+                  disabled={disabled}
+                  onClick={() => {
+                    onChange([...selectedRoles, role])
+                    setOpen(false)
+                    triggerRef.current?.focus()
+                  }}
+                >
+                  {role}
+                </button>
+              ))
+            : <span className="settings-role-picker-empty">All available roles are assigned.</span>}
+        </div>
+      )}
       {selectedRoles.length > 0 && (
         <div className="settings-role-chips">
           {selectedRoles.map((role) => (
