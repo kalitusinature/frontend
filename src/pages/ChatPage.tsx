@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { MessageCircle, Send } from 'lucide-react'
+import { ArrowLeft, MessageCircle, Send } from 'lucide-react'
 import { ApiError, api } from '../api'
 import type { ChatConversation, ChatMessage } from '../types'
 import { EmptyState, ErrorState, LoadingState, PageHeading } from '../components/ui'
@@ -47,7 +47,7 @@ export function ChatPage({
         if (current !== null && result.some((conversation) => conversation.id === current)) {
           return current
         }
-        return result[0]?.id ?? null
+        return null
       })
       setError('')
     } catch (requestError) {
@@ -130,14 +130,19 @@ export function ChatPage({
   }
 
   return (
-    <div className="chat-page">
-      <PageHeading
-        eyebrow="CUSTOMER SUPPORT"
-        title="Customer chat"
-        description="Reply to customer messages. New messages refresh automatically."
-      />
+    <div className={`chat-page ${selectedConversation ? 'chat-page-open' : ''}`}>
+      {!selectedConversation && (
+        <PageHeading
+          eyebrow="CUSTOMER SUPPORT"
+          title="Customer chat"
+          description="Reply to customer messages. New messages refresh automatically."
+        />
+      )}
       {error && <ErrorState message={error} retry={() => void refreshConversations()} />}
-      <section className="chat-workspace" aria-label="Customer support conversations">
+      <section
+        className={`chat-workspace ${selectedConversation ? 'chat-workspace-open' : ''}`}
+        aria-label="Customer support conversations"
+      >
         <aside className="chat-inbox">
           <div className="chat-inbox-heading">
             <strong>Conversations</strong>
@@ -189,6 +194,14 @@ export function ChatPage({
           {selectedConversation ? (
             <>
               <header className="chat-thread-heading">
+                <button
+                  type="button"
+                  className="chat-back-button"
+                  onClick={() => setSelectedId(null)}
+                  aria-label="Back to conversations"
+                >
+                  <ArrowLeft size={18} />
+                </button>
                 <span className="chat-conversation-avatar">
                   {selectedConversation.guest_name.slice(0, 1).toUpperCase()}
                 </span>

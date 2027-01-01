@@ -7277,7 +7277,7 @@
 .chat-workspace {
   display: grid;
   min-height: min(680px, calc(100vh - 260px));
-  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   border: 1px solid #e3ebe5;
   border-radius: 16px;
@@ -7286,9 +7286,10 @@
 }
 
 .chat-inbox {
+  display: flex;
   min-width: 0;
-  overflow: auto;
-  border-right: 1px solid #e8eee9;
+  min-height: 0;
+  flex-direction: column;
 }
 
 .chat-inbox-heading {
@@ -7309,6 +7310,9 @@
 
 .chat-conversation-list {
   display: grid;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
 }
 
 .chat-conversation {
@@ -7403,10 +7407,18 @@
 }
 
 .chat-thread {
-  display: flex;
+  display: none;
   min-width: 0;
   min-height: 0;
   flex-direction: column;
+}
+
+.chat-workspace-open .chat-inbox {
+  display: none;
+}
+
+.chat-workspace-open .chat-thread {
+  display: flex;
 }
 
 .chat-thread-heading {
@@ -7416,6 +7428,23 @@
   gap: 11px;
   padding: 10px 18px;
   border-bottom: 1px solid #edf1ee;
+}
+
+.chat-back-button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #f0f5f1;
+  color: #476253;
+  cursor: pointer;
+}
+
+.chat-back-button:hover {
+  background: #e4eee7;
 }
 
 .chat-thread-heading > span:last-child {
@@ -7534,12 +7563,15 @@
   .chat-workspace {
     min-height: min(720px, calc(100vh - 225px));
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(155px, 32%) minmax(0, 1fr);
+    border-radius: 12px;
+  }
+
+  .chat-page-open .chat-workspace {
+    min-height: min(720px, calc(100dvh - 130px));
   }
 
   .chat-inbox {
-    border-right: 0;
-    border-bottom: 1px solid #e8eee9;
+    overflow: hidden;
   }
 
   .chat-inbox-heading {
@@ -7547,14 +7579,12 @@
   }
 
   .chat-conversation-list {
-    display: flex;
-    overflow: auto;
+    display: grid;
+    overflow-y: auto;
   }
 
   .chat-conversation {
-    width: 240px;
-    flex: 0 0 240px;
-    border-right: 1px solid #f0f3f1;
+    width: 100%;
   }
 
   .chat-inbox > .empty-state {
