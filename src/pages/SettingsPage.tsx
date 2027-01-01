@@ -942,7 +942,12 @@ function SettingsPage({
                 </div>
               </div>
               {capabilities.can_manage_business && (
-                <AuditHistory entries={auditEntries.filter((entry) => ['users', 'role_page_access'].includes(entry.category))} warning={loadWarnings.audit} />
+                <AuditHistory
+                  entries={auditEntries.filter((entry) => ['users', 'role_page_access'].includes(entry.category))}
+                  roles={roles}
+                  pageOptions={pageAccessOptions}
+                  warning={loadWarnings.audit}
+                />
               )}
             </div>
           ) : (
@@ -1118,7 +1123,12 @@ function SettingsPage({
         )}
 
         {capabilities.can_manage_business && activeTab !== 'users' && activeTab !== 'communications' && activeTab !== 'notifications' && activeTab !== 'about' && (
-          <AuditHistory entries={auditEntries.filter((entry) => entry.category === (activeTab === 'accounting' ? 'accounting' : activeTab))} warning={loadWarnings.audit} />
+          <AuditHistory
+            entries={auditEntries.filter((entry) => entry.category === (activeTab === 'accounting' ? 'accounting' : activeTab))}
+            roles={roles}
+            pageOptions={pageAccessOptions}
+            warning={loadWarnings.audit}
+          />
         )}
       </div>
       {deleteConfirmation && (
@@ -1276,36 +1286,110 @@ function InlineWarning({ message }: { message: string }) {
 
 function AuditHistory({
   entries,
+  roles,
+  pageOptions,
   warning,
 }: {
   entries: SettingsAuditEntry[]
+  roles: StaffRole[]
+  pageOptions: PageAccessOption[]
   warning?: string
 }) {
-  const displayValue = (value: unknown) =>
-    typeof value === 'object' && value !== null
-      ? JSON.stringify(value)
-      : String(value ?? '—')
+  const auditFieldLabels: Record<string, string> = {
+    business_logo_url: 'Business logo',
+    created: 'Created',
+    deleted: 'Deleted',
+    email: 'Email',
+    is_active: 'Account status',
+    name: 'Name',
+    pages: 'Pages',
+    password_reset: 'Password',
+    roles: 'Roles',
+    username: 'Username',
+  }
+  const actionLabels: Record<string, string> = {
+    account_create: 'Staff account created',
+    account_update: 'Staff account updated',
+    account_delete: 'Staff account deleted',
+    data_management_purge: 'Records cleared',
+    password_reset: 'Password reset',
+    role_create: 'Role created',
+    role_page_access: 'Page access updated',
+  }
+  const pageLabels = new Map(pageOptions.map((page) => [page.id, page.label]))
+  const fieldLabel = (field: string) => auditFieldLabels[field]
+    ?? field.replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase())
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+
+  const displayValue = (value: unknown, field = ''): string => {
+    if (value === null || value === undefined || value === '') return 'Not set'
+    if (typeof value === 'boolean') {
+      return field === 'is_active'
+        ? value ? 'Active' : 'Inactive'
+        : value ? 'Yes' : 'No'
+    }
+    if (Array.isArray(value)) {
+      if (value.length === 0) return field === 'pages' ? 'No pages assigned' : 'None'
+      return value
+        .map((item) => field === 'pages' && typeof item === 'string'
+          ? pageLabels.get(item) ?? item.replaceAll('-', ' ')
+          : displayValue(item))
+        .join(', ')
+    }
+    if (isRecord(value)) {
+      return Object.entries(value)
+        .map(([key, item]) => `${fieldLabel(key)}: ${displayValue(item, key)}`)
+        .join(' · ')
+    }
+    return String(value)
+  }
+
+  const displayChange = (field: string, change: { old: unknown; new: unknown }) => {
+    const label = fieldLabel(field)
+    if (field === 'password_reset') return 'A temporary password was generated'
+    if (field === 'created' && isRecord(change.new)) {
+      const details = change.new
+      if (typeof details.name === 'string') return `Added the ${details.name} role`
+      if (typeof details.username === 'string') {
+        return `Created ${details.username}${details.roles ? ` · Roles: ${displayValue(details.roles, 'roles')}` : ''}`
+      }
+    }
+    if (field === 'deleted' && isRecord(change.old)) {
+      const details = change.old
+      if (typeof details.username === 'string') return `Deleted staff account ${details.username}`
+    }
+    return `${label}: ${displayValue(change.old, field)} → ${displayValue(change.new, field)}`
+  }
 
   return (
     <div className="settings-card settings-audit">
       <div className="settings-card-heading">
-        <div><h3>Change history</h3><p>Recent configuration and access changes, with actor and before/after values.</p></div>
+        <div><h3>Change history</h3><p>Recent settings and access updates, explained in plain language.</p></div>
         <Clock3 size={20} />
       </div>
       {warning && <InlineWarning message={warning} />}
       <div className="settings-audit-list">
-        {entries.slice(0, 20).map((entry) => (
-          <article className="settings-audit-entry" key={entry.id}>
-            <span className="settings-audit-dot" />
-            <div>
-              <strong>{entry.actor} <span>{entry.source.replaceAll('_', ' ')}</span></strong>
-              <p>{Object.entries(entry.changes).map(([field, change]) => (
-                `${field.replaceAll('_', ' ')}: ${displayValue(change.old)} → ${displayValue(change.new)}`
-              )).join(' · ') || 'No field-level changes recorded'}</p>
-            </div>
-            <time>{formatDateTime(entry.created_at)}</time>
-          </article>
-        ))}
+        {entries.slice(0, 20).map((entry) => {
+          const targetRole = entry.target_type === 'auth.Group'
+            ? roles.find((role) => String(role.id) === entry.target_id)
+            : undefined
+          return (
+            <article className="settings-audit-entry" key={entry.id}>
+              <span className="settings-audit-dot" />
+              <div>
+                <strong>{entry.actor} <span>{actionLabels[entry.source] ?? fieldLabel(entry.source)}</span></strong>
+                <p>
+                  {targetRole && <span className="settings-audit-target">{targetRole.name}:&nbsp;</span>}
+                  {Object.entries(entry.changes).map(([field, change]) => (
+                    displayChange(field, change)
+                  )).join(' · ') || 'No field-level changes recorded'}
+                </p>
+              </div>
+              <time>{formatDateTime(entry.created_at)}</time>
+            </article>
+          )
+        })}
         {entries.length === 0 && !warning && <p className="settings-empty">No recent changes recorded.</p>}
       </div>
     </div>
