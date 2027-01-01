@@ -749,16 +749,20 @@
 }
 
 .settings-role-expand-label {
-  flex: 0 0 auto;
+  display: inline-flex;
+  flex: 0 1 auto;
+  max-width: 135px;
   padding: 5px 7px;
   border: 1px solid #e3ebe5;
   border-radius: 7px;
   background: #fff;
+  line-height: 1.35;
 }
 
 .settings-role-card strong {
   color: #33463b;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .settings-role-card span,
@@ -1058,6 +1062,14 @@
 
   .settings-role-card {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-role-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-role-expand-label {
+    max-width: 100%;
   }
 
   .settings-form-footer {

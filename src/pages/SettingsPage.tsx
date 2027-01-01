@@ -902,7 +902,7 @@ function SettingsPage({
                         <strong>{role.name}</strong>
                         <span>{role.user_count} account{role.user_count === 1 ? '' : 's'} · {role.pages?.length ?? 0} page{role.pages?.length === 1 ? '' : 's'}</span>
                       </span>
-                      <span className="settings-role-expand-label">Manage pages</span>
+                      <span className="settings-role-expand-label">Click to change settings</span>
                     </button>
                   ))}
                   {roles.length === 0 && <p className="settings-empty">No application roles are configured.</p>}
