@@ -340,14 +340,6 @@
   margin-top: 4px;
 }
 
-.settings-role-create-form .settings-field {
-  flex: 1 1 220px;
-}
-
-.settings-role-create-form .settings-button {
-  align-self: end;
-}
-
 .settings-button {
   display: inline-flex;
   align-items: center;
@@ -666,13 +658,106 @@
   gap: 10px;
 }
 
+.settings-role-create-card {
+  grid-template-columns: minmax(0, .9fr) minmax(260px, 1fr);
+  align-items: center;
+  gap: 22px;
+  padding: 22px;
+  border-color: #dce9df;
+  background: linear-gradient(125deg, #f8fcf8 0%, #fff 75%);
+}
+
+.settings-role-create-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+
+.settings-role-create-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #e0eee2;
+  border-radius: 12px;
+  background: #edf7ee;
+  color: #38764d;
+}
+
+.settings-role-create-copy h3 {
+  margin: 0 0 5px;
+  color: #263a30;
+  font-size: 15px;
+}
+
+.settings-role-create-copy p {
+  max-width: 470px;
+  margin: 0;
+  color: #78877e;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.settings-role-create-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.settings-role-create-form .settings-field {
+  min-width: 0;
+}
+
+.settings-role-create-form .settings-button {
+  white-space: nowrap;
+}
+
 .settings-role-card {
   display: grid;
-  gap: 5px;
+  gap: 10px;
   padding: 13px;
   border: 1px solid #e9efeb;
   border-radius: 10px;
   background: #fbfcfb;
+}
+
+.settings-role-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.settings-role-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-role-card summary:focus-visible {
+  outline: 2px solid #548267;
+  outline-offset: 3px;
+}
+
+.settings-role-summary-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.settings-role-expand-label {
+  flex: 0 0 auto;
+  padding: 5px 7px;
+  border: 1px solid #e3ebe5;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.settings-role-card[open] > summary {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e9efeb;
 }
 
 .settings-role-card strong {
@@ -713,6 +798,19 @@
   flex: 0 0 auto;
   margin: 0;
   accent-color: #e96821;
+}
+
+.settings-role-access-modal {
+  width: min(540px, calc(100vw - 32px));
+}
+
+.settings-role-access-dialog {
+  display: grid;
+  gap: 15px;
+}
+
+.settings-role-dialog-pages {
+  max-height: min(52vh, 420px);
 }
 
 .settings-password-reveal {
@@ -941,6 +1039,24 @@
 
   .settings-field.wide {
     grid-column: auto;
+  }
+
+  .settings-role-create-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .settings-role-create-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-role-create-form .settings-button {
+    width: 100%;
+  }
+
+  .settings-role-card summary {
+    align-items: flex-start;
   }
 
   .settings-form-footer {
